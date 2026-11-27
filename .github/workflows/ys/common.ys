@@ -299,10 +299,11 @@ defn run-manual-with-flags(cxx cc buildtype flags="" halfnprocs="0")::
       -DCMAKE_CXX_COMPILER=$cxx-${{matrix.cxx}} \
       -DCMAKE_C_COMPILER=$cc-${{matrix.cxx}} \
       -DCMAKE_BUILD_TYPE=$buildtype \
+      -DCMAKE_CXX_FLAGS="$flags" \
       -DCMAKE_CXX_FLAGS_$(buildtype:uc)="$flags" \
+      -DCMAKE_C_FLAGS="$flags" \
       -DCMAKE_C_FLAGS_$(buildtype:uc)="$flags" \
-      -DC4_CXX_STANDARD=${{matrix.std}} \
-      -DRYML_CXX_STANDARD=${{matrix.std}} \
+      -DCMAKE_CXX_STANDARD=${{matrix.std}} \
       -DRYML_BUILD_TESTS=ON \
       -DRYML_VALGRIND=${{matrix.vg}} \
       -DRYML_DEV=ON \
@@ -345,10 +346,8 @@ defn run-vs-manual-with-flags(gen arch buildtype shared flags="" cmkflags="")::
       -DCMAKE_BUILD_TYPE=$buildtype \
       -DCMAKE_CXX_FLAGS_$(buildtype:uc)=" $flags" \
       -DCMAKE_C_FLAGS_$(buildtype:uc)=" $flags" \
-      -DCMAKE_C_FLAGS=" " \
       -DBUILD_SHARED_LIBS=$shared \
-      -DC4_CXX_STANDARD=${{matrix.std}} \
-      -DRYML_CXX_STANDARD=${{matrix.std}} \
+      -DCMAKE_CXX_STANDARD=${{matrix.std}} \
       -DRYML_BUILD_TESTS=ON \
       -DRYML_DEV=ON \
       -DRYML_BUILD_BENCHMARKS=OFF \

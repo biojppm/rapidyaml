@@ -112,6 +112,7 @@ jobs:
           -DCMAKE_CXX_COMPILER=g++-${{matrix.gcc}} \
           -DCMAKE_C_COMPILER=gcc-${{matrix.gcc}} \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_CXX_FLAGS="${{matrix.cxxflags}}" \
           -DCMAKE_CXX_FLAGS_DEBUG="${{matrix.cxxflags}}" \
           -DCMAKE_CXX_FLAGS_RELEASE="${{matrix.cxxflags}}" \
           -DRYML_BUILD_TESTS=ON \
@@ -162,6 +163,7 @@ jobs:
           -DCMAKE_CXX_COMPILER=g++-${{matrix.gcc}} \
           -DCMAKE_C_COMPILER=gcc-${{matrix.gcc}} \
           -DCMAKE_BUILD_TYPE=Release \
+          -DCMAKE_CXX_FLAGS="${{matrix.cxxflags}}" \
           -DCMAKE_CXX_FLAGS_RELEASE="${{matrix.cxxflags}}" \
           -DRYML_BUILD_TESTS=ON \
           -DRYML_DBG=OFF
