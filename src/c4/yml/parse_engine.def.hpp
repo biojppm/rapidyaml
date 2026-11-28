@@ -1705,7 +1705,7 @@ void ParseEngine<EventHandler>::_flow_container_was_a_key(size_t orig_indent)
 {
     _c4dbgpf("flow container is followed by colon! orig_indent={}", orig_indent);
     m_evt_handler->actually_val_is_first_key_of_new_map_block();
-    addrem_flags(RMAP|RVAL|RBLCK, RKCL|RSEQ|RUNK);
+    addrem_flags(RMAP|RVAL|RBLCK, RKCL|RSEQ|RUNK|RNXT);
     _set_indentation(orig_indent);
     _maybe_skip_whitespace_tokens();
 }

@@ -8,9 +8,12 @@
 
 RYML_DEFINE_TEST_MAIN()
 
+C4_SUPPRESS_WARNING_MSVC(4702) // unreachable code (false positive)
+
 namespace c4 {
 namespace yml {
 
+static const bool singleline = false;
 
 ENGINE_TEST_ERRLOC(NonFirstDashErr0, Location(1, 6),
                    "map: - a\n"
@@ -154,6 +157,83 @@ ENGINE_TEST(NonFirstDashOk0,
     ___(ps.end_stream());
 }
 
+
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST(ContKeyErr0_0_SeqFlow, HAS_CONTAINER_KEYS,
+            "- [a,1]: 2\n"
+            ,
+            "- ? [a,1]\n"
+            "  : 2\n"
+            ,
+            "+STR"     "\n"
+            "+DOC"     "\n"
+            "+SEQ"     "\n"
+            "+MAP"     "\n"
+            "+SEQ []"  "\n"
+            "=VAL :a"  "\n"
+            "=VAL :1"  "\n"
+            "-SEQ"     "\n"
+            "=VAL :2"  "\n"
+            "-MAP"     "\n"
+            "-SEQ"     "\n"
+            "-DOC"     "\n"
+            "-STR"     "\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_flow());
+    ___(ps.set_val_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.end_seq_flow(singleline));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(ContKeyErr0_0_MapFlow, HAS_CONTAINER_KEYS,
+            "- {a: 1}: 2\n"
+            ,
+            "- ? {a: 1}\n"
+            "  : 2\n"
+            ,
+            "+STR"     "\n"
+            "+DOC"     "\n"
+            "+SEQ"     "\n"
+            "+MAP"     "\n"
+            "+MAP {}"  "\n"
+            "=VAL :a"  "\n"
+            "=VAL :1"  "\n"
+            "-MAP"     "\n"
+            "=VAL :2"  "\n"
+            "-MAP"     "\n"
+            "-SEQ"     "\n"
+            "-DOC"     "\n"
+            "-STR"     "\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_map_key_flow());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.end_map_flow(singleline));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 
 struct TestNonFirstDashBOM : public testing::TestWithParam<bomspec> {};
 
