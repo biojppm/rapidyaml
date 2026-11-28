@@ -748,12 +748,16 @@ bool ParseEngine<EventHandler>::_maybe_scan_following_colon() noexcept
 template<class EventHandler>
 csubstr ParseEngine<EventHandler>::_scan_anchor()
 {
-    csubstr s = m_evt_handler->m_curr->line_contents.rem;
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.begins_with('&'), m_evt_handler->m_curr->pos);
-    csubstr anchor = s.range(1, s.first_of(" ,]}\t"));
-    _line_progressed(1u + anchor.len);
-    _maybe_skipchars(' ');
-    return anchor;
+    csubstr anchor = m_evt_handler->m_curr->line_contents.rem;
+    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, anchor.begins_with('&'), m_evt_handler->m_curr->pos);
+    anchor = anchor.range(1, anchor.first_of(" ,]}\t"));
+    if C4_LIKELY(anchor.len > 0)
+    {
+        _line_progressed(1u + anchor.len);
+        _maybe_skipchars(' ');
+        return anchor;
+    }
+    _c4err("parse error");
 }
 
 template<class EventHandler>

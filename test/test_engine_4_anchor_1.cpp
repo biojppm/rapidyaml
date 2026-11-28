@@ -9,6 +9,8 @@ RYML_DEFINE_TEST_MAIN()
 namespace c4 {
 namespace yml {
 
+ENGINE_TEST_ERRLOC(ZeroLen, Location(1,1), "& scalar\n")
+
 
 //-----------------------------------------------------------------------------
 
