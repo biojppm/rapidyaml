@@ -258,6 +258,7 @@ struct Annotation
     #define RYML_NUMANNOT_ (2)
     Entry annotations[RYML_NUMANNOT_];
     uint8_t num_entries;
+    bool contains(Entry const* e) const noexcept { return e >= annotations && e < annotations + RYML_NUMANNOT_; }
 };
 /** @endcond */
 
@@ -677,6 +678,8 @@ private:
     void _handle_annotations_and_indentation_after_start_mapblck(size_t key_indentation, size_t key_line);
     size_t _select_indentation_from_annotations(size_t val_indentation, size_t val_line);
     uint32_t _get_annotations_same_line(csubstr token_soup, csubstr * first, csubstr * second) const;
+    Annotation::Entry const* _get_first_annotation_on_same_line(Annotation::Entry const* first) const noexcept;
+    csubstr _get_annotation_str(csubstr token_soup, Annotation::Entry const* first) const noexcept;
     void _handle_keyref(csubstr alias);
     void _handle_valref(csubstr alias);
     csubstr _resolve_tag(csubstr tag);

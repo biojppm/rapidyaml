@@ -242,5 +242,85 @@ ENGINE_TEST(Ind0TagAnchIndlSeqOk,
 }
 
 
+//-----------------------------------------------------------------------------
+ENGINE_TEST(UnkToMapDoubleAnnot0_0,
+            "!t\n&a !t k: v\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP <!t>\n"
+            "=VAL &a <!t> :k\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.set_val_tag("!t"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("k"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(UnkToMapDoubleAnnot0_1,
+            "map: !t\n  &a !t k: v\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :map\n"
+            "+MAP <!t>\n"
+            "=VAL &a <!t> :k\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("map"));
+    ___(ps.set_val_tag("!t"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("k"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(UnkToMapDoubleAnnot0_2,
+            "!t\n&!a !t k: v\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP <!t>\n"
+            "=VAL &!a <!t> :k\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.set_val_tag("!t"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("!a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("k"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 } // namespace yml
 } // namespace c4

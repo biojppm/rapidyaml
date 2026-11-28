@@ -8402,57 +8402,21 @@ uint32_t ParseEngine<EventHandler>::_get_annotations_same_line(csubstr token_sou
                               // while not at the first token. That
                               // means we must have same-line
                               // annotations.
-        auto get_first_on_same_line = [this](EntryPtr not_this_one){
-            for(size_t i = 0; i < m_pending_anchors.num_entries; ++i)
-                if(&m_pending_anchors.annotations[i] != not_this_one
-                   && m_pending_anchors.annotations[i].line == m_evt_handler->m_curr->pos.line)
-                    return &m_pending_anchors.annotations[i];
-            for(size_t i = 0; i < m_pending_tags.num_entries; ++i)
-                if(&m_pending_tags.annotations[i] != not_this_one
-                   && m_pending_tags.annotations[i].line == m_evt_handler->m_curr->pos.line)
-                    return &m_pending_tags.annotations[i];
-            C4_UNREACHABLE(); // LCOV_EXCL_LINE
-            return (EntryPtr)nullptr; // LCOV_EXCL_LINE
-        };
         _c4assert(total >= 1);
         // assign to first
-        first = get_first_on_same_line(nullptr);
+        first = _get_first_annotation_on_same_line(nullptr);
         _c4assert(first);
         _c4dbgpf("first annotation: {} indent={} line={}", maybe_null_str_(first->str), first->indentation, first->line);
         if(total > 1)
         {
             _c4assert(total == 2);
             // assign to second
-            second = get_first_on_same_line(first);
+            second = _get_first_annotation_on_same_line(first);
             _c4assert(second);
             _c4dbgpf("second annotation: {} indent={} line={}", maybe_null_str_(second->str), second->indentation, second->line);
         }
-        auto extract_string = [&](EntryPtr e){
-            // tags can be null when the arena ran out of space
-            if(!e->str.str || e->str.begins_with_any("!<"))
-            {
-                csubstr tag = e->orig;
-                _c4assert(tag.str);
-                _c4assert(tag.len);
-                _c4assert(tag.is_sub(token_soup));
-                _c4dbgpf("tag: {} -> {}", maybe_null_str_(e->str), tag);
-                return tag;
-            }
-            csubstr anchor = e->str;
-            _c4assert(anchor.len);
-            _c4assert(anchor.str);
-            _c4assert(anchor.is_sub(token_soup));
-            _c4assert(!anchor.begins_with('&'));
-            _c4assert(anchor.str - token_soup.str > 0);
-            // add back the anchor's &
-            --anchor.str;
-            ++anchor.len;
-            _c4assert(anchor.begins_with('&'));
-            _c4dbgpf("anchor: {} -> {}", e->str, anchor);
-            return anchor;
-        };
-        *first_ = first ? extract_string(first) : nullptr;
-        *second_ = second ? extract_string(second) : nullptr;
+        *first_ = first ? _get_annotation_str(token_soup, first) : nullptr;
+        *second_ = second ? _get_annotation_str(token_soup, second) : nullptr;
         if(total > 1 && (first_->str > second_->str))
         {
             csubstr tmp = *first_;
@@ -8462,6 +8426,57 @@ uint32_t ParseEngine<EventHandler>::_get_annotations_same_line(csubstr token_sou
         }
     }
     return total;
+}
+
+template<class EventHandler>
+auto ParseEngine<EventHandler>::_get_first_annotation_on_same_line(Annotation::Entry const* not_this_one) const noexcept
+    -> Annotation::Entry const*
+{
+    for(size_t i = 0; i < m_pending_anchors.num_entries; ++i)
+        if(&m_pending_anchors.annotations[i] != not_this_one
+           && m_pending_anchors.annotations[i].line == m_evt_handler->m_curr->pos.line)
+            return &m_pending_anchors.annotations[i];
+    for(size_t i = 0; i < m_pending_tags.num_entries; ++i)
+        if(&m_pending_tags.annotations[i] != not_this_one
+           && m_pending_tags.annotations[i].line == m_evt_handler->m_curr->pos.line)
+            return &m_pending_tags.annotations[i];
+    C4_UNREACHABLE(); // LCOV_EXCL_LINE
+    return nullptr; // LCOV_EXCL_LINE
+}
+
+
+template<class EventHandler>
+csubstr ParseEngine<EventHandler>::_get_annotation_str(csubstr token_soup, Annotation::Entry const* e) const noexcept
+{
+    (void)token_soup;
+    if(m_pending_tags.contains(e))
+    {
+        _c4assert(m_pending_tags.num_entries > 0);
+        // tags can be null when the arena ran out of space
+        csubstr tag = e->orig;
+        _c4assert(tag.str);
+        _c4assert(tag.len);
+        _c4assert(tag.is_sub(token_soup));
+        _c4dbgpf("tag: {} -> {}", maybe_null_str_(e->str), tag);
+        return tag;
+    }
+    else
+    {
+        _c4assert(m_pending_anchors.contains(e));
+        _c4assert(m_pending_anchors.num_entries > 0);
+        csubstr anchor = e->str;
+        _c4assert(anchor.len);
+        _c4assert(anchor.str);
+        _c4assert(anchor.is_sub(token_soup));
+        _c4assert(!anchor.begins_with('&'));
+        _c4assert(anchor.str - token_soup.str > 0);
+        // add back the anchor's &
+        --anchor.str;
+        ++anchor.len;
+        _c4assert(anchor.begins_with('&'));
+        _c4dbgpf("anchor: {} -> {}", e->str, anchor);
+        return anchor;
+    }
 }
 
 
