@@ -7671,7 +7671,9 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
         }
         else if C4_UNLIKELY(m_evt_handler->m_curr->indentation_lt())
         {
-            _c4err("invalid indentation");
+            _c4dbgp("mapblck[RKCL]: indentation pop!");
+            _handle_indentation_pop_from_block_map();
+            return has_all(RMAP|RBLCK);
         }
     }
     const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
@@ -7721,7 +7723,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             _c4dbgp("mapblck[RKCL]: seqblck starts after ?");
             addrem_flags(RKCL, QMRK);
             m_evt_handler->begin_seq_key_block();
-            addrem_flags(RSEQ|RVAL, RMAP|QMRK);
+            addrem_flags(RSEQ|RVAL, RMAP|QMRK|RKCL);
             _save_indentation();
             _line_progressed(1);
             _maybe_skipchars(' ');

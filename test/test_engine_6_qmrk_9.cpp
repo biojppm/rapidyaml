@@ -609,6 +609,389 @@ ENGINE_TEST(QmrkIndent06_1,
     ___(ps.end_stream());
 }
 
+
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST(QmrkRKCLpop0, HAS_CONTAINER_KEYS,
+            "? -    b:\n"
+            "? -    c:\n"
+            "? d  >\n"
+            ,
+            "?\n"
+            "  - b: \n"
+            ": \n"
+            "?\n"
+            "  - c: \n"
+            ": \n"
+            "d  >: \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :c\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "=VAL :d  >\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("b"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("c"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.set_key_scalar_plain("d  >"));
+        ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(QmrkRKCLpop1, HAS_CONTAINER_KEYS,
+            "a:\n"
+            "  ? -    b:\n"
+            "  ? -    c:\n"
+            "  ? d  >\n"
+            "e: \n"
+            ""
+            ,
+            "a:\n"
+            "  ?\n"
+            "    - b: \n"
+            "  : \n"
+            "  ?\n"
+            "    - c: \n"
+            "  : \n"
+            "  d  >: \n"
+            "e: \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :a\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :c\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "=VAL :d  >\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "=VAL :e\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+      ___(ps.set_key_scalar_plain("a"));
+      ___(ps.begin_map_val_block());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("b"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("c"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.set_key_scalar_plain("d  >"));
+        ___(ps.set_val_scalar_plain_empty());
+      ___(ps.end_map_block());
+      ___(ps.add_sibling());
+      ___(ps.set_key_scalar_plain("e"));
+      ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(QmrkRKCLpop1_nested, HAS_CONTAINER_KEYS,
+            "a:\n"
+            "  sub:\n"
+            "    ? -    b:\n"
+            "    ? -    c:\n"
+            "    ? d  >\n"
+            "e: \n"
+            ""
+            ,
+            "a:\n"
+            "  sub:\n"
+            "    ?\n"
+            "      - b: \n"
+            "    : \n"
+            "    ?\n"
+            "      - c: \n"
+            "    : \n"
+            "    d  >: \n"
+            "e: \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :a\n"
+            "+MAP\n"
+            "=VAL :sub\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :c\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "=VAL :d  >\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-MAP\n"
+            "=VAL :e\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+      ___(ps.set_key_scalar_plain("a"));
+      ___(ps.begin_map_val_block());
+      ___(ps.set_key_scalar_plain("sub"));
+        ___(ps.begin_map_val_block());
+          ___(ps.begin_seq_key_block());
+            ___(ps.begin_map_val_block());
+              ___(ps.set_key_scalar_plain("b"));
+              ___(ps.set_val_scalar_plain_empty());
+            ___(ps.end_map_block());
+          ___(ps.end_seq_block());
+          ___(ps.set_val_scalar_plain_empty());
+          ___(ps.add_sibling());
+          ___(ps.begin_seq_key_block());
+            ___(ps.begin_map_val_block());
+              ___(ps.set_key_scalar_plain("c"));
+              ___(ps.set_val_scalar_plain_empty());
+            ___(ps.end_map_block());
+          ___(ps.end_seq_block());
+          ___(ps.set_val_scalar_plain_empty());
+          ___(ps.add_sibling());
+          ___(ps.set_key_scalar_plain("d  >"));
+          ___(ps.set_val_scalar_plain_empty());
+        ___(ps.end_map_block());
+      ___(ps.end_map_block());
+      ___(ps.add_sibling());
+      ___(ps.set_key_scalar_plain("e"));
+      ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(QmrkRKCLpop2, HAS_CONTAINER_KEYS,
+            "- ? -    b:\n"
+            "  ? -    c:\n"
+            "  ? d  >\n"
+            "- e\n"
+            ""
+            ,
+            "- ?\n"
+            "    - b: \n"
+            "  : \n"
+            "  ?\n"
+            "    - c: \n"
+            "  : \n"
+            "  d  >: \n"
+            "- e\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :c\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "=VAL :d  >\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "=VAL :e\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+      ___(ps.begin_map_val_block());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("b"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("c"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.set_key_scalar_plain("d  >"));
+        ___(ps.set_val_scalar_plain_empty());
+      ___(ps.end_map_block());
+      ___(ps.add_sibling());
+      ___(ps.set_val_scalar_plain("e"));
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(QmrkRKCLpop2_nested, HAS_CONTAINER_KEYS,
+            "- - ? -    b:\n"
+            "    ? -    c:\n"
+            "    ? d  >\n"
+            "- e\n"
+            ""
+            ,
+            "- - ?\n"
+            "      - b: \n"
+            "    : \n"
+            "    ?\n"
+            "      - c: \n"
+            "    : \n"
+            "    d  >: \n"
+            "- e\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL :c\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "=VAL :d  >\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :e\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_seq_val_block());
+      ___(ps.begin_map_val_block());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("b"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.begin_seq_key_block());
+          ___(ps.begin_map_val_block());
+            ___(ps.set_key_scalar_plain("c"));
+            ___(ps.set_val_scalar_plain_empty());
+          ___(ps.end_map_block());
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain_empty());
+        ___(ps.add_sibling());
+        ___(ps.set_key_scalar_plain("d  >"));
+        ___(ps.set_val_scalar_plain_empty());
+      ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+      ___(ps.add_sibling());
+      ___(ps.set_val_scalar_plain("e"));
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+
 } // namespace yml
 } // namespace c4
 

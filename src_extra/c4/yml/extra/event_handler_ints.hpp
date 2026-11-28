@@ -380,6 +380,7 @@ public:
 
     void cancel_parse()
     {
+        _c4dbgpf("{}/{}: cancel parse", m_evt.len, m_evt.cap);
         while(base_type::m_stack.size() > 1)
             _pop();
     }
