@@ -3068,7 +3068,7 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
     while(proc.has_more_chars())
     {
         const char curr = proc.curr();
-        _c4dbgfdq("'{}' sofar={}", _c4prc(curr), prs_(proc.sofar()));
+        _c4dbgfdq("'{}' sofar={}", _c4prc(curr), prs_(proc.sofar(), /*escape*/true));
         switch(curr)
         {
         case ' ':
@@ -3084,15 +3084,16 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
             _filter_nl_dquoted(proc);
             break;
         }
-        case '\r':  // skip \r --- https://stackoverflow.com/questions/1885900
-        {
-            _c4dbgfdq("carriage return, ignore", curr);
-            proc.skip();
-            break;
-        }
         case '\\':
         {
             _filter_dquoted_backslash(proc);
+            break;
+        }
+        case '\0':
+        case '\r':  // skip \r --- https://stackoverflow.com/questions/1885900
+        {
+            _c4dbgfdq("\\r or \\0, ignore", curr);
+            proc.skip();
             break;
         }
         default:
@@ -3110,14 +3111,16 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
 
 
 template<class EventHandler>
-FilterResult ParseEngine<EventHandler>::filter_scalar_dquoted(csubstr scalar, substr dst)
+FilterResult ParseEngine<EventHandler>::filter_scalar_dquoted(csubstr scalar, substr dst, size_t resume)
 {
     FilterProcessorSrcDst proc(scalar, dst);
+    if(resume)
+        proc.copy(resume);
     return _filter_dquoted(proc);
 }
 
 template<class EventHandler>
-FilterResultExtending ParseEngine<EventHandler>::filter_scalar_dquoted_in_place(substr dst, size_t cap)
+FilterResultMidExtending ParseEngine<EventHandler>::filter_scalar_dquoted_in_place(substr dst, size_t cap)
 {
     FilterProcessorInplaceMidExtending proc(dst, cap);
     return _filter_dquoted(proc);
@@ -3772,7 +3775,7 @@ template<class EventHandler>
 csubstr ParseEngine<EventHandler>::_filter_scalar_dquot(substr s)
 {
     _c4dbgpf("filtering dquo scalar: s={}", prs_(s));
-    FilterResultExtending r = this->filter_scalar_dquoted_in_place(s, s.len);
+    FilterResultMidExtending r = this->filter_scalar_dquoted_in_place(s, s.len);
     if C4_LIKELY(r.valid())
     {
         _c4dbgpf("filtering dquo scalar: success! s={}", prs_(r.get()));
@@ -3786,11 +3789,11 @@ csubstr ParseEngine<EventHandler>::_filter_scalar_dquot(substr s)
         _c4dbgpf("filtering dquo scalar: dst.len={}", dst.len);
         if(dst.str)
         {
-            RYML_ASSERT_PARSE_CB_(this->callbacks(), dst.len == len, m_evt_handler->m_curr->pos);
-            FilterResult rsd = this->filter_scalar_dquoted(s, dst);
+            _c4assert(dst.len == len);
+            FilterResult rsd = this->filter_scalar_dquoted(s, dst, r.resume_pos);
             _c4dbgpf("filtering dquo scalar: ... result now needs {} was {}", rsd.required_len(), len);
-            RYML_ASSERT_PARSE_CB_(this->callbacks(), rsd.required_len() <= len, m_evt_handler->m_curr->pos); // may be smaller!
-            RYML_CHECK_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, rsd.valid(), m_evt_handler->m_curr->pos);
+            _c4assert(rsd.required_len() <= len);
+            _c4assert(rsd.valid());
             _c4dbgpf("filtering dquo scalar: success! s={}", prs_(rsd.get()));
             return rsd.get();
         }
@@ -3983,10 +3986,12 @@ csubstr ParseEngine<EventHandler>::_maybe_filter_key_scalar_dquot(ScannedScalar 
             m_evt_handler->mark_key_scalar_unfiltered();
         }
     }
+    #ifdef RYML_DBG
     else
     {
         _c4dbgp("dquo scalar doesn't need filtering");
     }
+    #endif
     return sc.scalar;
 }
 
@@ -4005,10 +4010,12 @@ csubstr ParseEngine<EventHandler>::_maybe_filter_val_scalar_dquot(ScannedScalar 
             m_evt_handler->mark_val_scalar_unfiltered();
         }
     }
+    #ifdef RYML_DBG
     else
     {
         _c4dbgp("dquo scalar doesn't need filtering");
     }
+    #endif
     return sc.scalar;
 }
 

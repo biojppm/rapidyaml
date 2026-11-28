@@ -228,7 +228,7 @@ RYML_EXPORT id_type estimate_tree_capacity(csubstr src); // NOLINT(readability-r
 
 /** @cond dev */
 struct FilterResult;
-struct FilterResultExtending;
+struct FilterResultMidExtending;
 typedef enum BlockChomp_ { // NOLINT
     CHOMP_CLIP,    //!< single newline at end (default)
     CHOMP_STRIP,   //!< no newline at end     (-)
@@ -420,9 +420,9 @@ public:
     FilterResult filter_scalar_squoted_in_place(substr scalar, size_t cap);
 
     /** filter a double-quoted scalar */
-    FilterResult filter_scalar_dquoted(csubstr scalar, substr dst);
+    FilterResult filter_scalar_dquoted(csubstr scalar, substr dst, size_t resume=0);
     /** filter a double-quoted scalar in place */
-    FilterResultExtending filter_scalar_dquoted_in_place(substr scalar, size_t cap);
+    FilterResultMidExtending filter_scalar_dquoted_in_place(substr scalar, size_t cap);
 
     /** filter a block-literal scalar */
     FilterResult filter_scalar_block_literal(csubstr scalar, substr dst, size_t indentation, BlockChomp_e chomp);

@@ -91,7 +91,7 @@ void test_filter_inplace(csubstr input, csubstr expected, csubstr leading_input,
         // filter now
         Parser::handler_type event_handler1 = {};
         Parser parser1(&event_handler1);
-        FilterResultExtending result = parser1.filter_scalar_dquoted_in_place(dst, cap);
+        FilterResultMidExtending result = parser1.filter_scalar_dquoted_in_place(dst, cap);
         Parser::handler_type event_handler2 = {};
         Parser parser2(&event_handler2);
         Tree tree = parse_in_arena(&parser2, "file", "# set the tree in the parser");
@@ -355,6 +355,20 @@ dquoted_case test_cases_filter[] = {
     // 90
     dqc(" ---\n",  " --- "),
     dqc(" ...\n",  " ... "),
+    dqc("\\_\\_\\_\r\r\r\r\r\0\r", dqesc_underscore3),
+    dqc("\\N\\N\\N\r\r\r\r\r\0\r", dqesc_N3),
+    dqc("\\L\\L\\L\r\r\r\r\r\0\r", dqesc_L3),
+    // 95
+    dqc("\\P\\P\\P\r\r\r\r\r\0\r", dqesc_P3),
+    dqc("\r\r\r\\_\0\\_\0\\_\r\r\r\r\r\0", dqesc_underscore3),
+    dqc("\r\r\r\\N\0\\N\0\\N\r\r\r\r\r\0", dqesc_N3),
+    dqc("\r\r\r\\L\0\\L\0\\L\r\r\r\r\r\0", dqesc_L3),
+    dqc("\r\r\r\\P\0\\P\0\\P\r\r\r\r\r\0", dqesc_P3),
+    // 100
+    dqc("\r\r\r\\_\r\\_\r\\_\r\r\r\r\r\0", dqesc_underscore3),
+    dqc("\r\r\r\\N\r\\N\r\\N\r\r\r\r\r\0", dqesc_N3),
+    dqc("\r\r\r\\L\r\\L\r\\L\r\r\r\r\r\0", dqesc_L3),
+    dqc("\r\r\r\\P\r\\P\r\\P\r\r\r\r\r\0", dqesc_P3),
     #undef dqc
 };
 C4_SUPPRESS_WARNING_MSVC_POP

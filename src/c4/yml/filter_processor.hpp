@@ -21,24 +21,25 @@ namespace yml {
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-/** Result for filtering a scalar which not fit in the intended
+/** Result for filtering a scalar which does not not fit in the intended
  * memory. */
 struct FilterResult
 {
     C4_ALWAYS_INLINE bool valid() const noexcept { return str.str != nullptr; }
     C4_ALWAYS_INLINE size_t required_len() const noexcept { return str.len; }
-    C4_ALWAYS_INLINE csubstr get() const { RYML_ASSERT_BASIC_(valid()); return str; }
+    C4_ALWAYS_INLINE csubstr get() const RYML_NOEXCEPT { RYML_ASSERT_BASIC_(valid()); return str; }
     csubstr str;
 };
-/** Result for filtering a scalar which not fit in the intended
+/** Result for filtering a scalar which does not fit in the intended
  * memory. */
-struct FilterResultExtending
+struct FilterResultMidExtending
 {
     C4_ALWAYS_INLINE bool valid() const noexcept { return str.str != nullptr; }
     C4_ALWAYS_INLINE size_t required_len() const noexcept { return reqlen; }
-    C4_ALWAYS_INLINE csubstr get() const { RYML_ASSERT_BASIC_(valid()); return str; }
+    C4_ALWAYS_INLINE csubstr get() const RYML_NOEXCEPT { RYML_ASSERT_BASIC_(valid()); return str; }
     csubstr str;
     size_t reqlen;
+    size_t resume_pos;
 };
 
 
@@ -159,8 +160,10 @@ struct FilterProcessorSrcDst
 /** @endcond */
 
 /** Filters in place. While the result may be larger than the source,
- * any extending happens only at the end of the string. Consequently,
- * it's impossible for characters to be left unfiltered.
+ * any extending happens only at the end of the string (like on
+ * literal/folded block scalars, where only the end may
+ * extend). Consequently, it's impossible for characters to be left
+ * unfiltered.
  *
  * @see FilterProcessorInplaceMidExtending */
 struct FilterProcessorInplaceEndExtending
@@ -288,7 +291,7 @@ struct FilterProcessorInplaceEndExtending
 //-----------------------------------------------------------------------------
 
 /** Filters in place. The result may be larger than the source, and
- * extending may happen anywhere. As a result some characters may be
+ * extending may happen anywhere. As a result, some characters may be
  * left unfiltered when there is no slack in the buffer and the
  * write-position would overlap the read-position. Consequently, it's
  * possible for characters to be left unfiltered. In YAML, this
@@ -304,8 +307,13 @@ struct FilterProcessorInplaceMidExtending
     size_t wcap; ///< write capacity - the capacity of the subject string's buffer
     size_t rpos; ///< read position
     size_t wpos; ///< write position
-    size_t maxcap; ///< the max capacity needed for filtering the string. This may be larger than the final string size.
-    bool unfiltered_chars; ///< number of characters that were not added to wpos from lack of capacity
+    size_t maxcap; ///< watermark of the max capacity needed for filtering
+                   ///< the string. This may be larger than the final size,
+                   ///< because the string may both enlarge and shrink
+                   ///< while filtering.
+    size_t first_unfiltered; ///< first character left unfiltered,
+                             ///< either because of lack of capacity
+                             ///< or because of read-write overlap (wpos > rpos)
 
     C4_ALWAYS_INLINE FilterProcessorInplaceMidExtending(substr src_, size_t wcap_) noexcept
         : src(src_)
@@ -313,7 +321,7 @@ struct FilterProcessorInplaceMidExtending
         , rpos(0)
         , wpos(0)
         , maxcap(src.len)
-        , unfiltered_chars(false)
+        , first_unfiltered(npos)
     {
         RYML_ASSERT_BASIC_(wcap >= src.len);
     }
@@ -325,13 +333,51 @@ struct FilterProcessorInplaceMidExtending
     C4_ALWAYS_INLINE bool has_more_chars() const noexcept { return rpos < src.len; }
     C4_ALWAYS_INLINE bool has_more_chars(size_t maxpos) const noexcept { RYML_ASSERT_BASIC_(maxpos <= src.len); return rpos < maxpos; }
 
-    C4_ALWAYS_INLINE FilterResultExtending result() const noexcept
+    C4_ALWAYS_INLINE bool _unf_ok() const noexcept { return first_unfiltered == npos; }
+    C4_ALWAYS_INLINE bool _unf_chk(size_t num) noexcept
+    {
+        if(first_unfiltered != npos)
+            return false;
+        bool ret = wpos + num <= wcap && wpos <= rpos;
+        if(!ret)
+        {
+            _c4dbgip("inplace: set first unfiltered={}   maxcap={}->{}!", wpos, maxcap, (wpos+1u > maxcap ? wpos+1u : maxcap));
+            first_unfiltered = wpos;
+        }
+        return ret;
+    }
+    C4_ALWAYS_INLINE bool _unf_chk_shift(size_t num, size_t shift) noexcept
+    {
+        if(first_unfiltered != npos)
+            return false;
+        bool ret = wpos + num <= wcap && wpos <= rpos && src.len + shift <= wcap;
+        if(!ret)
+        {
+            _c4dbgip("inplace: set first unfiltered={}   maxcap={}->{}!", wpos, maxcap, (wpos+1u > maxcap ? wpos+1u : maxcap));
+            first_unfiltered = wpos;
+        }
+        return ret;
+    }
+    C4_ALWAYS_INLINE void _bumpw(size_t num) noexcept
+    {
+        wpos += num;
+        maxcap = wpos > maxcap ? wpos : maxcap;
+    }
+    C4_ALWAYS_INLINE void _bumprw(size_t numr, size_t numw) noexcept
+    {
+        rpos += numr;
+        wpos += numw;
+        maxcap = wpos > maxcap ? wpos : maxcap;
+    }
+
+    C4_ALWAYS_INLINE FilterResultMidExtending result() const noexcept
     {
         _c4dbgip("inplace: wpos={} wcap={} unfiltered={} maxcap={}", this->wpos, this->wcap, this->unfiltered_chars, this->maxcap);
-        FilterResultExtending ret;
-        ret.str.str = (wpos <= wcap && !unfiltered_chars) ? src.str : nullptr;
+        FilterResultMidExtending ret;
+        ret.str.str = _unf_ok() ? src.str : nullptr;
         ret.str.len = wpos;
         ret.reqlen = maxcap;
+        ret.resume_pos = first_unfiltered;
         return ret;
     }
     C4_ALWAYS_INLINE csubstr sofar() const noexcept { return csubstr(src.str, wpos <= wcap ? wpos : wcap); }
@@ -353,172 +399,105 @@ struct FilterProcessorInplaceMidExtending
     }
     void set(char c) noexcept
     {
-        if(wpos < wcap)  // respect write-capacity
-        {
-            if((wpos <= rpos) && !unfiltered_chars)
-                src.str[wpos] = c;
-        }
-        else
-        {
-            _c4dbgip("inplace: add unwritten {}->{}   maxcap={}->{}!", unfiltered_chars, true, maxcap, (wpos+1u > maxcap ? wpos+1u : maxcap));
-            unfiltered_chars = true;
-        }
-        ++wpos;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        if(_unf_chk(1))  // respect write-capacity
+            src.str[wpos] = c;
+        _bumpw(1);
     }
     void set(char c, size_t num) noexcept
     {
         RYML_ASSERT_BASIC_(num);
-        if(wpos + num <= wcap)  // respect write-capacity
-        {
-            if((wpos <= rpos) && !unfiltered_chars)
-                memset(src.str + wpos, c, num);
-        }
-        else
-        {
-            _c4dbgip("inplace: add unwritten {}->{}   maxcap={}->{}!", unfiltered_chars, true, maxcap, (wpos+num > maxcap ? wpos+num : maxcap));
-            unfiltered_chars = true;
-        }
-        wpos += num;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        if(_unf_chk(num))  // respect write-capacity
+            memset(src.str + wpos, c, num);
+        _bumpw(num);
     }
 
     void copy() noexcept
     {
         RYML_ASSERT_BASIC_(rpos < src.len);
-        if(wpos < wcap)  // respect write-capacity
-        {
-            if((wpos < rpos) && !unfiltered_chars)  // write only if wpos is behind rpos
-                src.str[wpos] = src.str[rpos];
-        }
-        else
-        {
-            _c4dbgip("inplace: add unwritten {}->{} (wpos={}!=rpos={})={}  (wpos={}<wcap={})   maxcap={}->{}!", unfiltered_chars, true, wpos, rpos, wpos!=rpos, wpos, wcap, wpos<wcap, maxcap, (wpos+1u > maxcap ? wpos+1u : maxcap));
-            unfiltered_chars = true;
-        }
-        ++rpos;
-        ++wpos;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        if(_unf_chk(1))
+            src.str[wpos] = src.str[rpos];
+        _bumprw(1, 1);
     }
     void copy(size_t num) noexcept
     {
         RYML_ASSERT_BASIC_(num);
         RYML_ASSERT_BASIC_(rpos+num <= src.len);
-        if(wpos + num <= wcap)  // respect write-capacity
+        if(_unf_chk(num))
         {
-            if((wpos < rpos) && !unfiltered_chars)  // write only if wpos is behind rpos
-            {
-                if(wpos + num <= rpos) // there is no overlap
-                    memcpy(src.str + wpos, src.str + rpos, num);
-                else                   // there is overlap
-                    memmove(src.str + wpos, src.str + rpos, num);
-            }
+            if(wpos + num <= rpos) // there is no overlap
+                memcpy(src.str + wpos, src.str + rpos, num);
+            else                   // there is overlap
+                memmove(src.str + wpos, src.str + rpos, num);
         }
-        else
-        {
-            _c4dbgip("inplace: add unwritten {}->{} (wpos={}!=rpos={})={}  (wpos={}<wcap={})  maxcap={}->{}!", unfiltered_chars, true, wpos, rpos, wpos!=rpos, wpos, wcap, wpos<wcap);
-            unfiltered_chars = true;
-        }
-        rpos += num;
-        wpos += num;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        _bumprw(num, num);
     }
 
     void translate_esc(char c) noexcept
     {
         RYML_ASSERT_BASIC_(rpos + 2 <= src.len);
-        if(wpos < wcap) // respect write-capacity
-        {
-            if((wpos <= rpos) && !unfiltered_chars)
-                src.str[wpos] = c;
-        }
-        else
-        {
-            _c4dbgip("inplace: add unfiltered {}->{}  maxcap={}->{}!", unfiltered_chars, true, maxcap, (wpos+1u > maxcap ? wpos+1u : maxcap));
-            unfiltered_chars = true;
-        }
-        rpos += 2;
-        ++wpos;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        if(_unf_chk(1))
+            src.str[wpos] = c;
+        _bumprw(2, 1);
     }
 
     C4_NO_INLINE void translate_esc_bulk(const char *C4_RESTRICT s, size_t nw, size_t nr) noexcept
     {
+        RYML_ASSERT_BASIC_(!csubstr(s, nw).overlaps(src));
+        RYML_ASSERT_BASIC_(rpos+nr <= src.len);
         RYML_ASSERT_BASIC_(nw > 0);
         RYML_ASSERT_BASIC_(nr > 0);
         RYML_ASSERT_BASIC_(nr+1u >= nw);
-        const size_t wpos_next = wpos + nw;
-        const size_t rpos_next = rpos + nr + 1u; // add 1u to account for the escape character
-        if(wpos_next <= wcap)  // respect write-capacity
-        {
-            if((wpos <= rpos) && !unfiltered_chars)  // write only if wpos is behind rpos
-                memcpy(src.str + wpos, s, nw);
-        }
-        else
-        {
-            _c4dbgip("inplace: add unwritten {}->{} (wpos={}!=rpos={})={}  (wpos={}<wcap={})  maxcap={}->{}!", unfiltered_chars, true, wpos, rpos, wpos!=rpos, wpos, wcap, wpos<wcap);
-            unfiltered_chars = true;
-        }
-        rpos = rpos_next;
-        wpos = wpos_next;
-        maxcap = wpos > maxcap ? wpos : maxcap;
+        if(_unf_chk(nw))  // respect write-capacity
+            memcpy(src.str + wpos, s, nw);
+        _bumprw(nr + 1, nw); // add 1 to read, to account for the escape character
     }
 
     C4_NO_INLINE void translate_esc_extending(const char *C4_RESTRICT s, size_t nw, size_t nr) noexcept
     {
+        RYML_ASSERT_BASIC_(!csubstr(s, nw).overlaps(src));
+        RYML_ASSERT_BASIC_(rpos+nr <= src.len);
         RYML_ASSERT_BASIC_(nw > 0);
         RYML_ASSERT_BASIC_(nr > 0);
-        RYML_ASSERT_BASIC_(rpos+nr <= src.len);
-        const size_t wpos_next = wpos + nw;
-        const size_t rpos_next = rpos + nr + 1u; // add 1u to account for the escape character
+        RYML_ASSERT_BASIC_(nr+1u < nw);
+        size_t wpos_next = wpos + nw;
+        size_t rpos_next = rpos + nr + 1u; // add 1u to account for the escape character
         if(wpos_next <= rpos_next) // read and write do not overlap. just do a vanilla copy.
         {
-            if((wpos_next <= wcap) && !unfiltered_chars)
+            if(_unf_chk(nw))  // respect write-capacity
                 memcpy(src.str + wpos, s, nw);
-            rpos = rpos_next;
-            wpos = wpos_next;
-            maxcap = wpos > maxcap ? wpos : maxcap;
+            _bumprw(nr + 1, nw); // add 1 to read, to account for the escape character
         }
-        else // there is overlap. move the (to-be-read) string to the right.
+        else // there is read-write overlap. move the (yet-to-be-read) string to the right.
         {
-            const size_t excess = wpos_next - rpos_next;
             RYML_ASSERT_BASIC_(wpos_next > rpos_next);
-            if(src.len + excess <= wcap) // ensure we do not go past the end
+            const size_t remread = src.len - rpos_next;
+            const size_t shift = remread ? wpos_next - rpos_next : 0;
+            if(shift)
             {
-                RYML_ASSERT_BASIC_(rpos+nr+excess <= src.len);
-                if(wpos_next <= wcap)
+                maxcap = src.len + shift > maxcap ? src.len + shift : maxcap;
+                if(_unf_chk_shift(nw, shift))
                 {
-                    if(!unfiltered_chars)
-                    {
-                        memmove(src.str + wpos_next, src.str + rpos_next, src.len - rpos_next);
-                        memcpy(src.str + wpos, s, nw);
-                    }
+                    RYML_ASSERT_BASIC_(remread);
+                    src.len += shift; // extend the string up to capacity
+                    memmove(src.str + wpos_next, src.str + rpos_next, remread);
+                    memcpy(src.str + wpos, s, nw);
                     rpos = wpos_next; // wpos, not rpos
+                    wpos = wpos_next;
                 }
                 else
                 {
                     rpos = rpos_next;
-                    //const size_t unw = nw > (nr + 1u) ? nw - (nr + 1u) : 0;
-                    _c4dbgip("inplace: add unfiltered {}->{}   maxcap={}->{}!", unfiltered_chars, true);
-                    unfiltered_chars = true;
+                    wpos = wpos_next;
                 }
-                wpos = wpos_next;
-                // extend the string up to capacity
-                src.len += excess;
-                maxcap = wpos > maxcap ? wpos : maxcap;
             }
-            else
+            else // at the end
             {
-                //const size_t unw = nw > (nr + 1u) ? nw - (nr + 1u) : 0;
-                RYML_ASSERT_BASIC_(rpos_next <= src.len);
-                const size_t required_size = wpos_next + (src.len - rpos_next);
-                _c4dbgip("inplace: add unfiltered {}->{}   maxcap={}->{}!", unfiltered_chars, true, maxcap, required_size > maxcap ? required_size : maxcap);
-                RYML_ASSERT_BASIC_(required_size > wcap);
-                unfiltered_chars = true;
-                maxcap = required_size > maxcap ? required_size : maxcap;
-                wpos = wpos_next;
+                if(_unf_chk(nw))
+                    memcpy(src.str + wpos, s, nw);
                 rpos = rpos_next;
+                wpos = wpos_next;
             }
+            maxcap = wpos > maxcap ? wpos : maxcap;
         }
     }
 };
