@@ -636,6 +636,20 @@ void ParseEngine<EventHandler>::_maybe_skip_whitespace_tokens()
 }
 
 template<class EventHandler>
+template<size_t N>
+void ParseEngine<EventHandler>::_maybe_skipchars(const char (&chars)[N])
+{
+    size_t pos = m_evt_handler->m_curr->line_contents.rem.first_not_of(chars);
+    if(pos)
+    {
+        if(pos == npos)
+            pos = m_evt_handler->m_curr->line_contents.rem.len; // maybe the line is just all c
+        _c4dbgpf("skip {} chars of ({})", pos, prs_(chars, /*escape*/true));
+        _line_progressed(pos);
+    }
+}
+
+template<class EventHandler>
 void ParseEngine<EventHandler>::_maybe_skipchars(char c)
 {
     if(m_evt_handler->m_curr->line_contents.rem.len && m_evt_handler->m_curr->line_contents.rem.str[0] == c)
@@ -1955,7 +1969,8 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_check_doc_end_tokens() const
 {
     csubstr rem = m_evt_handler->m_curr->line_contents.rem;
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, !rem.begins_with_any(". \t"), m_evt_handler->m_curr->pos);
+    _c4dbgpf("end_stream, level={} node_id={} rem={}", m_evt_handler->m_curr->level, m_evt_handler->m_curr->node_id, prs_(rem, true));
+    _c4assert(!rem.begins_with_any(" \t"));
     if C4_UNLIKELY(rem.len && !rem.begins_with('#'))
         _c4err("parse error");
 }
@@ -6650,7 +6665,7 @@ seqblck_start:
                 _c4dbgp("seqblck[RNXT]: end doc");
                 _end_doc_suddenly();
                 _line_progressed(3);
-                _maybe_skip_whitespace_tokens();
+                _maybe_skipchars(" \t");
                 _check_doc_end_tokens();
                 goto seqblck_finish;
             }
@@ -6928,7 +6943,7 @@ mapblck_start:
                 #if defined(__GNUC__) && (__GNUC__ == 13) && (C4_WORDSIZE == 4) && (C4_CPP >= 20)
                 C4_DONT_OPTIMIZE(m_evt_handler->m_curr->line_contents.rem);
                 #endif
-                _maybe_skip_whitespace_tokens();
+                _maybe_skipchars(" \t");
                 _check_doc_end_tokens();
                 goto mapblck_finish;
             }
@@ -7758,7 +7773,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             _c4dbgp("mapblck[RKCL]: end+start doc");
             _end_doc_suddenly();
             _line_progressed(3);
-            _maybe_skip_whitespace_tokens();
+            _maybe_skipchars(" \t");
             _check_doc_end_tokens();
             return false; // finish mapblck
         }
@@ -7956,10 +7971,14 @@ void ParseEngine<EventHandler>::_handle_unk()
                 {
                     _c4dbgp("runk: rtop: ignore end doc");
                 }
+_c4dbgpf("aki0 rem={}", prs_(m_evt_handler->m_curr->line_contents.rem, /*escape*/true));
                 addrem_flags(NDOC|RUNK|SDDN, RDOC);
                 _line_progressed(3u);
-                _maybe_skip_whitespace_tokens();
+_c4dbgpf("aki1 rem={}", prs_(m_evt_handler->m_curr->line_contents.rem, /*escape*/true));
+                _maybe_skipchars(" \t"); // not tokens!
+_c4dbgpf("aki2 rem={}", prs_(m_evt_handler->m_curr->line_contents.rem, /*escape*/true));
                 _check_doc_end_tokens();
+_c4dbgpf("aki3 rem={}", prs_(m_evt_handler->m_curr->line_contents.rem, /*escape*/true));
                 return;
             }
         }

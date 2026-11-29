@@ -554,8 +554,8 @@ private:
     void _skip_comment();
     void _maybe_skip_whitespace_tokens();
     void _maybe_skipchars(char c);
-    template<size_t N>
-    void _skipchars(const char (&chars)[N]);
+    template<size_t N> void _maybe_skipchars(const char (&chars)[N]);
+    template<size_t N> void _skipchars(const char (&chars)[N]);
     bool _maybe_scan_following_colon() noexcept;
 
 public:
