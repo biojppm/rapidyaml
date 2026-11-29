@@ -11,6 +11,48 @@ namespace yml {
 
 ENGINE_TEST_ERRLOC(ZeroLen, Location(1,1), "& scalar\n")
 
+ENGINE_TEST(AnchorDocValDoubleAmp,
+            "&& a\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "=VAL && :a\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.set_val_anchor("&"));
+    ___(ps.set_val_scalar_plain("a"));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(AnchorDocValDoubleAmpMap,
+            "&&a :a : \n"
+            ,
+            "&&a :a: \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL &&a ::a\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("&a"));
+    ___(ps.set_key_scalar_plain(":a"));
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 
 //-----------------------------------------------------------------------------
 

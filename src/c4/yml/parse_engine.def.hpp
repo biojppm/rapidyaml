@@ -8481,7 +8481,6 @@ csubstr ParseEngine<EventHandler>::_get_annotation_str(csubstr token_soup, Annot
         _c4assert(anchor.len);
         _c4assert(anchor.str);
         _c4assert(anchor.is_sub(token_soup));
-        _c4assert(!anchor.begins_with('&'));
         _c4assert(anchor.str - token_soup.str > 0);
         // add back the anchor's &
         --anchor.str;
