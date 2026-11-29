@@ -322,5 +322,46 @@ ENGINE_TEST(UnkToMapDoubleAnnot0_2,
     ___(ps.end_stream());
 }
 
+
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST_ERRLOC(ErrDoubleColon0_1, Loc(1, 16),
+                   "- &a vv : w  : w2")
+ENGINE_TEST_ERRLOC(ErrDoubleColon0_2, Loc(1, 11),
+                   "- &a *v : w  : w2")
+ENGINE_TEST_ERRLOC(ErrDoubleColon0_3, Loc(1, 16),
+                   "- *aavv : w  : w2")
+ENGINE_TEST_ERRLOC(ErrDoubleColon0_4, Loc(2, 13),
+                   "- &a\n"
+                   "  *a : w  : w2")
+ENGINE_TEST(ErrDoubleColon0_5,
+            "- &a\n"
+            "  *a : w\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ <!t>\n"
+            "+MAP &a\n"
+            "=ALI *a\n"
+            "=VAL :w\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_anchor("a"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_ref("*a"));
+    ___(ps.set_val_scalar_plain("w"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+
 } // namespace yml
 } // namespace c4

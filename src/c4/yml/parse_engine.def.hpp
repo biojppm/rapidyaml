@@ -4705,15 +4705,15 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_handle_annotations_and_indentation_after_start_mapblck(size_t key_indentation, size_t key_line)
 {
     _c4dbgp("annotations_after_start_mapblck");
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_pending_tags.num_entries <= 2, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_pending_anchors.num_entries <= 2, m_evt_handler->m_curr->pos);
-    if(m_pending_anchors.num_entries || m_pending_tags.num_entries)
+    _c4assert(m_pending_tags.num_entries <= 2);
+    _c4assert(m_pending_anchors.num_entries <= 2);
+    if(m_pending_anchors.num_entries | m_pending_tags.num_entries)
     {
         key_indentation = _select_indentation_from_annotations(key_indentation, key_line);
         switch(m_pending_anchors.num_entries)
         {
         case 1u:
-            _c4dbgpf("annotations_after_start_mapblck: 1 anchors: {} -> {}", m_pending_anchors.annotations[0].str);
+            _c4dbgpf("annotations_after_start_mapblck: 1 anchors: {}", m_pending_anchors.annotations[0].str);
             m_evt_handler->set_key_anchor(m_pending_anchors.annotations[0].str);
             _clear_annotations(&m_pending_anchors);
             break;
@@ -6532,9 +6532,10 @@ seqblck_start:
                 _c4dbgp("seqblck[RVAL]: ref is key of map");
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_start_mapblck(startline);
+                _handle_colon();
                 m_evt_handler->begin_map_val_block();
+                _handle_keyref(ref); // do this before the annotations otherwise the checks therein won't work
                 _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
-                _handle_keyref(ref);
                 addrem_flags(RMAP|RVAL, RSEQ|RNXT|INDL);
                 _set_indentation(startindent);
                 _maybe_skip_whitespace_tokens();
@@ -7195,22 +7196,23 @@ mapblck_start:
         {
             csubstr ref = _scan_ref_map();
             _c4dbgpf("mapblck[RVAL]: ref! {}", prs_(ref));
-            if(_maybe_scan_following_colon())
+            if( ! _maybe_scan_following_colon())
+            {
+                _c4dbgp("mapblck[RVAL]: was val ref");
+                _handle_valref(ref);
+                addrem_flags(RNXT, RVAL);
+            }
+            else
             {
                 _c4dbgp("mapblck[RVAL]: start child map, block");
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_blck_val_scalar();
+                //_handle_colon();
                 m_evt_handler->begin_map_val_block();
                 _handle_keyref(ref);
                 _set_indentation(startindent);
                 // keep going in RVAL
                 addrem_flags(RVAL, RNXT);
-            }
-            else
-            {
-                _c4dbgp("mapblck[RVAL]: was val ref");
-                _handle_valref(ref);
-                addrem_flags(RNXT, RVAL);
             }
             _maybe_skip_whitespace_tokens();
         }
