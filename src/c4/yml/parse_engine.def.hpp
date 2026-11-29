@@ -5888,7 +5888,8 @@ mapflow_start:
         else if(first == '?')
         {
             _c4dbgp("mapflow[RKEY]: explicit key");
-            _handle_annotations_before_flow_key_scalar();
+            if C4_UNLIKELY (m_pending_anchors.num_entries | m_pending_tags.num_entries)
+                _c4err("parse error");
             addrem_flags(QMRK, RKEY);
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();

@@ -402,6 +402,65 @@ ENGINE_TEST(TagPlacementTerminatingColonFlow6MapV4,
     ___(ps.end_stream());
 }
 
+
+//-----------------------------------------------------------------------------
+ENGINE_TEST_ERRLOC(AnnotBeforeQmrk0_err0, Location(1, 5), ""
+                   "{&a ? k: v}")
+ENGINE_TEST_ERRLOC(AnnotBeforeQmrk0_err1, Location(1, 10), ""
+                   "{? &a *k: v}")
+ENGINE_TEST(AnnotBeforeQmrk0_ok,
+            "{? &a k: v}"
+            ,
+            "{&a k: v}"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL &a :k\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_scalar_plain("k"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_flow(singleline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST_ERRLOC(AnnotBeforeQmrk1_err0, Location(1, 5), ""
+                   "{!t ? k: v}")
+ENGINE_TEST_ERRLOC(AnnotBeforeQmrk1_err1, Location(1, 10), ""
+                   "{? !t *k: v}")
+ENGINE_TEST(AnnotBeforeQmrk1_ok,
+            "{? !t k: v}"
+            ,
+            "{!t k: v}"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL <!t> :k\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("k"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_flow(singleline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 } // namespace yml
 } // namespace c4
 
