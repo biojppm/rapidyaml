@@ -2427,6 +2427,7 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
     _line_progressed(m_evt_handler->m_curr->line_contents.rem.len);
     _line_ended();
     _scan_line();
+    m_bom_len = 0;
 
     // start with a zero-length block, already pointing at the right place
     substr raw_block(_buf().data() + m_evt_handler->m_curr->pos.offset, size_t(0));
@@ -5587,6 +5588,7 @@ seqimap_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -5811,6 +5813,7 @@ seqflow_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -6262,6 +6265,7 @@ mapflow_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -6345,7 +6349,7 @@ seqblck_start:
         }
         const size_t tabmark = _handle_block_get_whitespace_mark();
         const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
-        _c4dbgpf("seqblck[RVAL]: first='{}' currcol={}", first, m_evt_handler->m_curr->pos.col - 1);
+        _c4dbgpf("seqblck[RVAL]: first='{}' currcol={} bom_len={}", first, m_evt_handler->m_curr->pos.col - 1, m_bom_len);
         const size_t startline = m_evt_handler->m_curr->pos.line;
         _c4assert(m_evt_handler->m_curr->line_contents.current_col() >= m_bom_len);
         const size_t startindent = m_evt_handler->m_curr->line_contents.current_col() - m_bom_len;
@@ -6442,9 +6446,9 @@ seqblck_start:
             }
             else
             {
+                _c4dbgpf("seqblck[RVAL]: start mapblck, set scalar as key. indref={} startindent={}", m_evt_handler->m_curr->indref, startindent);
                 RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->indref != npos, m_evt_handler->m_curr->pos);
                 RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, startindent > m_evt_handler->m_curr->indref, m_evt_handler->m_curr->pos);
-                _c4dbgp("seqblck[RVAL]: start mapblck, set scalar as key");
                 _handle_block_check_leading_tabs(startmark, tabmark);
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_start_mapblck(startline);
@@ -7383,6 +7387,7 @@ mapblck_start:
     _c4dbgt("mapblck: again", 0);
     if(_finished_line())
     {
+        m_bom_len = 0;
         _line_ended();
         _scan_line();
         if(_finished_file())
@@ -7465,9 +7470,10 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
     //
     _c4assert(m_evt_handler->m_curr->line_contents.rem.len);
     const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
+    _c4dbgpf("mapblck[QMRK]: '{}' col={} bom={}", first, m_evt_handler->m_curr->line_contents.current_col(), m_bom_len);
+    _c4assert(m_evt_handler->m_curr->line_contents.current_col() >= m_bom_len);
     const size_t startline = m_evt_handler->m_curr->pos.line;
-    const size_t startindent = m_evt_handler->m_curr->line_contents.current_col();
-    _c4dbgpf("mapblck[QMRK]: '{}'", first);
+    const size_t startindent = m_evt_handler->m_curr->line_contents.current_col() - m_bom_len;
     ScannedScalar sc;
     if(first == '\'')
     {
@@ -8099,7 +8105,7 @@ _c4dbgpf("aki3 rem={}", prs_(m_evt_handler->m_curr->line_contents.rem, /*escape*
             addrem_flags(RKCL, QMRK);
             m_evt_handler->begin_seq_key_block();
             addrem_flags(RSEQ|RVAL, RMAP|RKCL);
-            _save_indentation();
+            _set_indentation(m_evt_handler->m_curr->line_contents.current_col() - m_bom_len);
             _line_progressed(1);
             _maybe_skipchars(' ');
         }
@@ -9071,6 +9077,7 @@ void ParseEngine<EventHandler>::parse_in_place_ev(csubstr filename, substr src)
         }
         if(_finished_file())
             break; // it may have finished because of multiline blocks
+        m_bom_len = 0;
         _line_ended();
     }
     _end_stream();
