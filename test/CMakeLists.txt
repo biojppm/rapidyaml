@@ -1,4 +1,11 @@
-c4_setup_testing(GTEST)
+c4_setup_testing()
+
+# speedup compilation by compiling gtest in Release mode
+include(../proj/gtest.cmake)
+if(NOT RYML_FUZZ_DRIVERS)
+    set(ryml_gtest_opts PREFER_RELEASE)
+endif()
+ryml_import_gtest(${ryml_gtest_opts})
 
 function(ryml_get_target_exe target_name target_file)
     if(CMAKE_CROSSCOMPILING)
@@ -271,7 +278,7 @@ ryml_add_test(qmrk)
 ryml_add_test(number)
 ryml_add_test(github_issues)
 
-# these legacy tests use the hand-rolled CaseNode structure initially
+# these legacy tests use the hand-rolled CaseNode structure, initially
 # created to create reference results. This structure is heavy on the
 # compiler. The engine tests have since been added, and ideally these
 # legacy CaseNode tests should be migrated to engine tests.
@@ -520,10 +527,6 @@ if(EMSCRIPTEN)
 endif()
 
 option(RYML_FUZZ_TEST "Add tests for known fuzz failure cases." ${fuzzdefault})
-if(RYML_FUZZ_TEST)
-    option(RYML_FUZZ_TEST_INDIVIDUAL "Run one unit test per fuzz case (uses many tests)." OFF)
-endif()
-
 
 if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
     if(RYML_FUZZ_DRIVERS)
@@ -553,27 +556,16 @@ if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
         )
         add_dependencies(ryml-test-build ryml-test-fuzz-${name})
         ryml_get_target_exe(ryml-test-fuzz-${name} testexe)
-        if(RYML_FUZZ_TEST_INDIVIDUAL)
-            # run tests individually. this would create many thousands of
-            # unit tests, so we only run the fail dir, which has ~1000
-            file(GLOB_RECURSE fuzz_cases RELATIVE "${fuzzdir}/${faildir}" "${fuzzdir}/${faildir}/*")
-            foreach(file ${fuzz_cases})
-                string(REPLACE "/" "_" fuzz_name "${file}")
-                add_test(NAME ryml-test-fuzz-${name}-${fuzz_name}
-                    COMMAND ${testexe} ${fuzzdir}/${faildir}/${file})
-                set_tests_properties(ryml-test-fuzz-${name}-${fuzz_name} PROPERTIES TIMEOUT 10)
-            endforeach()
-        else()
-            # pass the directory as argument to the test exe, which
-            # will then iterate over the files. this generates only a
-            # handful of unit tests, so we can run everything.
-            foreach(corpus_dir ${faildir} ${ARGN})
-                add_test(NAME ryml-test-fuzz-${name}-${corpus_dir}
-                    COMMAND ${testexe} ${fuzzdir}/${corpus_dir}
-                )
-                set_tests_properties(ryml-test-fuzz-${name}-${corpus_dir} PROPERTIES TIMEOUT 1000)
-            endforeach()
-        endif()
+        # pass the directory as argument to the test exe, which will
+        # then iterate over the files. this generates only a handful
+        # of unit tests, so we can run every single fuzz case (there
+        # over 20k cases).
+        foreach(corpus_dir ${faildir} ${ARGN})
+            add_test(NAME ryml-test-fuzz-${name}-${corpus_dir}
+                COMMAND ${testexe} ${fuzzdir}/${corpus_dir}
+            )
+            set_tests_properties(ryml-test-fuzz-${name}-${corpus_dir} PROPERTIES TIMEOUT 1000)
+        endforeach()
         #
         # add a fuzz driver?
         #
