@@ -56,7 +56,7 @@ C4_ALWAYS_INLINE bool operator< (small_map_entry<K, V> const& lhs,
 // https://en.wikipedia.org/wiki/Sorting_algorithm )
 //
 //  - refactor the calling algorithm to do secondary sorts on
-//  - equal_ranges.
+//    equal_ranges.
 //
 // this allows using a stable sort, but without an explicit position
 // member. instead, a function getpos() must be available to extract

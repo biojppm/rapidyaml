@@ -4,6 +4,25 @@
 
 #include "./test_fuzz_common.hpp"
 
+#ifndef C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_
+#include <c4/yml/extra/event_handler_ints.hpp>
+#endif
+#ifndef C4_YML_EXTRA_EMITTER_INTS_HPP_
+#include <c4/yml/extra/emitter_ints.hpp>
+#endif
+#ifndef C4_YML_EXTRA_EMITTER_INTS_DEF_HPP_
+#include <c4/yml/extra/emitter_ints.def.hpp>
+#endif
+#ifndef C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_
+#include <c4/yml/extra/ints_reference_resolver.hpp>
+#endif
+#ifdef RYML_DBG
+#include <c4/yml/extra/ints_utils.hpp>
+#define dbg_prints_(ints) extra::ievt::events_ints_print(ints.src, ints.arena, ints.evts.ptr, ints.evts.len)
+#else
+#define dbg_prints_(ints)
+#endif
+
 namespace c4 {
 namespace yml {
 
@@ -54,6 +73,8 @@ inline void emit_ints(EmitType_e is_yaml, extra::ievt::Buffers const& ints, std:
     }
     dst->resize(sz);
 }
+
+
 template<bool resize_buffers, class FnParse>
 inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_parse, EmitType_e is_yaml)
 {
@@ -81,8 +102,10 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
             fn_parse(parser, ints.src);
             ASSERT_FUZZ(handler.fits_buffers());
             handler.get_buffers(&ints, /*transfer_ownership*/true);
+            dbg_prints_(ints);
             doemit();
             resolver.resolve_resize(&ints);
+            dbg_prints_(ints);
             doemit();
         }
         else
@@ -96,8 +119,10 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
                 fn_parse(parser, ints.src);
                 ASSERT_FUZZ(handler.fits_buffers());
             }
+            dbg_prints_(ints);
             doemit();
             //resolver.resolve_noresize(&ints);
+            //dbg_prints_(ints);
             //doemit();
             //emit_ints(is_yaml, ints, &emitted);
         }

@@ -8,6 +8,9 @@
 #ifndef C4_YML_DETAIL_LOOKUP_ANCHOR_HPP_
 #include "c4/yml/detail/lookup_anchor.hpp"
 #endif
+#ifndef C4_YML_DETAIL_DBGPRINT_HPP_
+#include "c4/yml/detail/dbgprint.hpp"
+#endif
 
 /** @cond dev */
 
@@ -20,8 +23,8 @@ namespace yml {
 namespace extra {
 namespace ievt {
 
+// assertion helpers
 #define rymlassertb_(...) RYML_ASSERT_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, __VA_ARGS__)
-
 namespace {
 enum : evt_size { nosibling = -1 }; // NOLINT
 #if !RYML_USE_ASSERT
@@ -40,7 +43,7 @@ struct recursive_check_ // NOLINT
 } // namespace
 
 
-
+//-----------------------------------------------------------------------------
 
 ReferenceResolver::ReferenceResolver(Callbacks const& cb) noexcept
     : Buffers()
@@ -220,9 +223,10 @@ bool ReferenceResolver::gather_anchors_and_check_has_refs_()
 
 void ReferenceResolver::clear_anchors_(evt_size beg, evt_size end)
 {
-    // go again through the evts array. previously this was done by
-    // going through the anchor map, but it's very tricky to avoid
-    // stale anchor data, and so very easy to clobber relevant data.
+    // walk again through the evts array. previously this was done by
+    // going through the anchor map, but doing that makes it very
+    // tricky to avoid stale anchor data, and so very likely to
+    // clobber existing valid data.
     for(evt_size pos = beg; pos < end; pos = nextpos(evts.ptr, pos))
         if(evts.ptr[pos] & ievt::ANCH)
             clear_str_(pos);
@@ -454,6 +458,7 @@ void ReferenceResolver::add_to_known_keys_(evt_size alia, uint32_t status)
 
 C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
 {
+    _c4dbgpf("resolve[{}]: start merge", parent);
     rymlassert_not_recursive_(m_guard_merging);
     rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
     rymlassertb_(!m_opts.keep_repeated_keys());
@@ -476,24 +481,40 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
         KnownKeys::KnownKeyRange_ keyentries;
         KnownKeys::Entry const* selected = m_known_keys.select(i, &keyentries);
         rymlassertb_(keyentries.lo < keyentries.hi);
-        // iterate all the key's candidates
+        rymlassertb_(selected);
+        const bool is_last = (i + 1 == m_known_keys.m_unique_keys.m_size);
+        _c4dbgpf("resolve[{}]: key {}/{}: #entries={} sel_id={}: {}", parent, i, m_known_keys.m_unique_keys.m_size, keyentries.hi-keyentries.lo, selected->id, prs_(keyentries.lo->key, true));
+        // iterate all the key's candidate entries
         for(auto const& kv : keyentries)
         {
             evt_size id = static_cast<evt_size>(kv.val.id);
-            bool is_last = (&kv + 1 == keyentries.hi);
+            _c4dbgpf("resolve[{}]: key {}/{}: entry[{}] id={}", parent, i, m_known_keys.m_unique_keys.m_size, &kv-keyentries.lo, id);
             if(&kv.val == selected)
             {
                 if(kv.val.status & KnownKeys::ORIGINAL)
+                {
+                    _c4dbgpf("resolve[{}]: key ... selected, original", parent);
                     mapw_cpkeyval_original_(id, is_last);
+                }
                 else
+                {
+                    _c4dbgpf("resolve[{}]: key ... selected, mergedin", parent);
                     mapw_cpkeyval_mergedin_(id, is_last);
+                }
             }
+            #ifdef RYML_DBG
+            else
+            {
+                _c4dbgpf("resolve[{}]: key ... ignore", parent);
+            }
+            #endif
         }
     }
     newrng.end = m_wpos;
     // did we spill the map to the end of the array?
     if(newrng.end > newrng.beg)
     {
+        _c4dbgpf("resolve[{}]: spill! inplace: {}->{}={}:{}<-{} (clear {}) | at_end: {}:{} ({}) | total={}", parent, m_mapw_end-m_mapw_beg, m_mapw_posref-m_mapw_beg, m_mapw_beg, m_mapw_posref, m_mapw_end, m_mapw_end-m_mapw_posref, newrng.beg, newrng.end, newrng.end-newrng.beg, (newrng.end-newrng.beg)+(m_mapw_posref-m_mapw_beg));
         // insert a reference BEFORE the map ends
         rymlassertb_(m_mapw_posref != -1);
         rymlassertb_(m_mapw_posref >= m_mapw_beg);
@@ -505,8 +526,11 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
     // is there free space? clear it.
     else if(m_mapw_beg + m_mapw_count < m_mapw_end)
     {
+        _c4dbgpf("resolve[{}]: slack! inplace: {}->{}={}:{}<-{} (clear {})", parent, m_mapw_end-m_mapw_beg, m_mapw_count, m_mapw_beg, m_mapw_beg+m_mapw_count, m_mapw_end, (m_mapw_end-m_mapw_beg)-m_mapw_count);
+        rymlassertb_(m_mapw_count < m_mapw_end - m_mapw_beg);
         clear_range_(m_mapw_beg + m_mapw_count, m_mapw_end);
     }
+    _c4dbgpf("resolve[{}]: done.", parent);
     reset_siblings_range_(m_mapw_beg, m_mapw_end);
     return m_mapw_end + 1;
 }
@@ -521,6 +545,7 @@ void ReferenceResolver::mapw_reset_(evt_size parent)
     // in-place, ie between BMAP and EMAP:
     m_mapw_beg = parent + 1;
     m_mapw_end = matching_close_memoized_(parent);
+    _c4dbgpf("resolve[{}]: mapw {}:{} {}", parent, m_mapw_beg, m_mapw_end, m_mapw_end-m_mapw_beg);
     rymlassertb_(m_mapw_end - m_mapw_beg > 3);
     // copy the data, +1 for including the sentinel event because of PEX2
     id_type sz = static_cast<id_type>((m_mapw_end + 1) - m_mapw_beg);
@@ -546,16 +571,19 @@ void ReferenceResolver::mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry)
 
 evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size data_sz, evt_size beg, evt_size end, bool is_last_entry)
 {
+    evt_size sz = end - beg;
+    _c4dbgpf("mapw {}:{} {}/{}: copy {}", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg, sz);
     rymlassertb_(beg < end);
     rymlassertb_(beg < data_sz || beg == end);
     rymlassertb_(end <= data_sz);(void)data_sz;
-    evt_size sz = end - beg;
     rymlassertb_(sz);
     // leave room for a RREF before spilling to past ESTR
     evt_size extra = is_last_entry ? 0 : 3;
     evt_size dstpos = m_mapw_beg + m_mapw_count;
+    _c4dbgpf("mapw {}:{} {}/{}: dstpos={} is_last={} extra={}", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg, dstpos, is_last_entry, extra);
     if(dstpos + sz + extra < m_mapw_end)
     {
+        _c4dbgpf("mapw {}:{} {}/{}: still in place", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg);
         rymlassertb_(data != &m_mapw_scratch[0] || static_cast<size_t>(beg) < m_mapw_scratch.size());
         // we only need to copy if the data is going to end up
         // in a different position
@@ -574,24 +602,14 @@ evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_s
     }
     else
     {
-//        // if there is no room to write the RREF, we need to shift
-//        // elements to the end until we have room.
-//        if(dstpos + 3 > m_mapw_end)
-//        {
-//            evt_size prev = dstpos;
-//            while(prev >= m_mapw_beg && prev + 3 >= m_mapw_end)
-//                prev = prevpos(evts.ptr, prev);
-//            rymlassertb_(prev >= m_mapw_beg);
-//            rymlassertb_(prev + 3 < m_mapw_end);
-//            copy_range_to_end_(evts.ptr, prev, dstpos);
-//            dstpos = prev;
-//        }
         // save the ref position
         if(m_mapw_posref == -1)
         {
+            _c4dbgpf("mapw {}:{} {}/{}: start spilling!", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg);
             rymlassertb_(dstpos + 3 <= m_mapw_end);
             m_mapw_posref = dstpos;
         }
+        _c4dbgpf("mapw {}:{} {}/{}: spilled", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg);
         dstpos = m_wpos;
         copy_range_to_end_(data, beg, end);
     }
