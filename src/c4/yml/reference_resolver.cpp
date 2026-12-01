@@ -216,10 +216,17 @@ bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
                 RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, ty.is_seq(), m_tree, ch);
                 for(id_type gch = m_tree->first_child(ch); gch != NONE; gch = m_tree->next_sibling(gch))
                 {
-                    if(!add_keys_mergedin_(gch, ++visit_count))
+                    if C4_LIKELY (m_tree->is_val_ref(gch))
                     {
-                        has_all_anchors = false;
-                        break;
+                        if(!add_keys_mergedin_(gch, ++visit_count))
+                        {
+                            has_all_anchors = false;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, gch, "malformed merge elm");
                     }
                 }
             }

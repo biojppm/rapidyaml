@@ -356,10 +356,12 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos)
     // try to exit early
     if( ! m_opts.merge_always() && ! has_merge_elms_(pos))
         return false;
+    _c4dbgpf("reqmerge[{}]", pos);
     // gather all the keys
     m_known_keys.start_adding();
     for(evt_size ch = pos + 1; ch < evts.len; ch = next_sibling_memoized_(ch))
     {
+        _c4dbgpf("reqmerge[{}]: ch={}", pos, ch);
         if(detail::hasall(evts.ptr[ch], ievt::EMAP))
         {
             break;
@@ -369,7 +371,8 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos)
         {
             continue;
         }
-        // it's a key, scalar. add it!
+        // it's a key, scalar. process it!
+        _c4dbgpf("reqmerge[{}]: ch={} is key|sclr", pos, ch);
         rymlassertb_(detail::hasnone(evts.ptr[ch], ievt::ALIA));
         rymlassertb_(detail::hasall(evts.ptr[ch], ievt::KEY_|ievt::SCLR));
         csubstr key = getstr(ch);
@@ -379,24 +382,28 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos)
         }
         else if(is_any_merge_elm_alia_missing_(ch))
         {
-            ;
+            _c4dbgpf("reqmerge[{}]: ch={} merge elm, but missing entries!", pos, ch);
         }
         else
         {
+            _c4dbgpf("reqmerge[{}]: ch={} merge elm!", pos, ch);
             Range_ rng = keyval_range_val_(ch);
             if(detail::hasall(evts.ptr[rng.beg], ievt::VAL_|ievt::ALIA))
             {
+                _c4dbgpf("reqmerge[{}]: ch={} merge elm: single. rng={}:{}!", pos, ch, rng.beg, rng.end);
                 add_to_known_keys_(rng.beg, KnownKeys::MERGEDIN);
             }
             else
             {
+                _c4dbgpf("reqmerge[{}]: ch={} merge elm: seq! rng={}:{}", pos, ch, rng.beg, rng.end);
                 rymlassertb_(rng.beg == ch + 3);
                 rymlassertb_(detail::hasall(evts.ptr[ch + 3], ievt::BSEQ));
                 ++rng.beg;
                 while(true)
                 {
-                    rymlassertb_(evts.ptr[rng.beg] & ievt::ALIA);
-                    add_to_known_keys_(rng.beg, KnownKeys::MERGEDIN);
+                    _c4dbgpf("reqmerge[{}]: ch={} merge elm: seq, seqentry={}!", pos, ch, rng.beg);
+                    if(evts.ptr[rng.beg] & ievt::ALIA)
+                        add_to_known_keys_(rng.beg, KnownKeys::MERGEDIN);
                     rng.beg = nextpos(evts.ptr, rng.beg);
                     if(detail::hasall(evts.ptr[rng.beg], ievt::ESEQ))
                         break;
@@ -405,7 +412,7 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos)
         }
     }
     m_known_keys.adding_is_complete();
-    // now we can tell whether a merge is required
+    // finally we can tell whether a merge is required
     if( ! m_known_keys.requires_merge())
         return false;
     // should we report an error on repeated keys (depending on opts)?
@@ -417,22 +424,26 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos)
 
 void ReferenceResolver::add_to_known_keys_(evt_size beg, evt_size end, uint32_t status)
 {
-    rymlassertb_((evts.ptr[beg] & ievt::KEY_) || beg == end);
+    _c4dbgpf("add_knowkeys: {}:{}", beg, end);
     rymlassertb_(!(status & KnownKeys::CONFLICT));
     while(beg < end)
     {
         if(detail::hasall(evts.ptr[beg], ievt::KEY_|ievt::SCLR))
             m_known_keys.add(getstr(beg), static_cast<id_type>(beg), status);
+        else if(evts.ptr[beg] & ievt::RREF)
+            add_to_known_keys_(evts.ptr[beg+1], evts.ptr[beg+2], status);
         beg = next_sibling_memoized_(beg);
     }
 }
 
 void ReferenceResolver::add_to_known_keys_(evt_size alia, uint32_t status)
 {
+    _c4dbgpf("add_knowkeys: alia={} {}", alia, getstr(alia));
     rymlassertb_(detail::hasall(evts.ptr[alia], ievt::VAL_|ievt::ALIA));
     AnchorData const* anch = lookup_anchor_(alia);
     if(anch)
     {
+        _c4dbgpf("add_knowkeys: alia={} anchor={}:{}", alia, anch->rng.beg, anch->rng.end);
         if C4_LIKELY (detail::hasall(evts.ptr[anch->rng.beg], ievt::BMAP))
             add_to_known_keys_(anch->rng.beg + 1, anch->rng.end - 1, status);
         else
@@ -950,22 +961,26 @@ void ReferenceResolver::merge_map_multiple_(evt_size pos)
 {
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR));
     rymlassertb_(detail::hasall(evts.ptr[pos + 3], ievt::VAL_|ievt::BSEQ));
-    rymlassertb_(detail::hasall(evts.ptr[pos + 4], ievt::ALIA));
     rymlassertb_("<<" == getstr(pos));
     clear_str_(pos); // clear the << scalar
     evts.ptr[pos + 3] = 0; // clear the BSEQ
     pos += 4;
     while(true)
     {
-        rymlassertb_(evts.ptr[pos] & ievt::ALIA);
-        evt_size next = nextpos(evts.ptr, pos);
-        apply_merge_ref_(pos);
-        pos = next;
-        if(detail::hasall(evts.ptr[next], ievt::ESEQ))
-            break;
+        if C4_LIKELY (evts.ptr[pos] & ievt::ALIA)
+        {
+            apply_merge_ref_(pos);
+            pos = next_sibling_memoized_(pos);
+            if(detail::hasall(evts.ptr[pos], ievt::ESEQ))
+                break;
+        }
+        else
+        {
+            RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "invalid merge element. pos={}", pos);
+        }
     }
-    rymlassertb_(detail::hasall(evts.ptr[pos], ievt::ESEQ));
     // clear the ESEQ
+    rymlassertb_(detail::hasall(evts.ptr[pos], ievt::ESEQ));
     evts.ptr[pos] &= ievt::PEX2; // keep only these flags (no unary ~ operator)
 }
 
