@@ -593,7 +593,6 @@ evt_size EmitterInts<Writer>::visit_blck_seq_(evt_size pos)
     ++pos;
     bool newval = true;
     bool has_tag_or_anchor = false;
-    RrefHandler rref_handler = {};
     evt_bits evt = {};
     while(pos < m_evts_size)
     {
@@ -660,7 +659,7 @@ evt_size EmitterInts<Writer>::visit_blck_seq_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -670,8 +669,8 @@ evt_size EmitterInts<Writer>::visit_blck_seq_(evt_size pos)
     nextval:
         newval = true;
         has_tag_or_anchor = false;
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
     }
     return pos;
 }
@@ -687,7 +686,6 @@ evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
     bool statenew = true;
     bool statekey = true;
-    RrefHandler rref_handler = {};
     ++pos;
     evt_bits evt = {};
     while(pos < m_evts_size)
@@ -700,7 +698,7 @@ evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
             continue;
         }
         if(statenew && (evt & (~ievt::PEX2)))
@@ -776,7 +774,7 @@ evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
         }
         else if(0 == (evt & ~ievt::PEX2))
         {
-            pos = skip_zeroes_(pos, &rref_handler);
+            pos = skip_zeroes_(pos);
         }
         else
         {
@@ -786,8 +784,8 @@ evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
     statenext:
         statenew = true;
         statekey = !statekey;
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
     }
     return pos;
 }
@@ -845,11 +843,52 @@ void EmitterInts<Writer>::flow_pws::start(evt_bits evt, size_t max_cols_) noexce
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::skip_zeroes_(evt_size pos, RrefHandler *h) const RYML_NOEXCEPT
+C4_NODISCARD evt_size
+EmitterInts<Writer>::rref_start_(evt_size pos)
+{
+    RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
+    // check cyclic reference
+    for(RrefHandler &C4_RESTRICT h : m_rref_stack)
+    {
+        if C4_UNLIKELY ((h.refbeg <= m_evts[pos + 1] && h.refend >= m_evts[pos + 2]))
+            RYML_ERR_BASIC_("cyclic RREF element starting at pos={}", pos);
+    }
+    RrefHandler * C4_RESTRICT h = &m_rref_stack.emplace_top();
+    h->refbeg = m_evts[pos + 1];
+    h->refend = m_evts[pos + 2];
+    h->resume = pos + 3;
+    while(!(m_evts[h->resume] & ~ievt::PEX2))
+        ++h->resume;
+    return m_evts[pos + 1];
+}
+
+template<class Writer>
+C4_NODISCARD evt_size
+EmitterInts<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
+{
+    RYML_ASSERT_BASIC_(rref_active_());
+    RrefHandler const* C4_RESTRICT h = &m_rref_stack.top();
+    while(pos < m_evts_size)
+    {
+        if(pos == h->refend)
+        {
+            pos = h->resume;
+            m_rref_stack.pop();
+            RYML_ASSERT_BASIC_(pos < m_evts_size);
+        }
+        if(m_evts[pos] & ~ievt::PEX2) // nonzero
+            break;
+        ++pos;
+    }
+    return pos;
+}
+
+template<class Writer>
+evt_size EmitterInts<Writer>::skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     RYML_ASSERT_BASIC_(m_evts[pos] == 0 || m_evts[pos] == ievt::PEX2);
-    if(!h->active)
+    if(!rref_active_())
     {
         do {
             ++pos;
@@ -857,7 +896,7 @@ evt_size EmitterInts<Writer>::skip_zeroes_(evt_size pos, RrefHandler *h) const R
     }
     else
     {
-        pos = rref_check_skip_zeroes_(pos, h); // LCOV_EXCL_LINE
+        pos = rref_check_skip_zeroes_(pos); // LCOV_EXCL_LINE
     }
     return pos;
 }
@@ -910,7 +949,6 @@ evt_size EmitterInts<Writer>::visit_flow_sl_seq_(evt_size pos)
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BSEQ));
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     const flow_pws pws = setup_flow_pws_sl_(pos);
-    RrefHandler rref_handler = {};
     ++pos;
     write_('[');
     while(pos < m_evts_size)
@@ -960,7 +998,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_seq_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -968,8 +1006,8 @@ evt_size EmitterInts<Writer>::visit_flow_sl_seq_(evt_size pos)
         }
         continue;
     nextval:
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         else
             pos = flow_maybe_skip_zeroes_(pos);
         pos = flow_close_entry_sl_(pos, pws.next_pws(m_col));
@@ -990,7 +1028,6 @@ evt_size EmitterInts<Writer>::visit_flow_ml_seq_(evt_size pos)
     write_('[');
     pend_newl_();
     const bool stop_at_end = maybe_start_flow_pws_ml_(pos);
-    RrefHandler rref_handler = {};
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1040,7 +1077,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_seq_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -1048,8 +1085,8 @@ evt_size EmitterInts<Writer>::visit_flow_ml_seq_(evt_size pos)
         }
         continue;
     nextval:
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         else
             pos = flow_maybe_skip_zeroes_(pos);
         pos = flow_close_entry_ml_(pos, m_flow_pws.next_pws(m_col));
@@ -1073,7 +1110,6 @@ evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
     const flow_pws pws = setup_flow_pws_sl_(pos);
     bool statenew = true;
     bool statekey = true;
-    RrefHandler rref_handler = {};
     ++pos;
     write_('{');
     while(pos < m_evts_size)
@@ -1086,7 +1122,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
             continue;
         }
         if(statenew && (evt & (~ievt::PEX2)))
@@ -1143,7 +1179,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
         }
         else if(0 == (evt & ~ievt::PEX2))
         {
-            pos = skip_zeroes_(pos, &rref_handler);
+            pos = skip_zeroes_(pos);
         }
         else
         {
@@ -1151,8 +1187,8 @@ evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
         }
         continue;
     statenext:
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         else
             pos = flow_maybe_skip_zeroes_(pos);
         if(!statekey)
@@ -1178,7 +1214,6 @@ evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
     const bool stop_at_end = maybe_start_flow_pws_ml_(pos);
     bool statenew = true;
     bool statekey = true;
-    RrefHandler rref_handler = {};
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1190,7 +1225,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
             continue;
         }
         if(statenew && (evt & (~ievt::PEX2)))
@@ -1250,7 +1285,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
         }
         else if(0 == (evt & ~ievt::PEX2))
         {
-            pos = skip_zeroes_(pos, &rref_handler);
+            pos = skip_zeroes_(pos);
         }
         else
         {
@@ -1258,8 +1293,8 @@ evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
         }
         continue;
     statenext:
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         else
             pos = flow_maybe_skip_zeroes_(pos);
         if(!statekey)
@@ -1568,7 +1603,6 @@ evt_size EmitterInts<Writer>::json_visit_seq_sl_(evt_size pos)
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::BEG_);
     const bool with_spc = (m_evts[pos] & ievt::FSPC) || m_opts.force_flow_spc();
     bool has_anchor_or_tag = false;
-    RrefHandler rref_handler = {};
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1614,7 +1648,7 @@ evt_size EmitterInts<Writer>::json_visit_seq_sl_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -1623,8 +1657,8 @@ evt_size EmitterInts<Writer>::json_visit_seq_sl_(evt_size pos)
         continue;
     next_entry:
         RYML_ASSERT_BASIC_(pos < m_evts_size);
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         if(!detail::hasall(m_evts[pos], ievt::ESEQ)) // pos changed - don't use evt here
         {
             if(with_spc)
@@ -1651,7 +1685,6 @@ evt_size EmitterInts<Writer>::json_visit_map_sl_(evt_size pos)
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::BEG_);
     const bool with_spc = (m_evts[pos] & ievt::FSPC) || m_opts.force_flow_spc();
     bool has_anchor_or_tag = false;
-    RrefHandler rref_handler = {};
     bool statekey = true;
     ++pos;
     while(pos < m_evts_size)
@@ -1705,7 +1738,7 @@ evt_size EmitterInts<Writer>::json_visit_map_sl_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -1714,8 +1747,8 @@ evt_size EmitterInts<Writer>::json_visit_map_sl_(evt_size pos)
         continue;
     next_entry:
         RYML_ASSERT_BASIC_(pos < m_evts_size);
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         if(statekey)
         {
             write_(": ");
@@ -1750,7 +1783,6 @@ evt_size EmitterInts<Writer>::json_visit_seq_ml_(evt_size pos)
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BEG_));
     const evt_bits open = m_evts[pos];
     bool has_anchor_or_tag = false;
-    RrefHandler rref_handler = {};
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1800,7 +1832,7 @@ evt_size EmitterInts<Writer>::json_visit_seq_ml_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -1809,8 +1841,8 @@ evt_size EmitterInts<Writer>::json_visit_seq_ml_(evt_size pos)
         continue;
     next_entry:
         RYML_ASSERT_BASIC_(pos < m_evts_size);
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         if(!detail::hasall(m_evts[pos], ievt::ESEQ)) // pos changed -- don't use evt here
         {
             has_anchor_or_tag = false;
@@ -1847,7 +1879,6 @@ evt_size EmitterInts<Writer>::json_visit_map_ml_(evt_size pos)
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::BEG_);
     const evt_bits open = m_evts[pos];
     bool has_anchor_or_tag = false;
-    RrefHandler rref_handler = {};
     bool statekey = true;
     ++pos;
     while(pos < m_evts_size)
@@ -1905,7 +1936,7 @@ evt_size EmitterInts<Writer>::json_visit_map_ml_(evt_size pos)
         }
         else if(evt & ievt::RREF)
         {
-            pos = rref_start_(pos, &rref_handler);
+            pos = rref_start_(pos);
         }
         else
         {
@@ -1914,8 +1945,8 @@ evt_size EmitterInts<Writer>::json_visit_map_ml_(evt_size pos)
         continue;
     next_entry:
         RYML_ASSERT_BASIC_(pos < m_evts_size);
-        if(rref_handler.active)
-            pos = rref_check_skip_zeroes_(pos, &rref_handler);
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
         if(statekey)
         {
             write_(": ");

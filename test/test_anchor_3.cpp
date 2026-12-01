@@ -1665,5 +1665,90 @@ TEST(anchors, keep_repeated_1_anch_tag)
                                "");
 }
 
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+
+TEST(anchors, nested_rref0_0)
+{
+    std::string yaml = ""
+        "{\n"
+        "  base: &base {\n"
+        "    base0: 0,\n"
+        "    base1: 1,\n"
+        "  },\n"
+        "  foo: &foo {\n"
+        "    <<: *base,\n"
+        "    foo0: 0,\n"
+        "    foo1: 1,\n"
+        "  },\n"
+        "}\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "{\n"
+                               "  base: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1\n"
+                               "  },\n"
+                               "  foo: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  }\n"
+                               "}\n"
+                               "");
+}
+
+TEST(anchors, nested_rref0_1)
+{
+    std::string yaml = ""
+        "{\n"
+        "  base: &base {\n"
+        "    base0: 0,\n"
+        "    base1: 1,\n"
+        "  },\n"
+        "  foo: &foo {\n"
+        "    <<: *base,\n"
+        "    foo0: 0,\n"
+        "    foo1: 1,\n"
+        "  },\n"
+        "  res0: *foo,\n"
+        "  res1: {\n"
+        "    <<: *foo\n"
+        "  }\n"
+        "}\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "{\n"
+                               "  base: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1\n"
+                               "  },\n"
+                               "  foo: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  },\n"
+                               "  res0: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  },\n"
+                               "  res1: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  }\n"
+                               "}\n"
+                               "");
+}
+
+
 } // namespace yml
 } // namespace c4
