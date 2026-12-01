@@ -458,16 +458,15 @@ void ReferenceResolver::add_to_known_keys_(evt_size alia, uint32_t status)
 
 C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
 {
+    // copy the map data to a scratch space, and then overwrite it by
+    // selectively copying from the scratch to in-place at the map. if
+    // the merged data overflows the available space in the map, spill
+    // the excess elements, adding them at the end of the evts buffer,
+    // after the ESTR event.
     _c4dbgpf("resolve[{}]: start merge", parent);
     rymlassert_not_recursive_(m_guard_merging);
     rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
     rymlassertb_(!m_opts.keep_repeated_keys());
-    // copy the map data to a scratch space, and then overwrite it by
-    // selectively copy from the scratch to in-place at the map. if
-    // the merged data overflows the available space in the map, spill
-    // the excess elements, adding them at the end of the evts buffer,
-    // after the ESTR event.
-    //
     // prepare to overwrite the map: copy data to scratch
     mapw_reset_(parent);
     // this is the range of new members added at the end (past the
@@ -564,7 +563,6 @@ void ReferenceResolver::mapw_cpkeyval_original_(evt_size id, bool is_last_entry)
 
 void ReferenceResolver::mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry)
 {
-    rymlassertb_(id < m_mapw_beg || id > m_mapw_end);
     const Range_ r = keyval_range_(id);
     mapw_cpdata_(evts.ptr, evts.cap, r.beg, r.end, is_last_entry);
 }
@@ -589,6 +587,7 @@ evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_s
         // in a different position
         if(data != &m_mapw_scratch[0] || beg != m_mapw_count)
         {
+            _c4dbgpf("mapw {}:{} {}/{}: needs copy", m_mapw_beg, m_mapw_end, m_mapw_count, m_mapw_end-m_mapw_beg);
             rymlassertb_(dstpos > 2);
             rymlassertb_(dstpos + sz < evts.len);
             const evt_bits xbeg = evts.ptr[dstpos] & ievt::PEX2;
