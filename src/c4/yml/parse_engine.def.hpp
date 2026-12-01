@@ -1718,6 +1718,11 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_flow_container_was_a_key(size_t orig_indent)
 {
     _c4dbgpf("flow container is followed by colon! orig_indent={}", orig_indent);
+    if(has_all(RSEQ|RBLCK) && orig_indent < m_evt_handler->m_curr->indref + 2)
+    {
+        _c4dbgpf("in seq|blck, so adjust to min indent: {}->{}", orig_indent, m_evt_handler->m_curr->indref + 2);
+        orig_indent = m_evt_handler->m_curr->indref + 2;
+    }
     m_evt_handler->actually_val_is_first_key_of_new_map_block();
     addrem_flags(RMAP|RVAL|RBLCK, RKCL|RSEQ|RUNK|RNXT);
     _set_indentation(orig_indent);
@@ -1743,14 +1748,17 @@ void ParseEngine<EventHandler>::_end_flow_container(size_t orig_indent, bool mul
         _c4dbgp("end_flow_container: now not in flow!");
         if(has_any(RUNK|RSEQ|RKCL) && _maybe_scan_following_colon())
         {
-            if C4_UNLIKELY(multiline)
+            if C4_LIKELY(!multiline)
+                _flow_container_was_a_key(orig_indent);
+            else
                 _c4err("multiline key is invalid");
-            _flow_container_was_a_key(orig_indent);
         }
+        #ifdef RYML_DBG
         else
         {
-            _c4dbgp("end_flow_container: end map as key!");
+            _c4dbgp("end_flow_container: end val");
         }
+        #endif
     }
     else if(has_any(RSEQ))
     {
