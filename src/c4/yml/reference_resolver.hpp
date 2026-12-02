@@ -59,8 +59,8 @@ private:
 
     bool has_merge_elms_(id_type map) const;
     bool requires_merge_(id_type dst_map, id_type visit_count);
-    bool maybe_merge_keys_(id_type dst_map, id_type visit_count);
-    bool insert_without_merge_(id_type dst_map, id_type visit_count);
+    void maybe_merge_keys_(id_type dst_map, id_type visit_count);
+    void insert_without_merge_(id_type dst_map, id_type visit_count);
     id_type insert_merge_node_(id_type dst_map, id_type ref_node, id_type after, id_type visit_count);
 
     bool is_merge_elm_(id_type child) const;

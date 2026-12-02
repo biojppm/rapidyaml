@@ -332,5 +332,25 @@ TEST(merge, seq_nested_in_map_override_with_keyval)
     );
 }
 
+TEST(merge, merge_seqs)
+{
+    const Tree src = parse_in_arena(R"([0, 1])");
+    {
+        Tree dst = parse_in_arena(R"([2, 3])");
+        dst.duplicate_children_no_rep(&src, 0, 0, NONE);
+        EXPECT_EQ(emitrs_yaml<std::string>(dst), "[0,1,2,3]");
+    }
+    {
+        Tree dst = parse_in_arena(R"([2, 3])");
+        dst.duplicate_children_no_rep(&src, 0, 0, 1);
+        EXPECT_EQ(emitrs_yaml<std::string>(dst), "[2,0,1,3]");
+    }
+    {
+        Tree dst = parse_in_arena(R"([2, 3])");
+        dst.duplicate_children_no_rep(&src, 0, 0, 2);
+        EXPECT_EQ(emitrs_yaml<std::string>(dst), "[2,3,0,1]");
+    }
+}
+
 } // namespace yml
 } // namespace c4
