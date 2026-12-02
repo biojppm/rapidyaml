@@ -1656,10 +1656,7 @@ public:
 
 public: // deprecated functions
 
-    // these methods will be removed in future releases. If you
-    // disagree with a particular function being deprecated, let us
-    // know by opening a new issue at
-    // https://github.com/biojppm/rapidyaml/issues
+    // these methods will be removed in future releases
 
     /** @cond dev */ // LCOV_EXCL_START
     C4_SUPPRESS_WARNING_GCC_CLANG_PUSH
