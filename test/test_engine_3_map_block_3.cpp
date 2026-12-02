@@ -1,4 +1,5 @@
 #include "./test_lib/test_engine.hpp"
+C4_SUPPRESS_WARNING_MSVC(4702) // unreachable code
 
 // WARNING: don't use raw string literals -- g++4.8 cannot accept them
 // as macro arguments
@@ -588,7 +589,6 @@ ENGINE_TEST_ERRLOC(ErrMultilineKey3_3, Location(3, 4+2),
                    "a:\n"
                    "  ? b\n"
                    "    c: scalarrrr\n")
-
 
 
 } // namespace yml

@@ -7595,7 +7595,6 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
             _c4dbgp("mapblck[QMRK]: start new block map as key (!), set ref as key");
             _handle_annotations_before_start_mapblck_as_key();
             m_evt_handler->begin_map_key_block();
-            _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
             _handle_keyref(ref);
             _set_indentation(startindent);
             // keep the child state on RVAL
