@@ -1661,9 +1661,9 @@ void ParseEngine<EventHandler>::_line_ended()
 template<class EventHandler>
 void ParseEngine<EventHandler>::_line_ended_undo()
 {
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.col == 1u, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.line > 0u, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.offset >= m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols, m_evt_handler->m_curr->pos);
+    _c4assert(m_evt_handler->m_curr->pos.col == 1u);
+    _c4assert(m_evt_handler->m_curr->pos.line > 0u);
+    _c4assert(m_evt_handler->m_curr->pos.offset >= m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols);
     const size_t delta = m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols;
     _c4dbgpf("line[{}] undo ended! line {}-->{}, offset {}-->{}", m_evt_handler->m_curr->pos.line, m_evt_handler->m_curr->pos.line, m_evt_handler->m_curr->pos.line - 1, m_evt_handler->m_curr->pos.offset, m_evt_handler->m_curr->pos.offset - delta);
     m_evt_handler->m_curr->pos.offset -= delta;
@@ -2318,7 +2318,7 @@ found_close:
 /** @cond dev */
 
 // a debugging scaffold:
-#if 1
+#if 0
 #define _c4dbgsb(fmt, ...) _c4dbgpf("blcksclr: " fmt, __VA_ARGS__)
 #else
 #define _c4dbgsb(...)
@@ -2487,11 +2487,6 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                 if(lc.indentation == 0 && _is_doc_token(lc.rem))
                 {
                     _c4dbgp("stop. doc token before any content");
-                    if(raw_block.len == 0)
-                    {
-                        _c4dbgp("was empty, undo next line");
-                        _line_ended_undo();
-                    }
                     break;
                 }
                 if(provisional_indentation == npos)
@@ -2499,11 +2494,6 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                     if(lc.indentation < indref)
                     {
                         _c4dbgsb("block terminated indentation={} < indref={}", lc.indentation, indref);
-                        if(raw_block.len == 0)
-                        {
-                            _c4dbgp("was empty, undo next line");
-                            _line_ended_undo();
-                        }
                         break;
                     }
                     _c4assert(!(lc.indentation == m_evt_handler->m_curr->indref && has_any(RSEQ|RMAP)));
