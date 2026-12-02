@@ -737,62 +737,15 @@ ENGINE_TEST_ERRLOC_(colon_on_newl_after_second_map_0_2, HAS_CONTAINER_KEYS,
 
 //-----------------------------------------------------------------------------
 
-ENGINE_TEST_ERRLOC(BlockSameLine0Err, Location(5+1,1,6+1), "a: b: c")
-ENGINE_TEST_ERRLOC(BlockSameLine1Err, Location(5+1,1,6+1), "a: b: ")
-ENGINE_TEST_ERRLOC(BlockSameLine2Err, Location(5,1,6), "a: b:")
-ENGINE_TEST_ERRLOC(BlockSameLine3Err, Location(2,1,3), ": : :")
-ENGINE_TEST_ERRLOC(BlockSameLine4Err, Location(2,1,3), ": : : :")
-ENGINE_TEST_ERRLOC(BlockSameLine5Err, Location(9+1,1,10+1), "'a': 'b': 'c'")
-ENGINE_TEST_ERRLOC(BlockSameLine6Err, Location(9+1,1,10+1), "\"a\": \"b\": \"c\"")
-ENGINE_TEST(BlockSameLine7, HAS_MULTILINE_SCALAR,
-            ""
-            "? |-\n"
-            " a\n"
-            ": b: c\n"
-            ""
-            ,
-            ""
-            "? |-\n"
-            "  a\n"
-            ":\n"
-            "  b: c\n"
-            ""
-            ,
-            ""
-            "+STR\n"
-            "+DOC\n"
-            "+MAP\n"
-            "=VAL |a\n"
-            "+MAP\n"
-            "=VAL :b\n"
-            "=VAL :c\n"
-            "-MAP\n"
-            "-MAP\n"
-            "-DOC\n"
-            "-STR\n")
-{
-    ___(ps.begin_stream());
-    ___(ps.begin_doc());
-    ___(ps.begin_map_val_block());
-    ___(ps.set_key_scalar_literal("a"));
-    ___(ps.begin_map_val_block());
-    ___(ps.set_key_scalar_plain("b"));
-    ___(ps.set_val_scalar_plain("c"));
-    ___(ps.end_map_block());
-    ___(ps.end_map_block());
-    ___(ps.end_doc());
-    ___(ps.end_stream());
-}
-
-
 ENGINE_TEST_ERRLOC(ErrLiteralKey, Location(9,2,1),
                    "foo: bar\n"
                    "| literal: val\n"
-    )
+                   "")
 ENGINE_TEST_ERRLOC(ErrFoldedKey, Location(9,2,1),
                    "foo: bar\n"
                    "> folded: val\n"
-    )
+                   "")
+
 
 //-----------------------------------------------------------------------------
 

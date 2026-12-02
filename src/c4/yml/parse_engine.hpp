@@ -525,6 +525,8 @@ private:
     void  _end2_seq();
     void  _end_flow_container(size_t orig_indent, bool multiline);
     void  _flow_container_was_a_key(size_t orig_indent);
+    void  _map_block_begin_map_block_qmrk(size_t startline, size_t startindent);
+    void  _map_block_begin_map_block_rval(size_t startline, size_t startindent, size_t startcol, size_t tabmark);
 
     void  _begin2_doc();
     void  _begin2_doc_expl();
@@ -663,7 +665,13 @@ private:
 
 private:
 
-    void _handle_colon();
+    C4_ALWAYS_INLINE void _kcl_clear() noexcept { m_prev_colon = npos; }
+    C4_ALWAYS_INLINE bool _kcl_diffline(size_t startline) const noexcept { return m_prev_colon == npos || startline > m_prev_colon; }
+    C4_ALWAYS_INLINE void _kcl_check_and_mark();
+    C4_ALWAYS_INLINE void _kcl_check();
+
+private:
+
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str, size_t indentation, size_t line);
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str, size_t indentation, size_t line, csubstr orig);
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str);

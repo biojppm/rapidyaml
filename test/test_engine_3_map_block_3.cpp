@@ -363,5 +363,233 @@ ENGINE_TEST(ErrDoubleColon0_5,
 }
 
 
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST_ERRLOC(BlockSameLine0Err, Location(5+1,1,6+1), "a: b: c")
+ENGINE_TEST_ERRLOC(BlockSameLine1Err, Location(5+1,1,6+1), "a: b: ")
+ENGINE_TEST_ERRLOC(BlockSameLine2Err, Location(5,1,6), "a: b:")
+ENGINE_TEST_ERRLOC(BlockSameLine3Err, Location(2,1,3), ": : :")
+ENGINE_TEST_ERRLOC(BlockSameLine4Err, Location(2,1,3), ": : : :")
+ENGINE_TEST_ERRLOC(BlockSameLine5Err, Location(9+1,1,10+1), "'a': 'b': 'c'")
+ENGINE_TEST_ERRLOC(BlockSameLine6Err, Location(9+1,1,10+1), "\"a\": \"b\": \"c\"")
+ENGINE_TEST(BlockSameLine7, HAS_MULTILINE_SCALAR,
+            ""
+            "? |-\n"
+            " a\n"
+            ": b: c\n"
+            ""
+            ,
+            ""
+            "? |-\n"
+            "  a\n"
+            ":\n"
+            "  b: c\n"
+            ""
+            ,
+            ""
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL |a\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_literal("a"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST_ERRLOC(ErrDoubleColon4_0, Location(1, 4),
+                   "a: ? b\n"
+                   "")
+ENGINE_TEST_ERRLOC(ErrDoubleColon4_1, Location(1, 4),
+                   "a: ? b: 1\n"
+                   "")
+ENGINE_TEST(ErrDoubleColon4_2, HAS_CONTAINER_KEYS,
+            "a:\n"
+            "  ? b: 1\n"
+            ,
+            "a:\n"
+            "  ?\n"
+            "    b: 1\n"
+            "  : \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :a\n"
+            "+MAP\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :1\n"
+            "-MAP\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_map_key_block());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.end_map_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_0u, Location(2, 6),
+                   "a\n"
+                   "  b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_1u, Location(2, 9),
+                   "'a\n"
+                   "  b c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_2u, Location(2, 9),
+                   "\"a\n"
+                   "  b c\": scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_0mb, Location(3, 6),
+                   "k: v\n"
+                   "a\n"
+                   "  b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_1mb, Location(3, 1),
+                   "k: v\n"
+                   "'a\n"
+                   "  b c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey0_2mb, Location(3, 1),
+                   "k: v\n"
+                   "\"a\n"
+                   "  b c\": scalarrrr\n")
+
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_0s, Location(1, 9),
+                   "a: b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_0, Location(2, 4),
+                   "a: b\n"
+                   "  c: scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_1s, Location(1, 11),
+                   "a: 'b c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_1, Location(2, 7),
+                   "a: 'b\n"
+                   "  c': scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_2s, Location(1, 11),
+                   "a: \"b c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_2, Location(2, 7),
+                   "a: \"b\n"
+                   "  c\": scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_3s, Location(1, 7),
+                   "a: *b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1_3, Location(2, 3),
+                   "a: *b\n"
+                   "  c: scalarrrr\n")
+
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_0s, Location(1, 11),
+                   "'a': b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_0, Location(2, 4),
+                   "'a': b\n"
+                   "  c: scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_1s, Location(1, 13),
+                   "'a': 'b c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_1, Location(2, 7),
+                   "'a': 'b\n"
+                   "  c': scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_2s, Location(1, 13),
+                   "'a': \"b c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_2, Location(2, 7),
+                   "'a': \"b\n"
+                   "  c\": scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_3s, Location(1, 9),
+                   "'a': *b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1sq_3, Location(2, 3),
+                   "'a': *b\n"
+                   "  c: scalarrrr\n")
+
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_0s, Location(1, 11),
+                   "\"a\": b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_0, Location(2, 4),
+                   "\"a\": b\n"
+                   "  c: scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_1s, Location(1, 13),
+                   "\"a\": \"b c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_1, Location(2, 7),
+                   "\"a\": \"b\n"
+                   "  c\": scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_2s, Location(1, 13),
+                   "\"a\": \"b c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_2, Location(2, 7),
+                   "\"a\": \"b\n"
+                   "  c\": scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_3s, Location(1, 9),
+                   "\"a\": *b c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey1dq_3, Location(2, 3),
+                   "\"a\": *b\n"
+                   "  c: scalarrrr\n")
+
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey2_0, Location(2, 4),
+                   "? b\n"
+                   "  c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey2_1, Location(2, 7),
+                   "? 'b\n"
+                   "  c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey2_2, Location(2, 7),
+                   "? \"b\n"
+                   "  c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey2_3, Location(2, 1),
+                   "? *b\n"
+                   "  c: scalarrrr\n")
+
+ENGINE_TEST_ERRLOC(ErrMultilineKey3_0, Location(3, 4+2),
+                   "a:\n"
+                   "  ? b\n"
+                   "    c: scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey3_1, Location(3, 7+2),
+                   "a:\n"
+                   "  ? 'b\n"
+                   "    c': scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey3_2, Location(3, 7+2),
+                   "a:\n"
+                   "  ? \"b\n"
+                   "    c\": scalarrrr\n")
+ENGINE_TEST_ERRLOC(ErrMultilineKey3_3, Location(3, 4+2),
+                   "a:\n"
+                   "  ? b\n"
+                   "    c: scalarrrr\n")
+
+
+
 } // namespace yml
 } // namespace c4
