@@ -274,6 +274,7 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
     for(id_type i = 0; i < m_known_keys.m_unique_keys.m_size; ++i)
     {
         KNK::Entry const* selected = m_known_keys.select(i, &rng);
+        id_type sid = static_cast<id_type>(selected->id);
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, selected != nullptr, m_tree, node);
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, rng.hi > rng.lo, m_tree, node);
         _c4dbgpf("node[{}]: unqkey[{}] selected.id={} {}", node, i, selected->id, prs_(rng.lo->key));
@@ -283,17 +284,17 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
             _c4dbgpf("node[{}]: unqkey[{}] selected.id={} candidate.id={}", node, i, selected->id, kv.val.id);
             if(kv.val.status & KNK::ORIGINAL)
             {
-                RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, node == m_tree->parent(static_cast<id_type>(kv.val.id)), m_tree, node);
+                id_type dst = static_cast<id_type>(kv.val.id);
+                RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, node == m_tree->parent(dst), m_tree, node);
                 if(&kv.val != selected)
                 {
                     if( ! done)
                     {
                         done = true;
-                        id_type dst = static_cast<id_type>(kv.val.id);
                         if(selected->status & KNK::ORIGINAL)
                         {
                             _c4dbgpf("node[{}]: unqkey[{}]: selected={} is original. dst={}", node, i, selected->id, dst);
-                            m_tree->move(static_cast<id_type>(selected->id), m_tree->prev_sibling(dst));
+                            m_tree->move(sid, m_tree->prev_sibling(dst));
                             m_tree->remove(dst);
                             after = dst;
                         }
@@ -301,35 +302,44 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                         {
                             _c4dbgpf("node[{}]: unqkey[{}]: selected={} is mergedin. dst={}", node, i, selected->id, dst);
                             m_tree->remove_children(dst);
-                            check_size_limit_(static_cast<id_type>(selected->id));
-                            m_tree->duplicate_contents(static_cast<id_type>(selected->id), dst);
+                            check_size_limit_(sid);
+                            m_tree->duplicate_contents(sid, dst);
                             grow_branch_size_mem_();
                             after = dst;
+                            m_tree->rem_key_tag(dst);
+                            m_tree->rem_val_tag(dst);
+                            if(m_tree->has_key_tag(sid))
+                                m_tree->set_key_tag(dst, m_tree->key_tag(sid));
+                            if(m_tree->has_val_tag(sid))
+                                m_tree->set_val_tag(dst, m_tree->val_tag(sid));
                         }
                     }
                     else // !selected and !done
                     {
-                        _c4dbgpf("node[{}]: unqkey[{}]: selected={} remove {}.", node, i, selected->id, kv.val.id);
-                        m_tree->remove(static_cast<id_type>(kv.val.id));
+                        _c4dbgpf("node[{}]: unqkey[{}]: selected={} remove {}.", node, i, selected->id, dst);
+                        m_tree->remove(dst);
                     }
                 }
                 else if( ! done) // selected, but not done
                 {
                     done = true;
-                    after = static_cast<id_type>(selected->id);
+                    after = sid;
                 }
             }
         }
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !(selected->status & KNK::ORIGINAL) || done, m_tree, node);
-        // enforce the selected key
+        // maybe the select key was not originally present?
         if( ! done)
         {
             _c4dbgpf("node[{}]: selected={}", node, selected->id);
-            check_size_limit_(static_cast<id_type>(selected->id));
-            after = m_tree->duplicate(static_cast<id_type>(selected->id), node, after);
+            check_size_limit_(sid);
+            after = m_tree->duplicate(sid, node, after);
             grow_branch_size_mem_();
+            m_tree->rem_key_anchor(after);
+            m_tree->rem_val_anchor(after);
         }
     }
+    _c4dbgpf("node[{}]: merge finished.", node);
 }
 
 id_type ReferenceResolver::gather_anchors_(id_type node, id_type visit_count, bool *hasrefs)

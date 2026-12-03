@@ -179,6 +179,7 @@ void ReferenceResolver::resolve_(Buffers *evts_, ResolveOptions const& opts_, Re
          (m_opts.clear_anchors() && m_anchor_map.m_arr.empty())))
         return;
     // we need to resolve
+    rymldbgprints_(*this);
     m_anchor_map.sort();
     // now go to all refs, and resolve them
     for(evt_size pos = 0; pos < evts.len; )
@@ -515,11 +516,11 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
                 if(kv.val.status & KnownKeys::ORIGINAL)
                 {
                     _c4dbgpf("resolve[{}]: key id={} ... original, unselected: remove anchors", parent, id);
-                    mapw_remove_anchors_original_(id);
+                    mapw_rem_anchors_original_(id);
                 }
                 else
                 {
-                    _c4dbgpf("resolve[{}]: key id={} ... original, mergedin: ignore", parent, id);
+                    _c4dbgpf("resolve[{}]: key id={} ... mergedin, unselected: ignore", parent, id);
                 }
             }
         }
@@ -550,16 +551,16 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
 }
 
 
-void ReferenceResolver::mapw_reset_(evt_size parent)
+void ReferenceResolver::mapw_reset_(evt_size map_pos)
 {
-    rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
+    rymlassertb_(detail::hasall(evts.ptr[map_pos], ievt::BMAP));
     m_mapw_count = 0; // current write slot
     m_mapw_posref = -1;
     // this is the number of slots we have to write
     // in-place, ie between BMAP and EMAP:
-    m_mapw_beg = parent + 1;
-    m_mapw_end = matching_close_memoized_(parent);
-    _c4dbgpf("resolve[{}]: mapw {}:{} {}", parent, m_mapw_beg, m_mapw_end, m_mapw_end-m_mapw_beg);
+    m_mapw_beg = map_pos + 1;
+    m_mapw_end = matching_close_memoized_(map_pos);
+    _c4dbgpf("resolve[{}]: mapw {}:{} {}", map_pos, m_mapw_beg, m_mapw_end, m_mapw_end-m_mapw_beg);
     rymlassertb_(m_mapw_end - m_mapw_beg > 3);
     // copy the data, +1 for including the sentinel event because of PEX2
     id_type sz = static_cast<id_type>((m_mapw_end + 1) - m_mapw_beg);
@@ -567,11 +568,11 @@ void ReferenceResolver::mapw_reset_(evt_size parent)
     memcpy(&m_mapw_scratch[0], evts.ptr + m_mapw_beg, sz * sizeof(evt_bits));
 }
 
-void ReferenceResolver::mapw_remove_anchors_original_(evt_size id)
+void ReferenceResolver::mapw_rem_anchors_original_(evt_size id)
 {
     rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
     const Range_ r = keyval_range_scratch_(id - m_mapw_beg);
-    maybe_clear_anchtag_(id, &m_mapw_scratch[0], r.beg);
+    maybe_clear_anchor_(id, &m_mapw_scratch[0], r.beg);
     evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
     for(evt_size slot = r.beg; slot < r.end; slot = nextpos(tmp, slot))
     {
@@ -587,15 +588,21 @@ void ReferenceResolver::mapw_cpkeyval_original_(evt_size id, bool is_last_entry)
 {
     rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
     evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
-    const Range_ r = keyval_range_scratch_(id - m_mapw_beg);
-    evt_size copy_pos = mapw_cpdata_(tmp, static_cast<evt_size>(m_mapw_scratch.m_size), r.beg, r.end, is_last_entry);
-    (void)copy_pos;
+    evt_bits const mask = ievt::TAG_ | (m_opts.clear_anchors() ? 0 : ievt::ANCH);
+    const Range_ r = keyval_range_scratch_(id - m_mapw_beg, mask);
+    evt_size dst = mapw_cpdata_(tmp, static_cast<evt_size>(m_mapw_scratch.m_size),
+                                r.beg, r.end, is_last_entry);
+    (void)dst;
 }
 
 void ReferenceResolver::mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry)
 {
-    const Range_ r = keyval_range_(id);
-    mapw_cpdata_(evts.ptr, evts.cap, r.beg, r.end, is_last_entry);
+    const Range_ r = keyval_range_(id, ievt::TAG_); // do not copy the anchor!
+    const evt_size dst = mapw_cpdata_(evts.ptr, evts.cap, r.beg, r.end, is_last_entry);
+    if( ! m_opts.clear_anchors())
+    {
+        clear_anchors_(dst, dst + r.end - r.beg);
+    }
 }
 
 evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size data_sz, evt_size beg, evt_size end, bool is_last_entry)
@@ -647,15 +654,14 @@ evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_s
     return dstpos;
 }
 
-
 C4_NODISCARD auto ReferenceResolver::elm_range_(evt_size elm) -> Range_
 {
     rymlassertb_(detail::isentry(evts.ptr[elm]));
     Range_ rng;
     rng.beg = elm;
-    if(evts.ptr[rng.beg] & (ievt::SCLR|ievt::ALIA)) // scalars
+    if(evts.ptr[elm] & (ievt::SCLR|ievt::ALIA)) // scalars
     {
-        rng.end = rng.beg + 3;
+        rng.end = elm + 3;
     }
     else // containers
     {
@@ -684,22 +690,25 @@ C4_NODISCARD auto ReferenceResolver::elm_range_scratch_(evt_size elm) -> Range_
     return rng;
 }
 
-C4_NODISCARD auto ReferenceResolver::keyval_range_(evt_size beg) -> Range_
+C4_NODISCARD auto ReferenceResolver::keyval_range_(evt_size beg, evt_bits mask_anchtag) -> Range_
 {
     rymlassertb_(evts.ptr[beg] & ievt::KEY_);
+    rymlassertb_(0 == (mask_anchtag & ~(ievt::ANCH|ievt::TAG_)));
     rymlassertb_(detail::isentry(evts.ptr[beg]));
     Range_ r = elm_range_(detail::find_next_entry_(evts.ptr, evts.len, beg, ievt::VAL_));
-    r.beg = beg;
+    r.beg = extend_left_to_anchtag_(evts.ptr, beg, mask_anchtag);
     return r;
 }
 
-C4_NODISCARD auto ReferenceResolver::keyval_range_scratch_(evt_size beg) -> Range_
+C4_NODISCARD auto ReferenceResolver::keyval_range_scratch_(evt_size beg, evt_bits mask_anchtag) -> Range_
 {
+    evt_bits const* tmp = &m_mapw_scratch[0];
     rymlassertb_(beg >= 0 && static_cast<id_type>(beg) < m_mapw_scratch.size());
-    rymlassertb_(m_mapw_scratch[static_cast<id_type>(beg)] & ievt::KEY_);
-    rymlassertb_(detail::isentry(m_mapw_scratch[static_cast<id_type>(beg)]));
-    Range_ r = elm_range_scratch_(detail::find_next_entry_(&m_mapw_scratch[0], static_cast<evt_size>(m_mapw_scratch.size()), beg, ievt::VAL_));
-    r.beg = beg;
+    rymlassertb_(tmp[beg] & ievt::KEY_);
+    rymlassertb_(detail::isentry(tmp[beg]));
+    // initialize the range
+    Range_ r = elm_range_scratch_(detail::find_next_entry_(tmp, static_cast<evt_size>(m_mapw_scratch.size()), beg, ievt::VAL_));
+    r.beg = extend_left_to_anchtag_(tmp, beg, mask_anchtag);
     return r;
 }
 
@@ -740,6 +749,7 @@ void ReferenceResolver::rem_anchor_from_map_(evt_size pos, csubstr anch)
     bool gotit = false;
     for(auto &kv : rng)
     {
+        _c4dbgpf("rem_anchor_from_map: {}, anchor={}: vcount={}", pos, anch, kv.val.visit_count);
         if(static_cast<evt_size>(kv.val.visit_count) == pos)
         {
             kv.val.removed = true;
@@ -780,13 +790,17 @@ C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
     _c4dbgpf("lookup anchor: {}: {}", pos, getstr(pos));
     AnchorData const* anchor = yml::detail::lookup_anchor(m_anchor_map, static_cast<id_type>(pos), getstr(pos), m_opts);
-    if C4_UNLIKELY (anchor->removed)
-        RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "anchor was removed while merging: '{}' seen at ALIA[{}]", getstr(pos), pos);
-    _c4dbgpf("lookup anchor: {}: {} found at {}", pos, getstr(pos), anchor->visit_count);
     // reject cyclic references to prevent a blowout:
-    bool cyclic = anchor && is_cyclic_ref_(static_cast<evt_size>(anchor->visit_count));
-    // the branches are organized to keep happy cases first,
-    // making this code a bit harder to read
+    bool cyclic = false;
+    if(anchor)
+    {
+        _c4dbgpf("lookup anchor: {}: {} found at {}. removed={}", pos, getstr(pos), anchor->visit_count, anchor->removed);
+        // don't check cyclic if the anchor was removed!
+        if(!anchor->removed)
+            cyclic = is_cyclic_ref_(static_cast<evt_size>(anchor->visit_count));
+    }
+    // the branches are organized to hit the happy case first,
+    // making this a bit harder to read
     if C4_LIKELY (anchor && !cyclic) // happy path, vanilla situation
     {
         return anchor;
@@ -795,8 +809,12 @@ C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
     {
         if(m_opts.ignore_missing_anchors()) // no anchor found, but that's ok
             return nullptr;
-        else // no anchor found, and that's bad
-            RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "missing anchor: '{}' at ALIA[{}]", getstr(pos), pos);
+        // no anchor found, and that's bad
+        RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "missing anchor: '{}' at ALIA[{}]", getstr(pos), pos);
+    }
+    else if(anchor->removed)
+    {
+        RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "anchor was removed while merging: '{}' seen at ALIA[{}]", getstr(pos), pos);
     }
     else // anchor found, but it was cyclic
     {
@@ -832,7 +850,30 @@ void ReferenceResolver::clear_str2_(evt_size pos)
     evts.ptr[pos + 6] &= ~ievt::PEX2;
 }
 
-void ReferenceResolver::maybe_clear_anchtag_(evt_size pos, evt_bits * scratch, evt_size scratch_pos)
+evt_size ReferenceResolver::extend_left_to_anchtag_(evt_bits const* evt, evt_size pos, evt_bits mask_anchtag) const
+{
+    rymlassertb_(detail::isentry(evt[pos]));
+    rymlassertb_(0 == (mask_anchtag & ~(ievt::ANCH|ievt::TAG_)));
+    evt_size before = 0;
+    if(mask_anchtag && (evt[pos] & ievt::PEX2)) // NOLINT
+    {
+        if(mask_anchtag & (evt[pos - 3] & (ievt::ANCH|ievt::TAG_))) // NOLINT
+        {
+            before = 3;
+            if(detail::hasall(evt[pos - 3], ievt::TAG_|ievt::PEX2)
+               &&
+               (mask_anchtag & (evt[pos - 6] & ievt::ANCH)))
+            {
+                before = 6;
+            }
+        }
+    }
+    _c4dbgpf("pos={} before={}", pos, before);
+    rymlassertb_(pos > before || (pos == before && evt == &m_mapw_scratch[0]));
+    return pos - before;
+}
+
+void ReferenceResolver::maybe_clear_anchor_(evt_size pos, evt_bits * scratch, evt_size scratch_pos)
 {
     rymlassertb_(detail::isentry(scratch[scratch_pos]));
     if(scratch[scratch_pos] & ievt::PEX2) // NOLINT
@@ -1142,6 +1183,7 @@ bool ReferenceResolver::grow_evts_to_add_(evt_size extra)
 }
 C4_SUPPRESS_WARNING_POP
 
+#undef rymldbgprints_
 #undef rymlassertb_
 #undef rymlassert_not_recursive_
 

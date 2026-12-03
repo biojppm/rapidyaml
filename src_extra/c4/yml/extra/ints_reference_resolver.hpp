@@ -89,7 +89,7 @@ private:
 private: // mapw: map-writing helpers to merge keys
 
     void mapw_reset_(evt_size map);
-    void mapw_remove_anchors_original_(evt_size id);
+    void mapw_rem_anchors_original_(evt_size id);
     void mapw_cpkeyval_original_(evt_size id, bool is_last_entry);
     void mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry);
     evt_size mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size sz, evt_size beg, evt_size end, bool is_last_entry);
@@ -109,8 +109,8 @@ private:
     C4_NODISCARD bool is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT;
     C4_NODISCARD Range_ elm_range_(evt_size keyval);
     C4_NODISCARD Range_ elm_range_scratch_(evt_size keyval);
-    C4_NODISCARD Range_ keyval_range_(evt_size keyval);
-    C4_NODISCARD Range_ keyval_range_scratch_(evt_size keyval);
+    C4_NODISCARD Range_ keyval_range_(evt_size keyval, evt_bits mask_anchtag=0);
+    C4_NODISCARD Range_ keyval_range_scratch_(evt_size keyval, evt_bits mask_anchtag=0);
     C4_NODISCARD Range_ keyval_range_val_(evt_size keyval);
 
     C4_NODISCARD evt_size descend_(evt_size pos);
@@ -131,8 +131,9 @@ private:
     void clear_str_(evt_size pos);
     void clear_str2_(evt_size pos);
     void clear_range_(evt_size beg, evt_size end) noexcept;
+    C4_NODISCARD evt_size extend_left_to_anchtag_(evt_bits const* evt, evt_size pos, evt_bits mask_anchtag) const;
     void maybe_clear_anchtag_(evt_size pos);
-    void maybe_clear_anchtag_(evt_size pos, evt_bits * scratch, evt_size scratch_pos);
+    void maybe_clear_anchor_(evt_size pos, evt_bits * scratch, evt_size scratch_pos);
     void rem_anchor_from_map_(evt_size pos);
     void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
     bool is_merge_elm_(evt_size pos) const;

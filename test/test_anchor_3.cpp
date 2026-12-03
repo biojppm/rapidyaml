@@ -10,6 +10,7 @@ namespace yml {
 
 
 static const ResolveOptions opts_pri_orig = {};
+static const ResolveOptions opts_noclear = ResolveOptions{}.clear_anchors(false);
 static const ResolveOptions opts_keep = ResolveOptions{}.keep_repeated_keys(true);
 static const ResolveOptions opts_pri_merg = ResolveOptions{}.priority_original(false).priority_mergedin(true);
 static const ResolveOptions opts_pri_none = ResolveOptions{}.priority_original(false);
@@ -1663,6 +1664,70 @@ TEST(anchors, keep_repeated_1_anch_tag)
                                "  {k0: y,k0: 0,k1: 1,k2: 2,k3: 3}\n"
                                "]\n"
                                "");
+}
+
+TEST(anchors, keep_repeated_2_anchor_tag)
+{
+    std::string yaml = ""
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,!t01 &a01 k1: !tv01 &av01 01,&a02 !t02 k2: &av02 !tv02 02,!t03 &a03 k3: !tv03 &av03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,!t11 &a11 k1: !tv11 &av11 11,&a12 !t12 k2: &av12 !tv12 12,!t13 &a13 k3: !tv13 &av13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,!t21 &a21 k1: !tv21 &av21 21,&a22 !t22 k2: &av22 !tv22 22,!t23 &a23 k3: !tv23 &av23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,!t31 &a31 k1: !tv31 &av31 31,&a32 !t32 k2: &av32 !tv32 32,!t33 &a33 k3: !tv33 &av33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,<<: *m0,!fo &fo foo: !fvo &fvo b,<<: *m1,&br !br bar: &bvr !bvr b,<<: *m2,&bz !bz baz: &bvz !bvz b,<<: *m3,!la &la last: !lva &lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,<<: *m3,!fo &fo foo: !fvo &fvo b,<<: *m2,&br !br bar: &bvr !bvr b,<<: *m1,&bz !bz baz: &bvz !bvz b,<<: *m0,!la &la last: !lva &lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,<<: [*m0,*m1,*m2,*m3],!la &la last: !lva &lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,<<: [*m3,*m2,*m1,*m0],!la &la last: !lva &lva y},\n"
+        "}\n"
+        "";
+    test_resolve_with_options_(yaml, opts_noclear,
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,&fo !fo foo: &fvo !fvo b,&br !br bar: &bvr !bvr b,&bz !bz baz: &bvz !bvz b,&la !la last: &lva !lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,&fo !fo foo: &fvo !fvo b,&br !br bar: &bvr !bvr b,&bz !bz baz: &bvz !bvz b,&la !la last: &lva !lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,&la !la last: &lva !lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,&la !la last: &lva !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options0(yaml,
+        "{\n"
+        "  m0: {!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03},\n"
+        "  m1: {!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13},\n"
+        "  m2: {!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23},\n"
+        "  m3: {!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33},\n"
+        "  r0: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!fo foo: !fvo b,!br bar: !bvr b,!bz baz: !bvz b,!la last: !lva y},\n"
+        "  r1: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!fo foo: !fvo b,!br bar: !bvr b,!bz baz: !bvz b,!la last: !lva y},\n"
+        "  r2: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y},\n"
+        "  r3: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options_(yaml, opts_keep,
+        "{\n"
+        "  m0: {!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03},\n"
+        "  m1: {!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13},\n"
+        "  m2: {!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23},\n"
+        "  m3: {!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33},\n"
+        "  r0: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!fo foo: !fvo b,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!br bar: !bvr b,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!bz baz: !bvz b,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y},\n"
+        "  r1: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!fo foo: !fvo b,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!br bar: !bvr b,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!bz baz: !bvz b,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y},\n"
+        "  r2: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y},\n"
+        "  r3: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_keep}.clear_anchors(false),
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&fo !fo foo: &fvo !fvo b,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&br !br bar: &bvr !bvr b,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&bz !bz baz: &bvz !bvz b,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&la !la last: &lva !lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&fo !fo foo: &fvo !fvo b,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&br !br bar: &bvr !bvr b,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&bz !bz baz: &bvz !bvz b,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&la !la last: &lva !lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&la !la last: &lva !lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&la !la last: &lva !lva y}\n"
+        "}\n"
+        "");
 }
 
 
