@@ -60,7 +60,8 @@ inline bool isempty_rref(evt_bits const* C4_RESTRICT evts, evt_size pos)
     RYML_ASSERT_BASIC_(evts[pos] & ievt::RREF);
     evt_size end = evts[pos + 2];
     pos = evts[pos + 1];
-    pos += 3;
+    RYML_ASSERT_BASIC_(pos <= end);
+    pos = nextpos(evts, pos);
     while(pos != end)
     {
         if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA))
