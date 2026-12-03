@@ -589,20 +589,38 @@ void ReferenceResolver::mapw_cpkeyval_original_(evt_size id, bool is_last_entry)
     rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
     evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
     evt_bits const mask = ievt::TAG_ | (m_opts.clear_anchors() ? 0 : ievt::ANCH);
-    const Range_ r = keyval_range_scratch_(id - m_mapw_beg, mask);
-    evt_size dst = mapw_cpdata_(tmp, static_cast<evt_size>(m_mapw_scratch.m_size),
-                                r.beg, r.end, is_last_entry);
-    (void)dst;
+    Range_ const r = keyval_range_scratch_(id - m_mapw_beg, mask);
+    evt_size const dst = mapw_cpdata_(tmp, static_cast<evt_size>(m_mapw_scratch.m_size),
+                                      r.beg, r.end, is_last_entry);
+    // shift>0 means data moved right
+    evt_size const orig = m_mapw_beg + r.beg;
+    evt_size const shift = dst - orig; static_assert(std::is_signed<evt_size>::value, "signed");
+    _c4dbgpf("mapw cp original id={}: orig={} dst={} shift={}", id, orig, dst, shift);
+    if(shift)
+    {
+        // this moved any existing anchors, so we need to update their location
+        // on the anchor map
+        evt_size end = dst + r.end - r.beg;
+        for(evt_size pos = dst; pos < end; pos = nextpos(evts.ptr, pos))
+        {
+            if(evts.ptr[pos] & ievt::ANCH)
+            {
+                _c4dbgpf("mapw original: update pos={} anchor={}", pos, getstr(pos));
+                update_anchor_pos_(/*oldpos*/(pos - shift), pos);
+            }
+        }
+    }
 }
 
 void ReferenceResolver::mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry)
 {
     const Range_ r = keyval_range_(id, ievt::TAG_); // do not copy the anchor!
     const evt_size dst = mapw_cpdata_(evts.ptr, evts.cap, r.beg, r.end, is_last_entry);
+    // the merged-in range may include anchors, which would duplicate
+    // them. so let's ensure they are cleared, even when we don't want
+    // to clear original anchors:
     if( ! m_opts.clear_anchors())
-    {
         clear_anchors_(dst, dst + r.end - r.beg);
-    }
 }
 
 evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size data_sz, evt_size beg, evt_size end, bool is_last_entry)
@@ -741,23 +759,36 @@ void ReferenceResolver::add_anchor_(evt_size pos)
     r.removed = false;
 }
 
+auto ReferenceResolver::get_anchor_data_(evt_size pos, csubstr anchor) -> AnchorData*
+{
+    auto rng = m_anchor_map.equal_range_mut(anchor);
+    rymlassertb_(rng.hi > rng.lo);
+    for(auto &kv : rng)
+    {
+        _c4dbgpf("get_anchor_data[{}]: anchor={} entry={}/{}: vcount={} entryanchor={}", pos, anchor, &kv - rng.lo, rng.hi-rng.lo, kv.val.visit_count, kv.key);
+        rymlassertb_(kv.key == anchor);
+        if(static_cast<evt_size>(kv.val.visit_count) == pos)
+        {
+            _c4dbgpf("get_anchor_data[{}]: anchor={} entry={}/{}: got it!", pos, anchor, &kv - rng.lo, rng.hi-rng.lo);
+            return &kv.val;
+        }
+    }
+    return nullptr;
+}
+
+void ReferenceResolver::update_anchor_pos_(evt_size oldpos, evt_size newpos)
+{
+    _c4dbgpf("update_anchor_: {}->{}, anchor={}", oldpos, newpos, getstr(newpos));
+    AnchorData *ad = get_anchor_data_(oldpos, getstr(newpos));
+    rymlassertb_(ad != nullptr);
+    ad->visit_count = static_cast<id_type>(newpos);
+}
 void ReferenceResolver::rem_anchor_from_map_(evt_size pos, csubstr anch)
 {
     _c4dbgpf("rem_anchor_from_map: {}, anchor={}", pos, anch);
-    auto rng = m_anchor_map.equal_range_mut(anch);
-    rymlassertb_(rng.hi > rng.lo);
-    bool gotit = false;
-    for(auto &kv : rng)
-    {
-        _c4dbgpf("rem_anchor_from_map: {}, anchor={}: vcount={}", pos, anch, kv.val.visit_count);
-        if(static_cast<evt_size>(kv.val.visit_count) == pos)
-        {
-            kv.val.removed = true;
-            gotit = true;
-            break;
-        }
-    }
-    rymlassertb_(gotit);(void)gotit;
+    AnchorData *ad = get_anchor_data_(pos, anch);
+    rymlassertb_(ad != nullptr);
+    ad->removed = true;
 }
 void ReferenceResolver::rem_anchor_from_map_(evt_size pos)
 {
@@ -868,7 +899,7 @@ evt_size ReferenceResolver::extend_left_to_anchtag_(evt_bits const* evt, evt_siz
             }
         }
     }
-    _c4dbgpf("pos={} before={}", pos, before);
+    _c4dbgpf("extend_left: pos={} before={}", pos, before);
     rymlassertb_(pos > before || (pos == before && evt == &m_mapw_scratch[0]));
     return pos - before;
 }

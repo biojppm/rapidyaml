@@ -134,7 +134,9 @@ private:
     C4_NODISCARD evt_size extend_left_to_anchtag_(evt_bits const* evt, evt_size pos, evt_bits mask_anchtag) const;
     void maybe_clear_anchtag_(evt_size pos);
     void maybe_clear_anchor_(evt_size pos, evt_bits * scratch, evt_size scratch_pos);
-    void rem_anchor_from_map_(evt_size pos);
+    AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
+    void update_anchor_pos_(evt_size oldpos, evt_size newpos);
+    void rem_anchor_from_map_(evt_size origpos);
     void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
     bool is_merge_elm_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos, csubstr key) const;
