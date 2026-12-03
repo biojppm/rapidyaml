@@ -386,6 +386,16 @@ struct RYML_EXPORT Buffers
         region.len = static_cast<size_t>(evts.ptr[pos + 2]);
         return region;
     }
+    C4_HOT C4_ALWAYS_INLINE csubstr getstr(evt_bits const *evt, evt_size pos) const RYML_NOEXCEPT
+    {
+        RYML_ASSERT_BASIC_(evt[pos] & ievt::WSTR);
+        csubstr region = !(evt[pos] & ievt::AREN) ? src : arena;
+        RYML_ASSERT_BASIC_(static_cast<size_t>(evt[pos + 1]) <= region.len);
+        RYML_ASSERT_BASIC_(static_cast<size_t>(evt[pos + 1] + evt[pos + 2]) <= region.len);
+        region.str += evt[pos + 1];
+        region.len = static_cast<size_t>(evt[pos + 2]);
+        return region;
+    }
 };
 
 

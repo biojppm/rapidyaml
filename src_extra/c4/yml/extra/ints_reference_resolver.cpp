@@ -12,6 +12,15 @@
 #include "c4/yml/detail/dbgprint.hpp"
 #endif
 
+#ifndef RYML_DBG
+#define rymldbgprints_(ints)
+#else
+#define rymldbgprints_(ints) extra::ievt::events_ints_print((ints).src, (ints).arena, (ints).evts.ptr, (ints).evts.len)
+#ifndef C4_YML_EXTRA_INTS_UTILS_HPP_
+#include "c4/yml/extra/ints_utils.hpp"
+#endif
+#endif
+
 /** @cond dev */
 
 C4_SUPPRESS_WARNING_PUSH
@@ -492,21 +501,27 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
             {
                 if(kv.val.status & KnownKeys::ORIGINAL)
                 {
-                    _c4dbgpf("resolve[{}]: key ... selected, original", parent);
+                    _c4dbgpf("resolve[{}]: key id={} ... selected, original", parent, id);
                     mapw_cpkeyval_original_(id, is_last);
                 }
                 else
                 {
-                    _c4dbgpf("resolve[{}]: key ... selected, mergedin", parent);
+                    _c4dbgpf("resolve[{}]: key id={} ... selected, mergedin", parent, id);
                     mapw_cpkeyval_mergedin_(id, is_last);
                 }
             }
-            #ifdef RYML_DBG
             else
             {
-                _c4dbgpf("resolve[{}]: key ... ignore", parent);
+                if(kv.val.status & KnownKeys::ORIGINAL)
+                {
+                    _c4dbgpf("resolve[{}]: key id={} ... original, unselected: remove anchors", parent, id);
+                    mapw_remove_anchors_original_(id);
+                }
+                else
+                {
+                    _c4dbgpf("resolve[{}]: key id={} ... original, mergedin: ignore", parent, id);
+                }
             }
-            #endif
         }
     }
     newrng.end = m_wpos;
@@ -550,6 +565,22 @@ void ReferenceResolver::mapw_reset_(evt_size parent)
     id_type sz = static_cast<id_type>((m_mapw_end + 1) - m_mapw_beg);
     m_mapw_scratch.resize(sz);
     memcpy(&m_mapw_scratch[0], evts.ptr + m_mapw_beg, sz * sizeof(evt_bits));
+}
+
+void ReferenceResolver::mapw_remove_anchors_original_(evt_size id)
+{
+    rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
+    const Range_ r = keyval_range_scratch_(id - m_mapw_beg);
+    maybe_clear_anchtag_(id, &m_mapw_scratch[0], r.beg);
+    evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
+    for(evt_size slot = r.beg; slot < r.end; slot = nextpos(tmp, slot))
+    {
+        if(tmp[slot] & ievt::ANCH)
+        {
+            _c4dbgpf("rem anchor: {} (scratch at {}): {}", m_mapw_beg+slot, slot, getstr(tmp, slot));
+            rem_anchor_from_map_(m_mapw_beg + slot, getstr(tmp, slot));
+        }
+    }
 }
 
 void ReferenceResolver::mapw_cpkeyval_original_(evt_size id, bool is_last_entry)
@@ -701,10 +732,9 @@ void ReferenceResolver::add_anchor_(evt_size pos)
     r.removed = false;
 }
 
-void ReferenceResolver::rem_anchor_from_map_(evt_size pos)
+void ReferenceResolver::rem_anchor_from_map_(evt_size pos, csubstr anch)
 {
-    rymlassertb_(evts.ptr[pos] & ievt::ANCH);
-    csubstr anch = getstr(pos);
+    _c4dbgpf("rem_anchor_from_map: {}, anchor={}", pos, anch);
     auto rng = m_anchor_map.equal_range_mut(anch);
     rymlassertb_(rng.hi > rng.lo);
     bool gotit = false;
@@ -718,6 +748,11 @@ void ReferenceResolver::rem_anchor_from_map_(evt_size pos)
         }
     }
     rymlassertb_(gotit);(void)gotit;
+}
+void ReferenceResolver::rem_anchor_from_map_(evt_size pos)
+{
+    rymlassertb_(evts.ptr[pos] & ievt::ANCH);
+    rem_anchor_from_map_(pos, getstr(pos));
 }
 
 C4_NODISCARD bool ReferenceResolver::is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT
@@ -741,8 +776,13 @@ void ReferenceResolver::resolve_alia_(evt_size pos)
 C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
     -> AnchorData const*
 {
+    _c4dbgpf("lookup anchor: {}", pos);
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
+    _c4dbgpf("lookup anchor: {}: {}", pos, getstr(pos));
     AnchorData const* anchor = yml::detail::lookup_anchor(m_anchor_map, static_cast<id_type>(pos), getstr(pos), m_opts);
+    if C4_UNLIKELY (anchor->removed)
+        RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "anchor was removed while merging: '{}' seen at ALIA[{}]", getstr(pos), pos);
+    _c4dbgpf("lookup anchor: {}: {} found at {}", pos, getstr(pos), anchor->visit_count);
     // reject cyclic references to prevent a blowout:
     bool cyclic = anchor && is_cyclic_ref_(static_cast<evt_size>(anchor->visit_count));
     // the branches are organized to keep happy cases first,
@@ -792,7 +832,28 @@ void ReferenceResolver::clear_str2_(evt_size pos)
     evts.ptr[pos + 6] &= ~ievt::PEX2;
 }
 
-bool ReferenceResolver::maybe_clear_anchtag_(evt_size pos)
+void ReferenceResolver::maybe_clear_anchtag_(evt_size pos, evt_bits * scratch, evt_size scratch_pos)
+{
+    rymlassertb_(detail::isentry(scratch[scratch_pos]));
+    if(scratch[scratch_pos] & ievt::PEX2) // NOLINT
+    {
+        if(scratch[scratch_pos - 3] & (ievt::ANCH|ievt::TAG_)) // NOLINT
+        {
+            if(detail::hasall(scratch[scratch_pos - 3], ievt::TAG_|ievt::PEX2)
+               &&
+               (scratch[scratch_pos - 6] & ievt::ANCH))
+            {
+                rem_anchor_from_map_(pos - 6, getstr(scratch, scratch_pos - 6));
+            }
+            else if(scratch[scratch_pos - 3] & ievt::ANCH)
+            {
+                rem_anchor_from_map_(pos - 3, getstr(scratch, scratch_pos - 3));
+            }
+        }
+    }
+}
+
+void ReferenceResolver::maybe_clear_anchtag_(evt_size pos)
 {
     rymlassertb_(detail::isentry(evts.ptr[pos]));
     if(evts.ptr[pos] & ievt::PEX2) // NOLINT
@@ -814,7 +875,6 @@ bool ReferenceResolver::maybe_clear_anchtag_(evt_size pos)
             }
         }
     }
-    return false;
 }
 
 void ReferenceResolver::set_noref_(evt_size pos)
