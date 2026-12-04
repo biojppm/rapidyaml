@@ -658,7 +658,7 @@ void ReferenceResolver::mapw_update_oldpos_mergedin_(evt_size beg, evt_size end,
     {
         if(evts.ptr[pos] & ievt::ANCH)
         {
-            _c4dbgpf("mapw remove anchor: pos={} anchor='{}'", pos, getstr(pos));
+            _c4dbgpf("mapw remove anchor: pos={} anchor='{}'", pos, getstr(pos)); // LCOV_EXCL_LINE
             clear_str_(pos); // LCOV_EXCL_LINE
         }
         else if(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR))
@@ -673,9 +673,8 @@ void ReferenceResolver::mapw_cpkeyval_original_(evt_size id, bool is_last_entry)
 {
     rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
     evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
-    evt_bits const mask = ievt::TAG_ | (m_opts.clear_anchors() ? 0 : ievt::ANCH);
     _c4dbgpf("mapw cp original orig={} scratch={}", id, id-m_mapw_beg);
-    Range_ const r = keyval_range_scratch_(id - m_mapw_beg, mask);
+    Range_ const r = keyval_range_scratch_(id - m_mapw_beg, ievt::TAG_ | ievt::ANCH);
     rymlassertb_(r.beg < r.end);
     rymlassertb_(r.beg >= 0 && r.beg < static_cast<evt_size>(m_mapw_scratch.size()));
     rymlassertb_(r.beg >= 0 && r.end <= static_cast<evt_size>(m_mapw_scratch.size()));
