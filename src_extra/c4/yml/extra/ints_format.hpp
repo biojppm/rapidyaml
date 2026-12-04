@@ -75,7 +75,7 @@ void format_ints(Writer &writer,
         if(indent)
         {
             if(evt & ievt::END_)
-                --level;
+                level = level ? level - 1 : 0;
             writer.append(' ', (size_t)(2*level)); // NOLINT
             if(evt & ievt::BEG_)
                 ++level;
@@ -159,7 +159,7 @@ void format_ints_as_c_data(Writer &writer,
         if(indent)
         {
             if(evt & ievt::END_)
-                --level;
+                level = level ? level - 1 : 0;
             writer.append(' ', (size_t)(2*level)); // NOLINT
             if(evt & ievt::BEG_)
                 ++level;
