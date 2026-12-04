@@ -848,6 +848,7 @@ C4_NODISCARD evt_size
 EmitterInts<Writer>::rref_start_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
+    RYML_ASSERT_BASIC_(pos + 3 < m_evts_size);
     // check cyclic reference
     for(RrefHandler &C4_RESTRICT h : m_rref_stack)
     {
@@ -858,8 +859,22 @@ EmitterInts<Writer>::rref_start_(evt_size pos)
     h->refbeg = m_evts[pos + 1];
     h->refend = m_evts[pos + 2];
     h->resume = pos + 3;
-    while(!(m_evts[h->resume] & ~ievt::PEX2))
-        ++h->resume;
+    h->rframe = 0;
+    if(m_rref_stack.m_size > 1)
+    {
+        while(h->rframe + 1 < static_cast<evt_size>(m_rref_stack.m_size)
+             && h->resume == m_rref_stack.top(static_cast<id_type>(h->rframe) + 1).refend)
+        {
+            ++h->rframe;
+        }
+    }
+    if(!h->rframe)
+    {
+        while(h->resume < m_evts_size && !(m_evts[h->resume] & ~ievt::PEX2))
+        {
+            ++h->resume;
+        }
+    }
     return m_evts[pos + 1];
 }
 
@@ -875,6 +890,12 @@ EmitterInts<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
         {
             pos = h->resume;
             m_rref_stack.pop();
+            for(evt_size i = 0, numframes = h->rframe; i < numframes; ++i)
+            {
+                h = &m_rref_stack.top();
+                pos = h->resume;
+                m_rref_stack.pop();
+            }
             RYML_ASSERT_BASIC_(pos < m_evts_size);
         }
         if(m_evts[pos] & ~ievt::PEX2) // nonzero

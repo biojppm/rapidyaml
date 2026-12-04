@@ -256,6 +256,8 @@ private:
         evt_size refbeg; /// position at which the rref ends
         evt_size refend; /// position at which the rref ends
         evt_size resume; /// position to resume after the rref ends
+        evt_size rframe; /// handler to resume the rref ends.
+                         /// 0 means no-op, 1 means pop the next handler frame, etc
     };
 
     #ifndef RYML_IEVT_EMIT_RREF_HANDLER_SSO_SIZE
