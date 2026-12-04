@@ -4408,7 +4408,7 @@ void ParseEngine<EventHandler>::_handle_block_check_leading_tabs(size_t start_ma
 
 
 template<class EventHandler>
-C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check()
+C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check()         // LCOV_EXCL_LINE
 {
     _c4assert(m_evt_handler->m_curr->pos.line != npos);
     if C4_LIKELY (m_evt_handler->m_curr->pos.line != m_prev_colon)
@@ -4418,7 +4418,7 @@ C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check()
 }
 
 template<class EventHandler>
-C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check_and_mark()
+C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check_and_mark()       // LCOV_EXCL_LINE
 {
     _kcl_check();
     _c4dbgpf("colon: set colon_line={}->{}", m_prev_colon, m_evt_handler->m_curr->pos.line);
@@ -8009,7 +8009,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         }
         else
         {
-            m_bom_len = 0;
+            m_bom_len = 0; // LCOV_EXCL_LINE
         }
     }
 
@@ -8179,7 +8179,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         const size_t startline = m_evt_handler->m_curr->pos.line; // save
         auto beginmap = [&](size_t startindent_){
             if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
-                _c4err("multiline scalars cannot be used as implicit keys");
+                _c4err("multiline scalars cannot be used as implicit keys"); // LCOV_EXCL_LINE
             _handle_block_check_leading_tabs(startcol, startscalar);
             _handle_annotations_before_start_mapblck(startline);
             _kcl_check_and_mark();

@@ -147,6 +147,7 @@ enum : KnownKeys::count_type { NOCOUNT = -1 }; // NOLINT
 
 void KnownKeys::add(csubstr key, id_type id, status_bits status) noexcept
 {
+    RYML_ASSERT_BASIC_((!(status & MGINANCH)) || (status & MERGEDIN));
     count_type count = static_cast<count_type>(m_known_keys.m_arr.size());
     Entry &entry = m_known_keys.insert(key);
     entry.id = static_cast<count_type>(id);

@@ -28,6 +28,7 @@ struct KnownKeys
         ORIGINAL = 1u, ///< key is from member of the target map
         MERGEDIN = 2u, ///< key is from member of an alias (merged-in) map
         CONFLICT = 4u, ///< there are other similar named keys
+        MGINANCH = 8u, ///< there are merged-in anchors (maybe in a child of a merged-in element)
     } StatusBits_e;
 
     struct Entry
@@ -84,9 +85,14 @@ public:
         return (m_all_entries & CONFLICT);
     }
 
+    bool has_mergedin_anchors() const noexcept
+    {
+        return (m_all_entries & MGINANCH);
+    }
+
     bool requires_merge() const noexcept
     {
-        return (m_all_entries & MERGEDIN) ||
+        return (m_all_entries & (MERGEDIN|MGINANCH)) ||
             ((m_all_entries & CONFLICT) && !m_opts.keep_repeated_keys());
     }
 

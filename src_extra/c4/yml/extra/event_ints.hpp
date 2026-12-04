@@ -432,7 +432,7 @@ C4_HOT C4_ALWAYS_INLINE bool seqormap(evt_bits evt) noexcept
 }
 inline bool isentry(evt_bits mask) noexcept
 {
-    return (mask & (ievt::SCLR|ievt::ALIA)) ||
+    return (mask & (ievt::SCLR|ievt::ALIA|ievt::RREF)) ||
         ((mask & ievt::BEG_) && (mask & detail::mask_seqmap));
 }
 
