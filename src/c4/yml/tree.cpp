@@ -347,23 +347,32 @@ void Tree::_release(id_type i)
 // add to the front of the free list
 void Tree::_free_list_add(id_type i)
 {
-    RYML_ASSERT_VISIT_CB_(m_callbacks, i >= 0 && i < m_cap, this, i);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, i >= 0 && i < m_first_unused, this, i);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, i != m_free_head, this, i);
     NodeData &C4_RESTRICT w = m_buf[i];
-
     w.m_parent = NONE;
     w.m_next_sibling = m_free_head;
     w.m_prev_sibling = NONE;
     if(m_free_head != NONE)
+    {
         m_buf[m_free_head].m_prev_sibling = i;
+    }
     m_free_head = i;
     if(m_free_tail == NONE)
+    {
         m_free_tail = m_free_head;
+    }
 }
 
 void Tree::_free_list_rem(id_type i)
 {
+    RYML_ASSERT_VISIT_CB_(m_callbacks, i >= 0 && i < m_first_unused, this, NONE);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, _p(i)->m_prev_sibling != i, this, NONE);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, _p(i)->m_next_sibling != i, this, NONE);
     if(m_free_head == i)
+    {
         m_free_head = _p(i)->m_next_sibling;
+    }
     _rem_hierarchy(i);
 }
 
@@ -374,20 +383,26 @@ id_type Tree::_claim()
     if(m_free_head != NONE)
     {
         RYML_ASSERT_VISIT_CB_(m_callbacks, m_free_head >= 0 && m_free_head < m_first_unused, this, NONE);
+        RYML_ASSERT_VISIT_CB_(m_callbacks, m_free_head != m_buf[m_free_head].m_prev_sibling, this, NONE);
+        RYML_ASSERT_VISIT_CB_(m_callbacks, m_free_head != m_buf[m_free_head].m_next_sibling, this, NONE);
         ichild = m_free_head;
-        m_free_head = m_buf[ichild].m_next_sibling;
-        if(m_free_head == NONE)
-            m_free_tail = NONE;
-        else
+        m_free_head = m_buf[m_free_head].m_next_sibling;
+        _c4dbgpf("_claim: now freehead={}", m_free_head);
+        if(m_free_head != NONE)
             m_buf[m_free_head].m_prev_sibling = NONE;
+        else
+            m_free_tail = NONE;
     }
     else
     {
+        _c4dbgpf("_claim: no freehead! firstunused={} m_cap={}", m_first_unused, m_cap);
         if(m_first_unused == m_cap || m_buf == nullptr)
         {
-            id_type sz = 2 * m_cap;
-            sz = sz ? sz : 16;
-            reserve(sz);
+            id_type cap = 2 * m_cap;
+            cap = cap ? cap : 16;
+            _c4dbgpf("_claim: reserve({})", cap);
+            reserve(cap);
+            _c4dbgpf("_claim: reserve({}): freehead={}", cap, m_free_head);
             RYML_ASSERT_VISIT_CB_(m_callbacks, m_first_unused < m_cap, this, NONE);
         }
         ichild = m_first_unused++;
@@ -416,9 +431,11 @@ void Tree::_set_hierarchy(id_type ichild, id_type iparent, id_type iprev_sibling
     C4_SUPPRESS_WARNING_GCC("-Wanalyzer-fd-leak")
     #endif
     #endif
-    RYML_ASSERT_VISIT_CB_(m_callbacks, ichild >= 0 && ichild < m_cap, this, ichild);
-    RYML_ASSERT_VISIT_CB_(m_callbacks, iparent == NONE || (iparent >= 0 && iparent < m_cap), this, iparent);
-    RYML_ASSERT_VISIT_CB_(m_callbacks, iprev_sibling == NONE || (iprev_sibling >= 0 && iprev_sibling < m_cap), this, iprev_sibling);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, ichild != NONE, this, ichild);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, ichild >= 0 && ichild < m_first_unused, this, ichild);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, iparent == NONE || (iparent >= 0 && iparent < m_first_unused), this, iparent);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, iprev_sibling == NONE || (iprev_sibling >= 0 && iprev_sibling < m_first_unused), this, iprev_sibling);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, iprev_sibling != ichild, this, iprev_sibling);
 
     NodeData *C4_RESTRICT child = _p(ichild);
 
@@ -426,50 +443,56 @@ void Tree::_set_hierarchy(id_type ichild, id_type iparent, id_type iprev_sibling
     child->m_prev_sibling = NONE;
     child->m_next_sibling = NONE;
 
-    if(iparent == NONE)
+    if C4_LIKELY (iparent != NONE)
+    {
+        NodeData *C4_RESTRICT parent = _p(iparent);
+        id_type inext_sibling;
+        if(iprev_sibling != NONE)
+        {
+            NodeData *C4_RESTRICT psib = _p(iprev_sibling);
+            inext_sibling = psib->m_next_sibling;
+            RYML_ASSERT_VISIT_CB_(m_callbacks, next_sibling(iprev_sibling) == inext_sibling, this, iprev_sibling);
+            child->m_prev_sibling = iprev_sibling;
+            psib->m_next_sibling = ichild;
+            RYML_ASSERT_VISIT_CB_(m_callbacks, psib->m_prev_sibling != psib->m_next_sibling || psib->m_prev_sibling == NONE, this, iprev_sibling);
+        }
+        else
+        {
+            inext_sibling = parent->m_first_child;
+        }
+
+        if(inext_sibling != NONE)
+        {
+            NodeData *C4_RESTRICT nsib = _p(inext_sibling);
+            RYML_ASSERT_VISIT_CB_(m_callbacks, prev_sibling(inext_sibling) == iprev_sibling, this, inext_sibling);
+            child->m_next_sibling = inext_sibling;
+            nsib->m_prev_sibling = ichild;
+            RYML_ASSERT_VISIT_CB_(m_callbacks, nsib->m_prev_sibling != nsib->m_next_sibling || nsib->m_prev_sibling == NONE, this, inext_sibling);
+        }
+
+        if(parent->m_first_child != NONE)
+        {
+            if(child->m_next_sibling == parent->m_first_child)
+                parent->m_first_child = ichild;
+
+            if(child->m_prev_sibling == parent->m_last_child)
+                parent->m_last_child = ichild;
+        }
+        else
+        {
+            RYML_ASSERT_VISIT_CB_(m_callbacks, parent->m_last_child == NONE, this, parent->m_last_child);
+            parent->m_first_child = ichild;
+            parent->m_last_child = ichild;
+        }
+    }
+    #if RYML_USE_ASSERT
+    else
     {
         RYML_ASSERT_VISIT_CB_(m_callbacks, ichild == 0, this, ichild);
         RYML_ASSERT_VISIT_CB_(m_callbacks, iprev_sibling == NONE, this, iprev_sibling);
     }
+    #endif
 
-    if(iparent == NONE)
-        return;
-
-    id_type inext_sibling = iprev_sibling != NONE ? next_sibling(iprev_sibling) : first_child(iparent);
-    NodeData *C4_RESTRICT parent = get(iparent);
-    NodeData *C4_RESTRICT psib   = get(iprev_sibling);
-    NodeData *C4_RESTRICT nsib   = get(inext_sibling);
-
-    if(psib)
-    {
-        RYML_ASSERT_VISIT_CB_(m_callbacks, next_sibling(iprev_sibling) == id(nsib), this, iprev_sibling);
-        child->m_prev_sibling = id(psib);
-        psib->m_next_sibling = id(child);
-        RYML_ASSERT_VISIT_CB_(m_callbacks, psib->m_prev_sibling != psib->m_next_sibling || psib->m_prev_sibling == NONE, this, iprev_sibling);
-    }
-
-    if(nsib)
-    {
-        RYML_ASSERT_VISIT_CB_(m_callbacks, prev_sibling(inext_sibling) == id(psib), this, inext_sibling);
-        child->m_next_sibling = id(nsib);
-        nsib->m_prev_sibling = id(child);
-        RYML_ASSERT_VISIT_CB_(m_callbacks, nsib->m_prev_sibling != nsib->m_next_sibling || nsib->m_prev_sibling == NONE, this, inext_sibling);
-    }
-
-    if(parent->m_first_child == NONE)
-    {
-        RYML_ASSERT_VISIT_CB_(m_callbacks, parent->m_last_child == NONE, this, parent->m_last_child);
-        parent->m_first_child = id(child);
-        parent->m_last_child = id(child);
-    }
-    else
-    {
-        if(child->m_next_sibling == parent->m_first_child)
-            parent->m_first_child = id(child);
-
-        if(child->m_prev_sibling == parent->m_last_child)
-            parent->m_last_child = id(child);
-    }
     C4_SUPPRESS_WARNING_POP
 }
 
@@ -929,7 +952,9 @@ id_type Tree::duplicate(Tree const* src, id_type node, id_type parent, id_type a
     RYML_ASSERT_VISIT_CB_(m_callbacks, src != nullptr, src, node);
     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
     RYML_ASSERT_VISIT_CB_(m_callbacks, parent != NONE, this, parent);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, parent != node || src != this, this, parent);
     RYML_ASSERT_VISIT_CB_(m_callbacks,  ! src->is_root(node), src, node);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, after == NONE || has_child(parent, after), this, after);
 
     id_type copy = _claim();
 
@@ -952,15 +977,15 @@ id_type Tree::duplicate_children(Tree const* src, id_type node, id_type parent, 
     RYML_ASSERT_VISIT_CB_(m_callbacks, src != nullptr, src, node);
     RYML_ASSERT_VISIT_CB_(m_callbacks, node != NONE, src, node);
     RYML_ASSERT_VISIT_CB_(m_callbacks, parent != NONE, this, parent);
-    RYML_ASSERT_VISIT_CB_(m_callbacks, after == NONE || has_child(parent, after), this, parent);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, after == NONE || has_child(parent, after), this, after);
+    RYML_ASSERT_VISIT_CB_(m_callbacks, node != after, src, node);
 
-    id_type prev = after;
     for(id_type i = src->first_child(node); i != NONE; i = src->next_sibling(i))
     {
-        prev = duplicate(src, i, parent, prev);
+        after = duplicate(src, i, parent, after);
     }
 
-    return prev;
+    return after;
 }
 
 //-----------------------------------------------------------------------------

@@ -201,7 +201,7 @@ namespace {
 void check_qmrk(Tree const& t, bomspec const&)
 {
     ConstNodeRef r = t.rootref();
-    EXPECT_TRUE(r.is_map());
+    ASSERT_TRUE(r.is_map());
     EXPECT_EQ(r[0].key(), "a");
     EXPECT_EQ(r[0].val(), "b");
 }

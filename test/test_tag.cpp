@@ -1697,7 +1697,7 @@ TEST(tags, EHF6)
     {
         Tree t = parse_in_arena(R"(!!seq [
   !!map { !!str k: v},
-  !!map { !!str ? k: v}
+  !!map { ? !!str k: v}
 ])");
         ASSERT_TRUE(t.rootref().has_val_tag());
         EXPECT_EQ(t.rootref().val_tag(), "!!seq");

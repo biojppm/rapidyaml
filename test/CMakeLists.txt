@@ -204,6 +204,7 @@ ryml_add_test(engine_2_seq_flow_4 BIG)
 ryml_add_test(engine_3_map_block_1 BIG)
 ryml_add_test(engine_3_map_block_2 BIG)
 ryml_add_test(engine_3_map_block_3 BIG)
+ryml_add_test(engine_3_map_block_4 BIG)
 ryml_add_test(engine_3_map_flow_1 BIG)
 ryml_add_test(engine_3_map_flow_2 BIG)
 ryml_add_test(engine_3_map_flow_3 BIG)
@@ -622,7 +623,7 @@ if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
     # get the fuzz repo
     c4_download_remote_proj(rapidyaml-data rapidyaml_data_dir
         GIT_REPOSITORY https://github.com/biojppm/rapidyaml-data
-        GIT_TAG 20260816)
+        GIT_TAG master)#20261202)
     if(NOT EXISTS ${rapidyaml_data_dir}/fuzz/yaml.dict)
         message(FATAL_ERROR "cannot find rapidyaml-data at ${rapidyaml_data_dir} -- was there an error downloading the project?")
     endif()

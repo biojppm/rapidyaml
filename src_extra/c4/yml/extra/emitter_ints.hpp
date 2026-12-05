@@ -9,6 +9,9 @@
 #ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
 #include "c4/yml/extra/event_ints.hpp"
 #endif
+#ifndef C4_YML_EXTRA_DETAIL_STACK_HPP_
+#include "c4/yml/detail/stack.hpp"
+#endif
 
 
 namespace c4 {
@@ -248,44 +251,25 @@ public:
 
 private:
 
-    struct RrefHandler /// handler for @ref RREF (resolved references)
+    struct RrefHandler /// handler for @ref RREF elements
     {
-        evt_size pos_refend; /// position at which the rref ends
-        evt_size pos_resume; /// position to resume after the rref ends
-        bool active;
+        evt_size refbeg; /// position at which the rref ends
+        evt_size refend; /// position at which the rref ends
+        evt_size resume; /// position to resume after the rref ends
+        evt_size rframe; /// handler to resume the rref ends.
+                         /// 0 means no-op, 1 means pop the next handler frame, etc
     };
 
-    C4_NODISCARD evt_size rref_start_(evt_size pos, RrefHandler *h) RYML_NOEXCEPT
-    {
-        RYML_ASSERT_BASIC_(!h->active);
-        RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
-        h->pos_refend = m_evts[pos + 2];
-        h->pos_resume = pos + 3;
-        h->active = true;
-        while(!(m_evts[h->pos_resume] & ~ievt::PEX2))
-            ++h->pos_resume;
-        return m_evts[pos + 1];
-    }
+    #ifndef RYML_IEVT_EMIT_RREF_HANDLER_SSO_SIZE
+    #define RYML_IEVT_EMIT_RREF_HANDLER_SSO_SIZE (4)
+    #endif
+    using RrefStack = yml::detail::stack<RrefHandler, RYML_IEVT_EMIT_RREF_HANDLER_SSO_SIZE>;
 
-    C4_NODISCARD evt_size rref_check_skip_zeroes_(evt_size pos, RrefHandler *h) const RYML_NOEXCEPT
-    {
-        RYML_ASSERT_BASIC_(h->active);
-        while(pos < m_evts_size)
-        {
-            if(pos == h->pos_refend)
-            {
-                pos = h->pos_resume;
-                h->active = false;
-                RYML_ASSERT_BASIC_(pos < m_evts_size);
-            }
-            if(m_evts[pos] & ~ievt::PEX2) // nonzero
-                break;
-            ++pos;
-        }
-        return pos;
-    }
+    C4_NODISCARD bool rref_active_() const noexcept { return !m_rref_stack.empty(); }
+    C4_NODISCARD evt_size rref_start_(evt_size pos);
+    C4_NODISCARD evt_size rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
 
-    C4_NODISCARD evt_size skip_zeroes_(evt_size pos, RrefHandler *h) const RYML_NOEXCEPT;
+    C4_NODISCARD evt_size skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
     C4_NODISCARD evt_size flow_maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
 
     // NOLINTEND(hicpp-signed-bitwise)
@@ -302,6 +286,7 @@ private:
     evt_size    m_ilevel;
     Pws_e       m_pws;
     flow_pws    m_flow_pws;
+    mutable RrefStack m_rref_stack;
 
 };
 

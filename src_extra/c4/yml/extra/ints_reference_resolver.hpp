@@ -72,7 +72,7 @@ private:
     Buffers *m_subject;
     ResolveOptions m_opts;
     evt_size m_sz_limit;           // size limit computed from options
-    evt_size m_newsz;              // current logical size (ie counting contents all RREF entries)
+    evt_size m_newsz;              // current logical size (ie counting contents of RREF entries)
     evt_size m_wpos;               // write-position: including region added after ESTR
     // map-writer helper members
     evt_size m_mapw_beg;           // map range begin
@@ -89,8 +89,11 @@ private:
 private: // mapw: map-writing helpers to merge keys
 
     void mapw_reset_(evt_size map);
+    void mapw_rem_anchors_original_(evt_size id);
     void mapw_cpkeyval_original_(evt_size id, bool is_last_entry);
     void mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry);
+    void mapw_update_oldpos_original_(evt_size beg, evt_size end, evt_size shift);
+    void mapw_update_oldpos_mergedin_(evt_size beg, evt_size end, evt_size shift);
     evt_size mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size sz, evt_size beg, evt_size end, bool is_last_entry);
 
 private:
@@ -108,8 +111,8 @@ private:
     C4_NODISCARD bool is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT;
     C4_NODISCARD Range_ elm_range_(evt_size keyval);
     C4_NODISCARD Range_ elm_range_scratch_(evt_size keyval);
-    C4_NODISCARD Range_ keyval_range_(evt_size keyval);
-    C4_NODISCARD Range_ keyval_range_scratch_(evt_size keyval);
+    C4_NODISCARD Range_ keyval_range_(evt_size keyval, evt_bits mask_anchtag);
+    C4_NODISCARD Range_ keyval_range_scratch_(evt_size keyval, evt_bits mask_anchtag);
     C4_NODISCARD Range_ keyval_range_val_(evt_size keyval);
 
     C4_NODISCARD evt_size descend_(evt_size pos);
@@ -130,8 +133,12 @@ private:
     void clear_str_(evt_size pos);
     void clear_str2_(evt_size pos);
     void clear_range_(evt_size beg, evt_size end) noexcept;
-    bool maybe_clear_anchtag_(evt_size pos);
-    void rem_anchor_from_map_(evt_size pos);
+    C4_NODISCARD evt_size extend_left_to_anchtag_(evt_bits const* evt, evt_size pos, evt_bits mask_anchtag) const;
+    void maybe_clear_anchtag_(evt_size pos);
+    AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
+    void update_anchor_pos_(evt_size oldpos, evt_size newpos);
+    void rem_anchor_from_map_(evt_size origpos);
+    void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
     bool is_merge_elm_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos, csubstr key) const;
     bool is_any_merge_elm_alia_missing_(evt_size pos) const;
@@ -139,8 +146,11 @@ private:
     void merge_map_single_(evt_size pos);
     void merge_map_multiple_(evt_size pos);
     void apply_merge_ref_(evt_size pos);
+    void maybe_update_known_key_(evt_size oldpos, evt_size newpos);
+    void add_known_key_and_maybe_mark_anchors_(evt_size key, uint32_t status);
     void add_to_known_keys_(evt_size beg, evt_size end, uint32_t status);
     void add_to_known_keys_(evt_size alia, uint32_t status);
+    bool has_nested_anchors_(evt_size key);
     void copy_range_to_end_(evt_bits const* mem, evt_size beg, evt_size end);
     bool grow_evts_to_add_(evt_size extra);
 

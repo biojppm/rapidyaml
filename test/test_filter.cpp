@@ -92,7 +92,7 @@ TEST(FilterProcessorInplaceMid, set)
     TesterInplaceMid t("subject");
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.skip();
     EXPECT_EQ(t.proc.rpos, 1);
@@ -105,7 +105,7 @@ TEST(FilterProcessorInplaceMid, set)
     EXPECT_EQ(t.proc.sofar(), ".");
     EXPECT_EQ(t.proc.result().get(), ".");
     EXPECT_EQ(t.subject, ".ubject");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.skip(2);
     EXPECT_EQ(t.proc.rpos, 3);
     EXPECT_EQ(t.proc.wpos, 1);
@@ -116,7 +116,7 @@ TEST(FilterProcessorInplaceMid, set)
     EXPECT_EQ(t.proc.sofar(), "...");
     ASSERT_TRUE(t.proc.result().valid());
     EXPECT_EQ(t.proc.result().get(), "...");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.skip(3);
     t.proc.set('x', 3);
     EXPECT_EQ(t.proc.wpos, 6);
@@ -125,7 +125,7 @@ TEST(FilterProcessorInplaceMid, set)
     EXPECT_EQ(t.proc.sofar(), "...xxx");
     ASSERT_TRUE(t.proc.result().valid());
     EXPECT_EQ(t.proc.result().get(), "...xxx");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.skip(1);
     t.proc.set('.');
     EXPECT_EQ(t.proc.wpos, 7);
@@ -134,7 +134,7 @@ TEST(FilterProcessorInplaceMid, set)
     EXPECT_EQ(t.proc.sofar(), "...xxx.");
     ASSERT_TRUE(t.proc.result().valid());
     EXPECT_EQ(t.proc.result().get(), "...xxx.");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceEnd, set)
@@ -226,7 +226,7 @@ TEST(FilterProcessorInplaceMid, set_single_does_not_unfilter)
         EXPECT_EQ(t.proc.wcap, 1);
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.skip();
         EXPECT_EQ(t.proc.rpos, 1);
@@ -236,7 +236,7 @@ TEST(FilterProcessorInplaceMid, set_single_does_not_unfilter)
         EXPECT_EQ(t.proc.wpos, 1);
         EXPECT_EQ(t.proc.sofar(), "a");
         EXPECT_EQ(t.proc.result().get(), "a");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
     // set -> skip
     {
@@ -245,7 +245,7 @@ TEST(FilterProcessorInplaceMid, set_single_does_not_unfilter)
         EXPECT_EQ(t.proc.wcap, 1);
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.set('a');
         EXPECT_EQ(t.proc.rpos, 0);
@@ -255,7 +255,7 @@ TEST(FilterProcessorInplaceMid, set_single_does_not_unfilter)
         EXPECT_EQ(t.proc.wpos, 1);
         EXPECT_EQ(t.proc.sofar(), "a");
         EXPECT_EQ(t.proc.result().get(), "a");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
 }
 
@@ -306,7 +306,7 @@ TEST(FilterProcessorInplaceMid, set_bulk_does_not_unfilter)
         EXPECT_EQ(t.proc.wcap, 4);
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.skip(4);
         t.proc.set('a', 4);
@@ -314,7 +314,7 @@ TEST(FilterProcessorInplaceMid, set_bulk_does_not_unfilter)
         EXPECT_EQ(t.proc.wpos, 4);
         EXPECT_EQ(t.proc.sofar(), "aaaa");
         EXPECT_EQ(t.proc.result().get(), "aaaa");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
     // set -> skip
     {
@@ -323,7 +323,7 @@ TEST(FilterProcessorInplaceMid, set_bulk_does_not_unfilter)
         EXPECT_EQ(t.proc.wcap, 4);
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.set('a', 4);
         t.proc.skip(4);
@@ -331,7 +331,7 @@ TEST(FilterProcessorInplaceMid, set_bulk_does_not_unfilter)
         EXPECT_EQ(t.proc.wpos, 4);
         EXPECT_EQ(t.proc.sofar(), "aaaa");
         EXPECT_EQ(t.proc.result().get(), "aaaa");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
 }
 
@@ -378,7 +378,7 @@ TEST(FilterProcessorInplaceMid, copy)
         TesterInplaceMid t("subject");
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         EXPECT_EQ(t.proc.result().get(), "");
         t.proc.copy();
@@ -387,28 +387,28 @@ TEST(FilterProcessorInplaceMid, copy)
         EXPECT_EQ(t.proc.sofar(), "s");
         EXPECT_EQ(t.proc.result().get(), "s");
         EXPECT_EQ(t.subject, "subject");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         t.proc.skip();
         EXPECT_EQ(t.proc.rpos, 2);
         EXPECT_EQ(t.proc.wpos, 1);
         EXPECT_EQ(t.proc.sofar(), "s");
         EXPECT_EQ(t.proc.result().get(), "s");
         EXPECT_EQ(t.subject, "subject");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         t.proc.copy();
         EXPECT_EQ(t.proc.rpos, 3);
         EXPECT_EQ(t.proc.wpos, 2);
         EXPECT_EQ(t.proc.sofar(), "sb");
         EXPECT_EQ(t.proc.result().get(), "sb");
         EXPECT_EQ(t.subject, "sbbject");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         t.proc.copy(4);
         EXPECT_EQ(t.proc.rpos, 7);
         EXPECT_EQ(t.proc.wpos, 6);
         EXPECT_EQ(t.proc.sofar(), "sbject");
         EXPECT_EQ(t.proc.result().get(), "sbject");
         EXPECT_EQ(t.subject, "sbjectt");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
     {
         TesterInplaceMid t("s");
@@ -420,7 +420,7 @@ TEST(FilterProcessorInplaceMid, copy)
         EXPECT_EQ(t.proc.sofar(), "s");
         EXPECT_EQ(t.proc.result().get(), "s");
         EXPECT_EQ(t.subject, "s");
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
     }
     {
         TesterInplaceMid t("0");
@@ -433,7 +433,7 @@ TEST(FilterProcessorInplaceMid, copy)
         EXPECT_EQ(t.proc.rpos, 1);
         EXPECT_EQ(t.proc.wpos, 1);
         EXPECT_EQ(t.proc.sofar(), "0");
-        ASSERT_FALSE(t.proc.unfiltered_chars);
+        ASSERT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.result().get(), "0");
         EXPECT_EQ(t.subject, "0");
     }
@@ -444,14 +444,14 @@ TEST(FilterProcessorInplaceMid, copy)
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.sofar(), "");
-        ASSERT_FALSE(t.proc.unfiltered_chars);
+        ASSERT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.result().get(), "");
         EXPECT_EQ(t.subject, "012345");
         t.proc.copy(6);
         EXPECT_EQ(t.proc.rpos, 6);
         EXPECT_EQ(t.proc.wpos, 6);
         EXPECT_EQ(t.proc.sofar(), "012345");
-        ASSERT_FALSE(t.proc.unfiltered_chars);
+        ASSERT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.result().get(), "012345");
         EXPECT_EQ(t.subject, "012345");
     }
@@ -573,14 +573,14 @@ TEST(FilterProcessorInplaceMid, copy_single_does_not_unfilter)
     EXPECT_EQ(t.proc.wcap, 1);
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.copy();
     EXPECT_EQ(t.proc.rpos, 1);
     EXPECT_EQ(t.proc.wpos, 1);
     EXPECT_EQ(t.proc.sofar(), "0");
     EXPECT_EQ(t.proc.result().get(), "0");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceEnd, copy_single_does_not_unfilter)
@@ -605,14 +605,14 @@ TEST(FilterProcessorInplaceMid, copy_bulk_does_not_unfilter)
     EXPECT_EQ(t.proc.wcap, 4);
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.copy(4);
     EXPECT_EQ(t.proc.rpos, 4);
     EXPECT_EQ(t.proc.wpos, 4);
     EXPECT_EQ(t.proc.sofar(), "0123");
     EXPECT_EQ(t.proc.result().get(), "0123");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceEnd, copy_bulk_does_not_unfilter)
@@ -640,7 +640,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_single)
     EXPECT_EQ(t.proc.wcap, 10);
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.translate_esc('\t');
     EXPECT_EQ(t.proc.rpos, 2);
@@ -648,52 +648,52 @@ TEST(FilterProcessorInplaceMid, translate_esc_single)
     EXPECT_EQ(t.proc.sofar(), "\t");
     EXPECT_EQ(t.proc.result().get(), "\t");
     EXPECT_EQ(t.subject, "\tt\\b\\n\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc('\b');
     EXPECT_EQ(t.proc.rpos, 4);
     EXPECT_EQ(t.proc.wpos, 2);
     EXPECT_EQ(t.proc.sofar(), "\t\b");
     EXPECT_EQ(t.proc.result().get(), "\t\b");
     EXPECT_EQ(t.subject, "\t\b\\b\\n\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc('\n');
     EXPECT_EQ(t.proc.rpos, 6);
     EXPECT_EQ(t.proc.wpos, 3);
     EXPECT_EQ(t.proc.sofar(), "\t\b\n");
     EXPECT_EQ(t.proc.result().get(), "\t\b\n");
     EXPECT_EQ(t.subject, "\t\b\nb\\n\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc('\r');
     EXPECT_EQ(t.proc.rpos, 8);
     EXPECT_EQ(t.proc.wpos, 4);
     EXPECT_EQ(t.proc.sofar(), "\t\b\n\r");
     EXPECT_EQ(t.proc.result().get(), "\t\b\n\r");
     EXPECT_EQ(t.subject, "\t\b\n\r\\n\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc('\t');
     EXPECT_EQ(t.proc.rpos, 10);
     EXPECT_EQ(t.proc.wpos, 5);
     EXPECT_EQ(t.proc.sofar(), "\t\b\n\r\t");
     EXPECT_EQ(t.proc.result().get(), "\t\b\n\r\t");
     EXPECT_EQ(t.subject, "\t\b\n\r\tn\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.set_to_end(/*slack*/1);
     EXPECT_EQ(t.proc.rpos, 10);
     EXPECT_EQ(t.proc.wpos, 9);
     EXPECT_EQ(t.subject, "\t\b\n\r\tn\\r\\t");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     // can write this one
     t.proc.set('+');
     EXPECT_EQ(t.proc.rpos, 10); // this is fine, no read is done
     EXPECT_EQ(t.proc.wpos, 10);
     EXPECT_EQ(t.subject, "\t\b\n\r\tn\\r\\+");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     // but this one will set to unfiltered
     t.proc.set('x');
     EXPECT_EQ(t.proc.rpos, 10); // this is fine, no read is done
     EXPECT_EQ(t.proc.wpos, 11);
     EXPECT_EQ(t.subject, "\t\b\n\r\tn\\r\\+");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceEnd, translate_esc_single)
@@ -804,7 +804,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_bulk)
     EXPECT_EQ(t.proc.wcap, 10);
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.translate_esc_bulk("aa", /*nw*/2, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 2);
@@ -812,35 +812,35 @@ TEST(FilterProcessorInplaceMid, translate_esc_bulk)
     EXPECT_EQ(t.proc.sofar(), "aa");
     EXPECT_EQ(t.proc.result().get(), "aa");
     EXPECT_EQ(t.subject, "aa11223344");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_bulk("bb", /*nw*/2, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 4);
     EXPECT_EQ(t.proc.wpos, 4);
     EXPECT_EQ(t.proc.sofar(), "aabb");
     EXPECT_EQ(t.proc.result().get(), "aabb");
     EXPECT_EQ(t.subject, "aabb223344");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_bulk("cc", /*nw*/2, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 6);
     EXPECT_EQ(t.proc.wpos, 6);
     EXPECT_EQ(t.proc.sofar(), "aabbcc");
     EXPECT_EQ(t.proc.result().get(), "aabbcc");
     EXPECT_EQ(t.subject, "aabbcc3344");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_bulk("dd", /*nw*/2, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 8);
     EXPECT_EQ(t.proc.wpos, 8);
     EXPECT_EQ(t.proc.sofar(), "aabbccdd");
     EXPECT_EQ(t.proc.result().get(), "aabbccdd");
     EXPECT_EQ(t.subject, "aabbccdd44");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_bulk("ee", /*nw*/2, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 10);
     EXPECT_EQ(t.proc.wpos, 10);
     EXPECT_EQ(t.proc.sofar(), "aabbccddee");
     EXPECT_EQ(t.proc.result().get(), "aabbccddee");
     EXPECT_EQ(t.subject, "aabbccddee");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceEnd, translate_esc_bulk)
@@ -927,7 +927,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
     EXPECT_EQ(t.proc.src.len, 10);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.translate_esc_extending("aaa", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 2);
@@ -936,7 +936,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.sofar(), "001");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(t.subject, "0011223344");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("bbb", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 4);
     EXPECT_EQ(t.proc.wpos, 6);
@@ -944,7 +944,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.sofar(), "001122");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(t.subject, "0011223344");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("ccc", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 6);
     EXPECT_EQ(t.proc.wpos, 9);
@@ -952,7 +952,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.sofar(), "001122334");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(t.subject, "0011223344");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("ddd", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 8);
     EXPECT_EQ(t.proc.wpos, 12);
@@ -960,7 +960,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.sofar(), "0011223344");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(t.subject, "0011223344");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
     // write 4 characters
     t.proc.translate_esc_extending("cccc", /*nw*/4, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 10);
@@ -969,7 +969,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__trimmed_cap
     EXPECT_EQ(t.proc.sofar(), "0011223344");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(t.subject, "0011223344");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capacity)
@@ -987,7 +987,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.wpos, 0);
     EXPECT_EQ(t.proc.src.len, 10);
     EXPECT_EQ(full_subject, "0011223344^^^^");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     t.proc.translate_esc_extending("aaa", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 3);
@@ -996,7 +996,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.sofar(), "aaa");
     EXPECT_EQ(t.proc.result().get(), "aaa");
     EXPECT_EQ(full_subject, "aaa11223344^^^");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("bbb", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 6);
     EXPECT_EQ(t.proc.wpos, 6);
@@ -1004,7 +1004,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.sofar(), "aaabbb");
     EXPECT_EQ(t.proc.result().get(), "aaabbb");
     EXPECT_EQ(full_subject, "aaabbb223344^^");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("ccc", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 9);
     EXPECT_EQ(t.proc.wpos, 9);
@@ -1012,7 +1012,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.sofar(), "aaabbbccc");
     EXPECT_EQ(t.proc.result().get(), "aaabbbccc");
     EXPECT_EQ(full_subject, "aaabbbccc3344^");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("ddd", /*nw*/3, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 12);
     EXPECT_EQ(t.proc.wpos, 12);
@@ -1020,7 +1020,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.sofar(), "aaabbbcccddd");
     EXPECT_EQ(t.proc.result().get(), "aaabbbcccddd");
     EXPECT_EQ(full_subject, "aaabbbcccddd44");
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     t.proc.translate_esc_extending("eeee", /*nw*/4, /*nr*/1);
     EXPECT_EQ(t.proc.rpos, 14);
     EXPECT_EQ(t.proc.wpos, 16);
@@ -1028,7 +1028,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_bulk_excess__spare_capac
     EXPECT_EQ(t.proc.sofar(), "aaabbbcccddd44");
     EXPECT_EQ(t.proc.result().str, nullptr);
     EXPECT_EQ(full_subject, "aaabbbcccddd44");
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
 }
 
 TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__trimmed_capacity)
@@ -1040,7 +1040,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1049,7 +1049,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
         t.proc.copy(); // do not write!
         EXPECT_EQ(t.proc.rpos, 3);
         EXPECT_EQ(t.proc.wpos, 5);
@@ -1057,7 +1057,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.sofar(), "00112"); // must not copy 1.
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
     }
     {
         TesterInplaceMid t("0011223344");
@@ -1066,7 +1066,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1075,7 +1075,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
         t.proc.copy(2);
         EXPECT_EQ(t.proc.rpos, 4);
         EXPECT_EQ(t.proc.wpos, 6);
@@ -1083,7 +1083,7 @@ TEST(FilterProcessorInplaceMid, copy_after_translate_esc_extending_bulk_excess__
         EXPECT_EQ(t.proc.sofar(), "001122"); // must not copy 11.
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
     }
 }
 
@@ -1096,7 +1096,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1105,7 +1105,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
         t.proc.set('!'); // do not write!
         EXPECT_EQ(t.proc.rpos, 2);
         EXPECT_EQ(t.proc.wpos, 5);
@@ -1113,7 +1113,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.sofar(), "00112"); // must not set '!'
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
     }
     {
         TesterInplaceMid t("0011223344");
@@ -1122,7 +1122,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1131,7 +1131,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
         t.proc.set('!', 2);
         EXPECT_EQ(t.proc.rpos, 2);
         EXPECT_EQ(t.proc.wpos, 6);
@@ -1139,7 +1139,7 @@ TEST(FilterProcessorInplaceMid, set_after_translate_esc_extending_bulk_excess__t
         EXPECT_EQ(t.proc.sofar(), "001122"); // must not set '!'
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
     }
 }
 
@@ -1151,7 +1151,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.rpos, 0);
     EXPECT_EQ(t.proc.wpos, 0);
     EXPECT_EQ(t.proc.src.len, 14);
-    EXPECT_FALSE(t.proc.unfiltered_chars);
+    EXPECT_EQ(t.proc.first_unfiltered, npos);
     EXPECT_EQ(t.proc.sofar(), "");
     EXPECT_EQ(t.proc.maxcap, 14);
     // 00112233445566
@@ -1167,7 +1167,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);   // increased!
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //   ^ (rpos)
     //     ^ (wpos)
@@ -1181,7 +1182,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //     ^ (rpos)
     //      ^ (wpos)
@@ -1195,7 +1197,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //       ^ (rpos)
     //       ^ (wpos)
@@ -1209,7 +1212,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //         ^ (rpos)
     //        ^ (wpos)
@@ -1223,7 +1227,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //           ^ (rpos)
     //         ^ (wpos)
@@ -1237,7 +1242,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //             ^ (rpos)
     //          ^ (wpos)
@@ -1251,7 +1257,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //           ^ (wpos)
@@ -1265,7 +1272,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //            ^ (wpos)
@@ -1279,7 +1287,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //             ^ (wpos)
@@ -1293,7 +1302,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //              ^ (wpos)
@@ -1307,7 +1317,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //               ^ (wpos)
@@ -1321,7 +1332,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //                ^ (wpos)
@@ -1335,7 +1347,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 16);
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 16);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
     // 00112233445566
     //               ^ (rpos)
     //                 ^ (wpos)
@@ -1349,7 +1362,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_with_temporary_excess_re
     EXPECT_EQ(t.proc.result().required_len(), 17); // increased!
     EXPECT_EQ(t.subject, "00112233445566");
     EXPECT_EQ(t.proc.maxcap, 17);
-    EXPECT_TRUE(t.proc.unfiltered_chars);
+    EXPECT_NE(t.proc.first_unfiltered, npos);
+    EXPECT_EQ(t.proc.first_unfiltered, 0);
 }
 
 TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_extending_bulk_excess__trimmed_capacity)
@@ -1361,7 +1375,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1370,7 +1384,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
+        EXPECT_EQ(t.proc.first_unfiltered, 0);
         t.proc.translate_esc('!'); // do not write!
         EXPECT_EQ(t.proc.rpos, 4);
         EXPECT_EQ(t.proc.wpos, 5);
@@ -1378,7 +1393,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.sofar(), "00112"); // must not set '!'
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
+        EXPECT_EQ(t.proc.first_unfiltered, 0);
     }
     {
         TesterInplaceMid t("0011223344");
@@ -1387,7 +1403,7 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.rpos, 0);
         EXPECT_EQ(t.proc.wpos, 0);
         EXPECT_EQ(t.proc.src.len, 10);
-        EXPECT_FALSE(t.proc.unfiltered_chars);
+        EXPECT_EQ(t.proc.first_unfiltered, npos);
         EXPECT_EQ(t.proc.sofar(), "");
         t.proc.translate_esc_extending("aaaa", /*nw*/4, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 2);
@@ -1396,7 +1412,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.sofar(), "0011");
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
+        EXPECT_EQ(t.proc.first_unfiltered, 0);
         t.proc.translate_esc_bulk("!!", /*nw*/2, /*nr*/1);
         EXPECT_EQ(t.proc.rpos, 4);
         EXPECT_EQ(t.proc.wpos, 6);
@@ -1404,7 +1421,8 @@ TEST(FilterProcessorInplaceMid, translate_esc_extending_after_translate_esc_exte
         EXPECT_EQ(t.proc.sofar(), "001122"); // must not set '!'
         EXPECT_EQ(t.proc.result().str, nullptr);
         EXPECT_EQ(t.subject, "0011223344");
-        EXPECT_TRUE(t.proc.unfiltered_chars);
+        EXPECT_NE(t.proc.first_unfiltered, npos);
+        EXPECT_EQ(t.proc.first_unfiltered, 0);
     }
 }
 

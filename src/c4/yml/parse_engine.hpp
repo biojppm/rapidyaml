@@ -228,7 +228,7 @@ RYML_EXPORT id_type estimate_tree_capacity(csubstr src); // NOLINT(readability-r
 
 /** @cond dev */
 struct FilterResult;
-struct FilterResultExtending;
+struct FilterResultMidExtending;
 typedef enum BlockChomp_ { // NOLINT
     CHOMP_CLIP,    //!< single newline at end (default)
     CHOMP_STRIP,   //!< no newline at end     (-)
@@ -258,6 +258,7 @@ struct Annotation
     #define RYML_NUMANNOT_ (2)
     Entry annotations[RYML_NUMANNOT_];
     uint8_t num_entries;
+    bool contains(Entry const* e) const noexcept { return e >= annotations && e < annotations + RYML_NUMANNOT_; }
 };
 /** @endcond */
 
@@ -419,9 +420,9 @@ public:
     FilterResult filter_scalar_squoted_in_place(substr scalar, size_t cap);
 
     /** filter a double-quoted scalar */
-    FilterResult filter_scalar_dquoted(csubstr scalar, substr dst);
+    FilterResult filter_scalar_dquoted(csubstr scalar, substr dst, size_t resume=0);
     /** filter a double-quoted scalar in place */
-    FilterResultExtending filter_scalar_dquoted_in_place(substr scalar, size_t cap);
+    FilterResultMidExtending filter_scalar_dquoted_in_place(substr scalar, size_t cap);
 
     /** filter a block-literal scalar */
     FilterResult filter_scalar_block_literal(csubstr scalar, substr dst, size_t indentation, BlockChomp_e chomp);
@@ -524,6 +525,8 @@ private:
     void  _end2_seq();
     void  _end_flow_container(size_t orig_indent, bool multiline);
     void  _flow_container_was_a_key(size_t orig_indent);
+    void  _map_block_begin_map_block_qmrk(size_t startline, size_t startindent);
+    void  _map_block_begin_map_block_rval(size_t startline, size_t startindent, size_t startcol, size_t tabmark);
 
     void  _begin2_doc();
     void  _begin2_doc_expl();
@@ -553,8 +556,8 @@ private:
     void _skip_comment();
     void _maybe_skip_whitespace_tokens();
     void _maybe_skipchars(char c);
-    template<size_t N>
-    void _skipchars(const char (&chars)[N]);
+    template<size_t N> void _maybe_skipchars(const char (&chars)[N]);
+    template<size_t N> void _skipchars(const char (&chars)[N]);
     bool _maybe_scan_following_colon() noexcept;
 
 public:
@@ -662,7 +665,13 @@ private:
 
 private:
 
-    void _handle_colon();
+    C4_ALWAYS_INLINE void _kcl_clear() noexcept { m_prev_colon = npos; }
+    C4_ALWAYS_INLINE bool _kcl_diffline(size_t startline) const noexcept { return m_prev_colon == npos || startline > m_prev_colon; }
+    C4_ALWAYS_INLINE void _kcl_check_and_mark();
+    C4_ALWAYS_INLINE void _kcl_check();
+
+private:
+
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str, size_t indentation, size_t line);
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str, size_t indentation, size_t line, csubstr orig);
     void _add_annotation(Annotation *C4_RESTRICT dst, csubstr str);
@@ -677,6 +686,8 @@ private:
     void _handle_annotations_and_indentation_after_start_mapblck(size_t key_indentation, size_t key_line);
     size_t _select_indentation_from_annotations(size_t val_indentation, size_t val_line);
     uint32_t _get_annotations_same_line(csubstr token_soup, csubstr * first, csubstr * second) const;
+    Annotation::Entry const* _get_first_annotation_on_same_line(Annotation::Entry const* first) const noexcept;
+    csubstr _get_annotation_str(csubstr token_soup, Annotation::Entry const* first) const noexcept;
     void _handle_keyref(csubstr alias);
     void _handle_valref(csubstr alias);
     csubstr _resolve_tag(csubstr tag);

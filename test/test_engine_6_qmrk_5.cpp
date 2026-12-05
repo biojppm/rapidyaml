@@ -14,13 +14,19 @@ namespace yml {
 static constexpr const bool singleline = false;
 
 
-ENGINE_TEST(MapKeyBlock4Ref1_0,
-            HAS_CONTAINER_KEYS,
-            "\n"
-            "? &mapanchor\n"
-            "  *ref : bar\n"
-            ": baz\n"
-            ,
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST_ERRLOC(QmrkRefWithTag, Location(1, 10), "? !t *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithAnch, Location(1, 10), "? &a *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithTagAnch, Location(1, 13), "? &a !t *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithAnchTag, Location(1, 13), "? !t &a *ref\n")
+
+ENGINE_TEST_ERRLOC(QmrkRefWithTag1, Location(2, 7), "? !t\n  *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithAnch1, Location(2, 7), "? &a\n  *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithTagAnch1, Location(2, 7), "? &a !t\n  *ref\n")
+ENGINE_TEST_ERRLOC(QmrkRefWithAnchTag1, Location(2, 7), "? !t &a\n  *ref\n")
+
+ENGINE_TEST(MapKeyBlock4Ref1_0, HAS_CONTAINER_KEYS,
             "? &mapanchor\n"
             "  *ref : bar\n"
             ": baz\n"
@@ -41,6 +47,69 @@ ENGINE_TEST(MapKeyBlock4Ref1_0,
     ___(ps.begin_doc());
     ___(ps.begin_map_val_block());
     ___(ps.set_key_anchor("mapanchor"));
+    ___(ps.begin_map_key_block());
+    ___(ps.set_key_ref("*ref"));
+    ___(ps.set_val_scalar_plain("bar"));
+    ___(ps.end_map_block());
+    ___(ps.set_val_scalar_plain("baz"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(MapKeyBlock4Ref1_1, HAS_CONTAINER_KEYS,
+            "? !t\n"
+            "  *ref : bar\n"
+            ": baz\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "+MAP <!t>\n"
+            "=ALI *ref\n"
+            "=VAL :bar\n"
+            "-MAP\n"
+            "=VAL :baz\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_tag("!t"));
+    ___(ps.begin_map_key_block());
+    ___(ps.set_key_ref("*ref"));
+    ___(ps.set_val_scalar_plain("bar"));
+    ___(ps.end_map_block());
+    ___(ps.set_val_scalar_plain("baz"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(MapKeyBlock4Ref1_2, HAS_CONTAINER_KEYS,
+            "? &a !t\n"
+            "  *ref : bar\n"
+            ": baz\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "+MAP &a <!t>\n"
+            "=ALI *ref\n"
+            "=VAL :bar\n"
+            "-MAP\n"
+            "=VAL :baz\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
     ___(ps.begin_map_key_block());
     ___(ps.set_key_ref("*ref"));
     ___(ps.set_val_scalar_plain("bar"));

@@ -739,5 +739,55 @@ ENGINE_TEST(ScalarMixedMap,
     ___(ps.end_stream());
 }
 
+
+//-----------------------------------------------------------------------------
+ENGINE_TEST_ERRLOC(DocEndErr0_0, Location(), "foo\n... .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_1, Location(), "foo\n...  .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_2, Location(), "foo\n...   .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_3, Location(), "foo\n... \t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_4, Location(), "foo\n... \t .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_5, Location(), "foo\n... \t \t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_6, Location(), "foo\n... \t \t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_7, Location(), "foo\n... \t \t .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_8, Location(), "foo\n... \t \t \t.\n")
+#ifdef RYML_WITH_TAB_TOKENS
+ENGINE_TEST_ERRLOC(DocEndErr0_0_tab, Location(), "foo\n...\t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_1_tab, Location(), "foo\n...\t .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_2_tab, Location(), "foo\n...\t  .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_3_tab, Location(), "foo\n...\t\t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_4_tab, Location(), "foo\n...\t\t .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_5_tab, Location(), "foo\n...\t\t \t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_6_tab, Location(), "foo\n...\t\t \t.\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_7_tab, Location(), "foo\n...\t\t \t .\n")
+ENGINE_TEST_ERRLOC(DocEndErr0_8_tab, Location(), "foo\n...\t\t \t \t.\n")
+#endif
+
+ENGINE_TEST(DocEndErr0_noerr, NO_COMPARE_EMITTED_INTS,
+            "foo\n"
+            "... #\n"
+            "..\n"
+            ,
+            "--- foo\n"
+            "--- ..\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "=VAL :foo\n"
+            "-DOC ...\n"
+            "+DOC\n"
+            "=VAL :..\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.set_val_scalar_plain("foo"));
+    ___(ps.end_doc_expl());
+    ___(ps.begin_doc());
+    ___(ps.set_val_scalar_plain(".."));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 } // namespace yml
 } // namespace c4

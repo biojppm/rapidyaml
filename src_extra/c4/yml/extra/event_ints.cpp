@@ -187,7 +187,7 @@ evt_size find_next_entry_(evt_bits const* C4_RESTRICT evts, evt_size sz, evt_siz
     while(pos < sz)
     {
         evt = evts[pos];
-        if((evt & key_or_val) && detail::isentry(evt))
+        if((detail::isentry(evt)) && (evt & (ievt::RREF|key_or_val)))
             return pos;
         pos += ievt::nextstep(evt);
     }

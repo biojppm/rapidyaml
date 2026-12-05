@@ -21,6 +21,7 @@
 #endif
 #endif
 
+
 // NOLINTBEGIN(*-signed-bitwise,*avoid-c-style-cast)
 C4_SUPPRESS_WARNING_PUSH
 C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
@@ -380,6 +381,7 @@ public:
 
     void cancel_parse()
     {
+        _c4dbgpf("{}/{}: cancel parse", m_evt.len, m_evt.cap);
         while(base_type::m_stack.size() > 1)
             _pop();
     }
@@ -1092,6 +1094,7 @@ public:
             RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, num_move > 0);
             memmove(m_evt.ptr + pos + 1, m_evt.ptr + pos, (size_t)num_move * sizeof(evt_bits));
         }
+        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, pos + 1 < m_evt.len);
         // start the map
         m_evt.ptr[pos] = ievt::VAL_|ievt::BMAP|sty;
         // move PEX2 to prev
@@ -1118,11 +1121,13 @@ public:
         //                   |     |
         //                   prev  curr
         RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[m_evt_prev] & ievt::END_) && (m_evt.ptr[m_evt_prev] & (ievt::SEQ_|ievt::MAP_)));
-        evt_size pos = detail::find_matching_open_(m_evt.ptr, m_evt_prev); // pos := begc
-        _c4dbgpf("{}/{}: matching open for {}={}", m_evt.len, m_evt.cap, m_evt_prev, pos);
-        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[pos] & ievt::BEG_) && (m_evt.ptr[m_evt_prev] & (ievt::SEQ_|ievt::MAP_)));
-        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[pos] & ievt::ESEQ) == (m_evt.ptr[m_evt_prev] & ievt::BSEQ));
-        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[pos] & ievt::EMAP) == (m_evt.ptr[m_evt_prev] & ievt::BMAP));
+        evt_size poscont = detail::find_matching_open_(m_evt.ptr, m_evt_prev); // poscont := begc
+        _c4dbgpf("{}/{}: matching open for {}={}", m_evt.len, m_evt.cap, m_evt_prev, poscont);
+        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[poscont] & ievt::BEG_) && (m_evt.ptr[m_evt_prev] & (ievt::SEQ_|ievt::MAP_)));
+        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[poscont] & ievt::ESEQ) == (m_evt.ptr[m_evt_prev] & ievt::BSEQ));
+        RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, (m_evt.ptr[poscont] & ievt::EMAP) == (m_evt.ptr[m_evt_prev] & ievt::BMAP));
+        evt_size pos = _extend_left_to_include_tag_and_or_anchor(poscont);
+        _c4dbgpf("{}/{}: after extend left to anchor/tag: {}", m_evt.len, m_evt.cap, pos);
         // shift the array one position to the right, starting at pos
         evt_size posp1 = pos + 1;
         if C4_IF_CONSTEXPR (resize_buffers)
@@ -1135,14 +1140,17 @@ public:
             evt_size num_move = m_evt.len + 1 - pos;
             RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, num_move > 0);
             memmove(m_evt.ptr + posp1, m_evt.ptr + pos, (size_t)num_move * sizeof(evt_bits));
+            // set the container as key, not val
+            for(evt_size i = pos+1; i <= poscont+1; i = _next(i))
+            {
+                m_evt.ptr[i] |= ievt::KEY_;
+                m_evt.ptr[i] &= ~ievt::VAL_;
+            }
         }
         RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, posp1 < m_evt.len);
         // start the map (keep existing keyval)
         m_evt.ptr[pos] &= ievt::KEY_|ievt::VAL_;
         m_evt.ptr[pos] |= ievt::BMAP|sty;
-        // set the container as key, not val
-        m_evt.ptr[posp1] |= ievt::KEY_;
-        m_evt.ptr[posp1] &= ~ievt::VAL_;
         // move PEX2 to pos
         if(m_evt.ptr[posp1] & ievt::PEX2)
         {

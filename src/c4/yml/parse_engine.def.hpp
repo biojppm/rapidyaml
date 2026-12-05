@@ -636,6 +636,20 @@ void ParseEngine<EventHandler>::_maybe_skip_whitespace_tokens()
 }
 
 template<class EventHandler>
+template<size_t N>
+void ParseEngine<EventHandler>::_maybe_skipchars(const char (&chars)[N])
+{
+    size_t pos = m_evt_handler->m_curr->line_contents.rem.first_not_of(chars);
+    if(pos)
+    {
+        if(pos == npos)
+            pos = m_evt_handler->m_curr->line_contents.rem.len; // maybe the line is just all c
+        _c4dbgpf("skip {} chars of ({})", pos, prs_(chars, /*escape*/true));
+        _line_progressed(pos);
+    }
+}
+
+template<class EventHandler>
 void ParseEngine<EventHandler>::_maybe_skipchars(char c)
 {
     if(m_evt_handler->m_curr->line_contents.rem.len && m_evt_handler->m_curr->line_contents.rem.str[0] == c)
@@ -716,16 +730,17 @@ void ParseEngine<EventHandler>::_maybe_skip_comment()
 template<class EventHandler>
 bool ParseEngine<EventHandler>::_maybe_scan_following_colon() noexcept
 {
-    size_t pos = m_evt_handler->m_curr->line_contents.rem.first_not_of(" \t");
+    csubstr rem = m_evt_handler->m_curr->line_contents.rem;
+    size_t pos = rem.first_not_of(" \t");
     if(pos != npos)
     {
-        if(':' == m_evt_handler->m_curr->line_contents.rem[pos])
+        if(':' == rem.str[pos])
         {
             // bump pos to skip the colon as well, and check the colon
             // is followed by space or tab
-            if(++pos < m_evt_handler->m_curr->line_contents.rem.len)
+            if(++pos < rem.len)
             {
-                const char next = m_evt_handler->m_curr->line_contents.rem.str[pos];
+                const char next = rem.str[pos];
                 if(next == ' ' RYML_WITH_TAB_TOKENS_(|| next == '\t'))
                     ++pos;
                 else
@@ -737,7 +752,7 @@ bool ParseEngine<EventHandler>::_maybe_scan_following_colon() noexcept
     }
     else
     {
-        _line_progressed(m_evt_handler->m_curr->line_contents.rem.len);
+        _line_progressed(rem.len);
     }
     return false;
 }
@@ -748,12 +763,16 @@ bool ParseEngine<EventHandler>::_maybe_scan_following_colon() noexcept
 template<class EventHandler>
 csubstr ParseEngine<EventHandler>::_scan_anchor()
 {
-    csubstr s = m_evt_handler->m_curr->line_contents.rem;
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.begins_with('&'), m_evt_handler->m_curr->pos);
-    csubstr anchor = s.range(1, s.first_of(" ,]}\t"));
-    _line_progressed(1u + anchor.len);
-    _maybe_skipchars(' ');
-    return anchor;
+    csubstr anchor = m_evt_handler->m_curr->line_contents.rem;
+    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, anchor.begins_with('&'), m_evt_handler->m_curr->pos);
+    anchor = anchor.range(1, anchor.first_of(" ,]}\t"));
+    if C4_LIKELY(anchor.len > 0)
+    {
+        _line_progressed(1u + anchor.len);
+        _maybe_skipchars(' ');
+        return anchor;
+    }
+    _c4err("parse error");
 }
 
 template<class EventHandler>
@@ -1643,9 +1662,9 @@ void ParseEngine<EventHandler>::_line_ended()
 template<class EventHandler>
 void ParseEngine<EventHandler>::_line_ended_undo()
 {
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.col == 1u, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.line > 0u, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->pos.offset >= m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols, m_evt_handler->m_curr->pos);
+    _c4assert(m_evt_handler->m_curr->pos.col == 1u);
+    _c4assert(m_evt_handler->m_curr->pos.line > 0u);
+    _c4assert(m_evt_handler->m_curr->pos.offset >= m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols);
     const size_t delta = m_evt_handler->m_curr->line_contents.full.len - m_evt_handler->m_curr->line_contents.num_cols;
     _c4dbgpf("line[{}] undo ended! line {}-->{}, offset {}-->{}", m_evt_handler->m_curr->pos.line, m_evt_handler->m_curr->pos.line, m_evt_handler->m_curr->pos.line - 1, m_evt_handler->m_curr->pos.offset, m_evt_handler->m_curr->pos.offset - delta);
     m_evt_handler->m_curr->pos.offset -= delta;
@@ -1700,8 +1719,13 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_flow_container_was_a_key(size_t orig_indent)
 {
     _c4dbgpf("flow container is followed by colon! orig_indent={}", orig_indent);
+    if(has_all(RSEQ|RBLCK) && orig_indent < m_evt_handler->m_curr->indref + 2)
+    {
+        _c4dbgpf("in seq|blck, so adjust to min indent: {}->{}", orig_indent, m_evt_handler->m_curr->indref + 2);
+        orig_indent = m_evt_handler->m_curr->indref + 2;
+    }
     m_evt_handler->actually_val_is_first_key_of_new_map_block();
-    addrem_flags(RMAP|RVAL|RBLCK, RKCL|RSEQ|RUNK);
+    addrem_flags(RMAP|RVAL|RBLCK, RKCL|RSEQ|RUNK|RNXT);
     _set_indentation(orig_indent);
     _maybe_skip_whitespace_tokens();
 }
@@ -1725,14 +1749,17 @@ void ParseEngine<EventHandler>::_end_flow_container(size_t orig_indent, bool mul
         _c4dbgp("end_flow_container: now not in flow!");
         if(has_any(RUNK|RSEQ|RKCL) && _maybe_scan_following_colon())
         {
-            if C4_UNLIKELY(multiline)
+            if C4_LIKELY(!multiline)
+                _flow_container_was_a_key(orig_indent);
+            else
                 _c4err("multiline key is invalid");
-            _flow_container_was_a_key(orig_indent);
         }
+        #ifdef RYML_DBG
         else
         {
-            _c4dbgp("end_flow_container: end map as key!");
+            _c4dbgp("end_flow_container: end val");
         }
+        #endif
     }
     else if(has_any(RSEQ))
     {
@@ -1951,7 +1978,8 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_check_doc_end_tokens() const
 {
     csubstr rem = m_evt_handler->m_curr->line_contents.rem;
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, !rem.begins_with_any(". \t"), m_evt_handler->m_curr->pos);
+    _c4dbgpf("end_stream, level={} node_id={} rem={}", m_evt_handler->m_curr->level, m_evt_handler->m_curr->node_id, prs_(rem, true));
+    _c4assert(!rem.begins_with_any(" \t"));
     if C4_UNLIKELY(rem.len && !rem.begins_with('#'))
         _c4err("parse error");
 }
@@ -2291,7 +2319,7 @@ found_close:
 /** @cond dev */
 
 // a debugging scaffold:
-#if 1
+#if 0
 #define _c4dbgsb(fmt, ...) _c4dbgpf("blcksclr: " fmt, __VA_ARGS__)
 #else
 #define _c4dbgsb(...)
@@ -2408,6 +2436,7 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
     _line_progressed(m_evt_handler->m_curr->line_contents.rem.len);
     _line_ended();
     _scan_line();
+    m_bom_len = 0;
 
     // start with a zero-length block, already pointing at the right place
     substr raw_block(_buf().data() + m_evt_handler->m_curr->pos.offset, size_t(0));
@@ -2459,11 +2488,6 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                 if(lc.indentation == 0 && _is_doc_token(lc.rem))
                 {
                     _c4dbgp("stop. doc token before any content");
-                    if(raw_block.len == 0)
-                    {
-                        _c4dbgp("was empty, undo next line");
-                        _line_ended_undo();
-                    }
                     break;
                 }
                 if(provisional_indentation == npos)
@@ -2471,11 +2495,6 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                     if(lc.indentation < indref)
                     {
                         _c4dbgsb("block terminated indentation={} < indref={}", lc.indentation, indref);
-                        if(raw_block.len == 0)
-                        {
-                            _c4dbgp("was empty, undo next line");
-                            _line_ended_undo();
-                        }
                         break;
                     }
                     _c4assert(!(lc.indentation == m_evt_handler->m_curr->indref && has_any(RSEQ|RMAP)));
@@ -3068,7 +3087,7 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
     while(proc.has_more_chars())
     {
         const char curr = proc.curr();
-        _c4dbgfdq("'{}' sofar={}", _c4prc(curr), prs_(proc.sofar()));
+        _c4dbgfdq("'{}' sofar={}", _c4prc(curr), prs_(proc.sofar(), /*escape*/true));
         switch(curr)
         {
         case ' ':
@@ -3084,15 +3103,16 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
             _filter_nl_dquoted(proc);
             break;
         }
-        case '\r':  // skip \r --- https://stackoverflow.com/questions/1885900
-        {
-            _c4dbgfdq("carriage return, ignore", curr);
-            proc.skip();
-            break;
-        }
         case '\\':
         {
             _filter_dquoted_backslash(proc);
+            break;
+        }
+        case '\0':
+        case '\r':  // skip \r --- https://stackoverflow.com/questions/1885900
+        {
+            _c4dbgfdq("\\r or \\0, ignore", curr);
+            proc.skip();
             break;
         }
         default:
@@ -3110,14 +3130,16 @@ auto ParseEngine<EventHandler>::_filter_dquoted(FilterProcessor &C4_RESTRICT pro
 
 
 template<class EventHandler>
-FilterResult ParseEngine<EventHandler>::filter_scalar_dquoted(csubstr scalar, substr dst)
+FilterResult ParseEngine<EventHandler>::filter_scalar_dquoted(csubstr scalar, substr dst, size_t resume)
 {
     FilterProcessorSrcDst proc(scalar, dst);
+    if(resume)
+        proc.copy(resume);
     return _filter_dquoted(proc);
 }
 
 template<class EventHandler>
-FilterResultExtending ParseEngine<EventHandler>::filter_scalar_dquoted_in_place(substr dst, size_t cap)
+FilterResultMidExtending ParseEngine<EventHandler>::filter_scalar_dquoted_in_place(substr dst, size_t cap)
 {
     FilterProcessorInplaceMidExtending proc(dst, cap);
     return _filter_dquoted(proc);
@@ -3772,7 +3794,7 @@ template<class EventHandler>
 csubstr ParseEngine<EventHandler>::_filter_scalar_dquot(substr s)
 {
     _c4dbgpf("filtering dquo scalar: s={}", prs_(s));
-    FilterResultExtending r = this->filter_scalar_dquoted_in_place(s, s.len);
+    FilterResultMidExtending r = this->filter_scalar_dquoted_in_place(s, s.len);
     if C4_LIKELY(r.valid())
     {
         _c4dbgpf("filtering dquo scalar: success! s={}", prs_(r.get()));
@@ -3786,11 +3808,11 @@ csubstr ParseEngine<EventHandler>::_filter_scalar_dquot(substr s)
         _c4dbgpf("filtering dquo scalar: dst.len={}", dst.len);
         if(dst.str)
         {
-            RYML_ASSERT_PARSE_CB_(this->callbacks(), dst.len == len, m_evt_handler->m_curr->pos);
-            FilterResult rsd = this->filter_scalar_dquoted(s, dst);
+            _c4assert(dst.len == len);
+            FilterResult rsd = this->filter_scalar_dquoted(s, dst, r.resume_pos);
             _c4dbgpf("filtering dquo scalar: ... result now needs {} was {}", rsd.required_len(), len);
-            RYML_ASSERT_PARSE_CB_(this->callbacks(), rsd.required_len() <= len, m_evt_handler->m_curr->pos); // may be smaller!
-            RYML_CHECK_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, rsd.valid(), m_evt_handler->m_curr->pos);
+            _c4assert(rsd.required_len() <= len);
+            _c4assert(rsd.valid());
             _c4dbgpf("filtering dquo scalar: success! s={}", prs_(rsd.get()));
             return rsd.get();
         }
@@ -3983,10 +4005,12 @@ csubstr ParseEngine<EventHandler>::_maybe_filter_key_scalar_dquot(ScannedScalar 
             m_evt_handler->mark_key_scalar_unfiltered();
         }
     }
+    #ifdef RYML_DBG
     else
     {
         _c4dbgp("dquo scalar doesn't need filtering");
     }
+    #endif
     return sc.scalar;
 }
 
@@ -4005,10 +4029,12 @@ csubstr ParseEngine<EventHandler>::_maybe_filter_val_scalar_dquot(ScannedScalar 
             m_evt_handler->mark_val_scalar_unfiltered();
         }
     }
+    #ifdef RYML_DBG
     else
     {
         _c4dbgp("dquo scalar doesn't need filtering");
     }
+    #endif
     return sc.scalar;
 }
 
@@ -4382,16 +4408,21 @@ void ParseEngine<EventHandler>::_handle_block_check_leading_tabs(size_t start_ma
 
 
 template<class EventHandler>
-void ParseEngine<EventHandler>::_handle_colon()
+C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check()         // LCOV_EXCL_LINE
 {
-    size_t curr = m_evt_handler->m_curr->pos.line;
-    if C4_UNLIKELY(m_prev_colon != npos && curr == m_prev_colon)
-    {
-        _c4dbgpf("colon: prevline={} currline={}", m_prev_colon, curr);
-        _c4err("two colons on same line");
-    }
-    _c4dbgpf("colon: set prevline={}->{}", m_prev_colon, curr);
-    m_prev_colon = curr;
+    _c4assert(m_evt_handler->m_curr->pos.line != npos);
+    if C4_LIKELY (m_evt_handler->m_curr->pos.line != m_prev_colon)
+        return;
+    _c4dbgpf("colon: colon_line={} currline={}", m_prev_colon, m_evt_handler->m_curr->pos.line);
+    _c4err("parse error"); // two colons on same line
+}
+
+template<class EventHandler>
+C4_ALWAYS_INLINE void ParseEngine<EventHandler>::_kcl_check_and_mark()       // LCOV_EXCL_LINE
+{
+    _kcl_check();
+    _c4dbgpf("colon: set colon_line={}->{}", m_prev_colon, m_evt_handler->m_curr->pos.line);
+    m_prev_colon = m_evt_handler->m_curr->pos.line;
 }
 
 template<class EventHandler>
@@ -4679,15 +4710,15 @@ template<class EventHandler>
 void ParseEngine<EventHandler>::_handle_annotations_and_indentation_after_start_mapblck(size_t key_indentation, size_t key_line)
 {
     _c4dbgp("annotations_after_start_mapblck");
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_pending_tags.num_entries <= 2, m_evt_handler->m_curr->pos);
-    RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_pending_anchors.num_entries <= 2, m_evt_handler->m_curr->pos);
-    if(m_pending_anchors.num_entries || m_pending_tags.num_entries)
+    _c4assert(m_pending_tags.num_entries <= 2);
+    _c4assert(m_pending_anchors.num_entries <= 2);
+    if(m_pending_anchors.num_entries | m_pending_tags.num_entries)
     {
         key_indentation = _select_indentation_from_annotations(key_indentation, key_line);
         switch(m_pending_anchors.num_entries)
         {
         case 1u:
-            _c4dbgpf("annotations_after_start_mapblck: 1 anchors: {} -> {}", m_pending_anchors.annotations[0].str);
+            _c4dbgpf("annotations_after_start_mapblck: 1 anchors: {}", m_pending_anchors.annotations[0].str);
             m_evt_handler->set_key_anchor(m_pending_anchors.annotations[0].str);
             _clear_annotations(&m_pending_anchors);
             break;
@@ -5561,6 +5592,7 @@ seqimap_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -5785,6 +5817,7 @@ seqflow_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -5862,7 +5895,8 @@ mapflow_start:
         else if(first == '?')
         {
             _c4dbgp("mapflow[RKEY]: explicit key");
-            _handle_annotations_before_flow_key_scalar();
+            if C4_UNLIKELY (m_pending_anchors.num_entries | m_pending_tags.num_entries)
+                _c4err("parse error");
             addrem_flags(QMRK, RKEY);
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
@@ -6235,6 +6269,7 @@ mapflow_start:
     {
         if C4_LIKELY(!_finished_file())
         {
+            m_bom_len = 0;
             _line_ended();
             _scan_line();
             _c4dbgnextline();
@@ -6318,7 +6353,7 @@ seqblck_start:
         }
         const size_t tabmark = _handle_block_get_whitespace_mark();
         const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
-        _c4dbgpf("seqblck[RVAL]: first='{}' currcol={}", first, m_evt_handler->m_curr->pos.col - 1);
+        _c4dbgpf("seqblck[RVAL]: first='{}' currcol={} bom_len={}", first, m_evt_handler->m_curr->pos.col - 1, m_bom_len);
         const size_t startline = m_evt_handler->m_curr->pos.line;
         _c4assert(m_evt_handler->m_curr->line_contents.current_col() >= m_bom_len);
         const size_t startindent = m_evt_handler->m_curr->line_contents.current_col() - m_bom_len;
@@ -6341,7 +6376,7 @@ seqblck_start:
                 _handle_block_check_leading_tabs(startmark);
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_start_mapblck(startline);
-                _handle_colon();
+                _kcl_check_and_mark();
                 m_evt_handler->begin_map_val_block();
                 _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_squot(sc); // KEY!
@@ -6369,7 +6404,7 @@ seqblck_start:
                 addrem_flags(RNXT, RVAL);
                 _handle_block_check_leading_tabs(startmark);
                 _handle_annotations_before_start_mapblck(startline);
-                _handle_colon();
+                _kcl_check_and_mark();
                 m_evt_handler->begin_map_val_block();
                 _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_dquot(sc); // KEY!
@@ -6415,13 +6450,13 @@ seqblck_start:
             }
             else
             {
+                _c4dbgpf("seqblck[RVAL]: start mapblck, set scalar as key. indref={} startindent={}", m_evt_handler->m_curr->indref, startindent);
                 RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->indref != npos, m_evt_handler->m_curr->pos);
                 RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, startindent > m_evt_handler->m_curr->indref, m_evt_handler->m_curr->pos);
-                _c4dbgp("seqblck[RVAL]: start mapblck, set scalar as key");
                 _handle_block_check_leading_tabs(startmark, tabmark);
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_start_mapblck(startline);
-                _handle_colon();
+                _kcl_check_and_mark();
                 m_evt_handler->begin_map_val_block();
                 _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_plain(sc, m_evt_handler->m_curr->indref);  // KEY!
@@ -6474,7 +6509,7 @@ seqblck_start:
             _c4dbgp("seqblck[RVAL]: start child mapblck with empty key");
             addrem_flags(RNXT, RVAL);
             _handle_annotations_before_start_mapblck(startline);
-            _handle_colon();
+            _kcl_check_and_mark();
             m_evt_handler->begin_map_val_block();
             _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
             m_evt_handler->set_key_scalar_plain_empty();
@@ -6506,9 +6541,10 @@ seqblck_start:
                 _c4dbgp("seqblck[RVAL]: ref is key of map");
                 addrem_flags(RNXT, RVAL);
                 _handle_annotations_before_start_mapblck(startline);
+                _kcl_check_and_mark();
                 m_evt_handler->begin_map_val_block();
+                _handle_keyref(ref); // do this before the annotations otherwise the checks therein won't work
                 _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
-                _handle_keyref(ref);
                 addrem_flags(RMAP|RVAL, RSEQ|RNXT|INDL);
                 _set_indentation(startindent);
                 _maybe_skip_whitespace_tokens();
@@ -6639,7 +6675,7 @@ seqblck_start:
                 _c4dbgp("seqblck[RNXT]: end doc");
                 _end_doc_suddenly();
                 _line_progressed(3);
-                _maybe_skip_whitespace_tokens();
+                _maybe_skipchars(" \t");
                 _check_doc_end_tokens();
                 goto seqblck_finish;
             }
@@ -6686,6 +6722,52 @@ seqblck_start:
 
  seqblck_finish:
     _c4dbgp("seqblck: finish");
+}
+
+
+//-----------------------------------------------------------------------------
+
+template<class EventHandler>
+void ParseEngine<EventHandler>::_map_block_begin_map_block_rval(size_t startline, size_t startindent, size_t startcol, size_t tabmark)
+{
+    _c4dbgpf("mapblck[RVAL]: start new block map, set scalar as key. indref={}", m_evt_handler->m_curr->indref);
+    if C4_LIKELY (_kcl_diffline(startline) && startline == m_evt_handler->m_curr->pos.line)
+    {
+        _c4assert(m_evt_handler->m_curr->indref != npos);
+        _c4assert(startindent > m_evt_handler->m_curr->indref);
+        _handle_block_check_leading_tabs(startcol, tabmark);
+        addrem_flags(RNXT, RVAL);
+        _handle_annotations_before_start_mapblck(startline);
+        _kcl_check_and_mark();
+        m_evt_handler->begin_map_val_block();
+        _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
+        // keep the child state on RVAL
+        addrem_flags(RVAL, RNXT);
+    }
+    else
+    {
+        _c4err("parse error");
+    }
+}
+
+template<class EventHandler>
+void ParseEngine<EventHandler>::_map_block_begin_map_block_qmrk(size_t startline, size_t startindent)
+{
+    _c4dbgp("mapblck[QMRK]: start new block map as key (!), set scalar as key");
+    if C4_LIKELY (_kcl_diffline(startline) && startline == m_evt_handler->m_curr->pos.line)
+    {
+        _handle_annotations_before_start_mapblck_as_key();
+        m_evt_handler->begin_map_key_block();
+        _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
+        _maybe_skip_whitespace_tokens();
+        _set_indentation(startindent);
+        // keep the child state on RVAL
+        addrem_flags(RVAL, RKCL);
+    }
+    else
+    {
+        _c4err("parse error");
+    }
 }
 
 
@@ -6774,7 +6856,7 @@ mapblck_start:
             addrem_flags(RVAL, RKEY);
             if(!_maybe_scan_following_colon())
                 _c4err("could not find ':' colon after key");
-            _handle_colon();
+            _kcl_check_and_mark();
             _maybe_skip_whitespace_tokens();
         }
         else if(first == '"')
@@ -6787,7 +6869,7 @@ mapblck_start:
             addrem_flags(RVAL, RKEY);
             if(!_maybe_scan_following_colon())
                 _c4err("could not find ':' colon after key");
-            _handle_colon();
+            _kcl_check_and_mark();
             _maybe_skip_whitespace_tokens();
         }
         // block scalars (| and >) can not be used as keys unless they
@@ -6809,13 +6891,14 @@ mapblck_start:
             addrem_flags(RVAL, RKEY);
             if(!_maybe_scan_following_colon())
                 _c4err("could not find ':' colon after key");
-            _handle_colon();
+            _kcl_check_and_mark();
             _maybe_skip_whitespace_tokens();
         }
         else if(first == '?')
         {
             _c4dbgp("mapblck[RKEY]: key token!");
             addrem_flags(QMRK, RKEY);
+            _kcl_check();
             _line_progressed(1);
             _maybe_skipchars(' ');
             if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
@@ -6838,7 +6921,7 @@ mapblck_start:
             m_evt_handler->set_key_scalar_plain_empty();
             addrem_flags(RVAL, RKEY);
             _line_progressed(1);
-            _handle_colon();
+            _kcl_check_and_mark();
             _maybe_skip_whitespace_tokens();
         }
         else if(first == '*')
@@ -6849,7 +6932,7 @@ mapblck_start:
             addrem_flags(RVAL, RKEY);
             if(!_maybe_scan_following_colon())
                 _c4err("could not find ':' colon after key");
-            _handle_colon();
+            _kcl_check_and_mark();
             _maybe_skip_whitespace_tokens();
         }
         else if(first == '&')
@@ -6917,7 +7000,7 @@ mapblck_start:
                 #if defined(__GNUC__) && (__GNUC__ == 13) && (C4_WORDSIZE == 4) && (C4_CPP >= 20)
                 C4_DONT_OPTIMIZE(m_evt_handler->m_curr->line_contents.rem);
                 #endif
-                _maybe_skip_whitespace_tokens();
+                _maybe_skipchars(" \t");
                 _check_doc_end_tokens();
                 goto mapblck_finish;
             }
@@ -7030,20 +7113,10 @@ mapblck_start:
             }
             else
             {
-                _c4assert(m_evt_handler->m_curr->indref != npos);
-                _c4assert(startindent > m_evt_handler->m_curr->indref);
-                _c4dbgp("mapblck[RVAL]: start new block map, set scalar as key");
-                _handle_block_check_leading_tabs(startcol);
-                _handle_annotations_before_start_mapblck(startline);
-                addrem_flags(RNXT, RVAL);
-                _handle_colon();
-                m_evt_handler->begin_map_val_block();
-                _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
+                _map_block_begin_map_block_rval(startline, startindent, startcol, tabmark);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_squot(sc); // KEY!
                 m_evt_handler->set_key_scalar_squoted(maybe_filtered);
                 _maybe_skip_whitespace_tokens();
-                // keep the child state on RVAL
-                addrem_flags(RVAL, RNXT);
             }
         }
         else if(first == '"')
@@ -7060,20 +7133,10 @@ mapblck_start:
             }
             else
             {
-                _c4assert(m_evt_handler->m_curr->indref != npos);
-                _c4assert(startindent > m_evt_handler->m_curr->indref);
-                _c4dbgp("mapblck[RVAL]: start new block map, set scalar as key");
-                _handle_block_check_leading_tabs(startcol);
-                _handle_annotations_before_start_mapblck(startline);
-                addrem_flags(RNXT, RVAL);
-                _handle_colon();
-                m_evt_handler->begin_map_val_block();
-                _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
+                _map_block_begin_map_block_rval(startline, startindent, startcol, tabmark);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_dquot(sc); // KEY!
                 m_evt_handler->set_key_scalar_dquoted(maybe_filtered);
                 _maybe_skip_whitespace_tokens();
-                // keep the child state on RVAL
-                addrem_flags(RVAL, RNXT);
             }
         }
         // block scalars can only appear as keys when in QMRK scope
@@ -7100,7 +7163,7 @@ mapblck_start:
         }
         else if(_scan_scalar_plain_map_blck(&sc))
         {
-            _c4dbgp("mapblck[RVAL]: plain scalar.");
+            _c4dbgpf("mapblck[RVAL]: plain scalar. prevcolon={}", m_prev_colon);
             if(!_maybe_scan_following_colon())
             {
                 _c4dbgp("mapblck[RVAL]: set as val");
@@ -7111,20 +7174,9 @@ mapblck_start:
             }
             else
             {
-                _c4assert(m_evt_handler->m_curr->indref != npos);
-                _c4assert(startindent > m_evt_handler->m_curr->indref);
-                _c4dbgpf("mapblck[RVAL]: start new block map, set scalar as key {}", m_evt_handler->m_curr->indref);
-                _handle_block_check_leading_tabs(startcol, tabmark);
-                addrem_flags(RNXT, RVAL);
-                _handle_annotations_before_start_mapblck(startline);
-                _handle_colon();
-                m_evt_handler->begin_map_val_block();
-                _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
+                _map_block_begin_map_block_rval(startline, startindent, startcol, tabmark);
                 csubstr maybe_filtered = _maybe_filter_key_scalar_plain(sc, m_evt_handler->m_curr->indref); // KEY!
                 m_evt_handler->set_key_scalar_plain(maybe_filtered);
-                _maybe_skip_whitespace_tokens();
-                // keep the child state on RVAL
-                addrem_flags(RVAL, RNXT);
             }
         }
         else if(first == '-' && _is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
@@ -7169,7 +7221,13 @@ mapblck_start:
         {
             csubstr ref = _scan_ref_map();
             _c4dbgpf("mapblck[RVAL]: ref! {}", prs_(ref));
-            if(_maybe_scan_following_colon())
+            if( ! _maybe_scan_following_colon())
+            {
+                _c4dbgp("mapblck[RVAL]: was val ref");
+                _handle_valref(ref);
+                addrem_flags(RNXT, RVAL);
+            }
+            else
             {
                 _c4dbgp("mapblck[RVAL]: start child map, block");
                 addrem_flags(RNXT, RVAL);
@@ -7179,12 +7237,6 @@ mapblck_start:
                 _set_indentation(startindent);
                 // keep going in RVAL
                 addrem_flags(RVAL, RNXT);
-            }
-            else
-            {
-                _c4dbgp("mapblck[RVAL]: was val ref");
-                _handle_valref(ref);
-                addrem_flags(RNXT, RVAL);
             }
             _maybe_skip_whitespace_tokens();
         }
@@ -7210,6 +7262,8 @@ mapblck_start:
                 _c4err("parse error");
             _c4dbgp("mapblck[RVAL]: start val mapblck");
             addrem_flags(RNXT, RVAL);
+            _kcl_check();
+            _kcl_clear();
             _handle_annotations_before_blck_val_scalar();
             m_evt_handler->begin_map_val_block();
             addrem_flags(QMRK, RNXT);
@@ -7234,7 +7288,7 @@ mapblck_start:
             _c4dbgp("mapblck[RVAL]: start val mapblck");
             addrem_flags(RNXT, RVAL);
             _handle_annotations_before_start_mapblck(startline);
-            _handle_colon();
+            _kcl_check_and_mark();
             m_evt_handler->begin_map_val_block();
             _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
             m_evt_handler->set_key_scalar_plain_empty();
@@ -7354,6 +7408,7 @@ mapblck_start:
     _c4dbgt("mapblck: again", 0);
     if(_finished_line())
     {
+        m_bom_len = 0;
         _line_ended();
         _scan_line();
         if(_finished_file())
@@ -7436,13 +7491,14 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
     //
     _c4assert(m_evt_handler->m_curr->line_contents.rem.len);
     const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
+    _c4dbgpf("mapblck[QMRK]: '{}' col={} bom={}", first, m_evt_handler->m_curr->line_contents.current_col(), m_bom_len);
+    _c4assert(m_evt_handler->m_curr->line_contents.current_col() >= m_bom_len);
     const size_t startline = m_evt_handler->m_curr->pos.line;
-    const size_t startindent = m_evt_handler->m_curr->line_contents.current_col();
-    _c4dbgpf("mapblck[QMRK]: '{}'", first);
+    const size_t startindent = m_evt_handler->m_curr->line_contents.current_col() - m_bom_len;
     ScannedScalar sc;
     if(first == '\'')
     {
-        _c4dbgp("mapblck[QMRK]: scanning single-quoted scalar");
+        _c4dbgpf("mapblck[QMRK]: scanning single-quoted scalar prevcolon={} line={}", m_prev_colon, startline);
         sc = _scan_scalar_squot();
         csubstr maybe_filtered = _maybe_filter_key_scalar_squot(sc); // KEY!
         addrem_flags(RKCL, QMRK);
@@ -7450,24 +7506,16 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
-            m_evt_handler->set_key_scalar_squoted(maybe_filtered);
         }
         else
         {
-            _c4dbgp("mapblck[QMRK]: start new block map as key (!), set scalar as key");
-            _handle_annotations_before_start_mapblck_as_key();
-            m_evt_handler->begin_map_key_block();
-            _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
-            m_evt_handler->set_key_scalar_squoted(maybe_filtered);
-            _maybe_skip_whitespace_tokens();
-            _set_indentation(startindent);
-            // keep the child state on RVAL
-            addrem_flags(RVAL, RKCL);
+            _map_block_begin_map_block_qmrk(startline, startindent);
         }
+        m_evt_handler->set_key_scalar_squoted(maybe_filtered);
     }
     else if(first == '"')
     {
-        _c4dbgp("mapblck[QMRK]: scanning double-quoted scalar");
+        _c4dbgpf("mapblck[QMRK]: scanning double-quoted scalar prevcolon={} line={}", m_prev_colon, startline);
         sc = _scan_scalar_dquot();
         csubstr maybe_filtered = _maybe_filter_key_scalar_dquot(sc); // KEY!
         addrem_flags(RKCL, QMRK);
@@ -7475,20 +7523,12 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
-            m_evt_handler->set_key_scalar_dquoted(maybe_filtered);
         }
         else
         {
-            _c4dbgp("mapblck[QMRK]: start new block map as key (!), set scalar as key");
-            _handle_annotations_before_start_mapblck_as_key();
-            m_evt_handler->begin_map_key_block();
-            _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
-            m_evt_handler->set_key_scalar_dquoted(maybe_filtered);
-            _maybe_skip_whitespace_tokens();
-            _set_indentation(startindent);
-            // keep the child state on RVAL
-            addrem_flags(RVAL, RKCL);
+            _map_block_begin_map_block_qmrk(startline, startindent);
         }
+        m_evt_handler->set_key_scalar_dquoted(maybe_filtered);
     }
     else if(first == '|')
     {
@@ -7512,27 +7552,19 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
     }
     else if(_scan_scalar_plain_map_blck(&sc))
     {
-        _c4dbgp("mapblck[QMRK]: plain scalar");
+        _c4dbgpf("mapblck[QMRK]: plain scalar prevcolon={} line={}", m_prev_colon, startline);
         csubstr maybe_filtered = _maybe_filter_key_scalar_plain(sc, m_evt_handler->m_curr->indref); // KEY!
         addrem_flags(RKCL, QMRK);
         if(!_maybe_scan_following_colon())
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
-            m_evt_handler->set_key_scalar_plain(maybe_filtered);
         }
         else
         {
-            _c4dbgp("mapblck[QMRK]: start new block map as key (!), set scalar as key");
-            _handle_annotations_before_start_mapblck_as_key();
-            m_evt_handler->begin_map_key_block();
-            _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
-            m_evt_handler->set_key_scalar_plain(maybe_filtered);
-            _maybe_skip_whitespace_tokens();
-            _set_indentation(startindent);
-            // keep the child state on RVAL
-            addrem_flags(RVAL, RKCL);
+            _map_block_begin_map_block_qmrk(startline, startindent);
         }
+        m_evt_handler->set_key_scalar_plain(maybe_filtered);
     }
     else if(first == ':')
     {
@@ -7563,7 +7595,6 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
             _c4dbgp("mapblck[QMRK]: start new block map as key (!), set ref as key");
             _handle_annotations_before_start_mapblck_as_key();
             m_evt_handler->begin_map_key_block();
-            _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
             _handle_keyref(ref);
             _set_indentation(startindent);
             // keep the child state on RVAL
@@ -7660,7 +7691,9 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
         }
         else if C4_UNLIKELY(m_evt_handler->m_curr->indentation_lt())
         {
-            _c4err("invalid indentation");
+            _c4dbgp("mapblck[RKCL]: indentation pop!");
+            _handle_indentation_pop_from_block_map();
+            return has_all(RMAP|RBLCK);
         }
     }
     const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
@@ -7669,6 +7702,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
     {
         _c4dbgp("mapblck[RKCL]: found the colon");
         _line_progressed(1);
+        _kcl_clear(); // after QMRK, it is ok to to have colon on same line
         _maybe_skipchars(' ');
         #if defined(__GNUC__) && (                                      \
             ((__GNUC__ >= 12) && ((C4_WORDSIZE == 4) || defined(C4_CPU_S390_X) || defined(C4_CPU_PPC64))) \
@@ -7710,7 +7744,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             _c4dbgp("mapblck[RKCL]: seqblck starts after ?");
             addrem_flags(RKCL, QMRK);
             m_evt_handler->begin_seq_key_block();
-            addrem_flags(RSEQ|RVAL, RMAP|QMRK);
+            addrem_flags(RSEQ|RVAL, RMAP|QMRK|RKCL);
             _save_indentation();
             _line_progressed(1);
             _maybe_skipchars(' ');
@@ -7745,7 +7779,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             _c4dbgp("mapblck[RKCL]: end+start doc");
             _end_doc_suddenly();
             _line_progressed(3);
-            _maybe_skip_whitespace_tokens();
+            _maybe_skipchars(" \t");
             _check_doc_end_tokens();
             return false; // finish mapblck
         }
@@ -7945,7 +7979,7 @@ void ParseEngine<EventHandler>::_handle_unk()
                 }
                 addrem_flags(NDOC|RUNK|SDDN, RDOC);
                 _line_progressed(3u);
-                _maybe_skip_whitespace_tokens();
+                _maybe_skipchars(" \t"); // not tokens!
                 _check_doc_end_tokens();
                 return;
             }
@@ -7975,7 +8009,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         }
         else
         {
-            m_bom_len = 0;
+            m_bom_len = 0; // LCOV_EXCL_LINE
         }
     }
 
@@ -8064,7 +8098,7 @@ void ParseEngine<EventHandler>::_handle_unk()
             addrem_flags(RKCL, QMRK);
             m_evt_handler->begin_seq_key_block();
             addrem_flags(RSEQ|RVAL, RMAP|RKCL);
-            _save_indentation();
+            _set_indentation(m_evt_handler->m_curr->line_contents.current_col() - m_bom_len);
             _line_progressed(1);
             _maybe_skipchars(' ');
         }
@@ -8080,7 +8114,7 @@ void ParseEngine<EventHandler>::_handle_unk()
             const size_t startline = m_evt_handler->m_curr->pos.line; // save
             _handle_unk_begin_doc();
             _handle_annotations_before_start_mapblck(startline);
-            _handle_colon();
+            _kcl_check_and_mark();
             m_evt_handler->begin_map_val_block();
             _handle_annotations_and_indentation_after_start_mapblck(startindent, startline);
             m_evt_handler->set_key_scalar_plain_empty();
@@ -8145,10 +8179,10 @@ void ParseEngine<EventHandler>::_handle_unk()
         const size_t startline = m_evt_handler->m_curr->pos.line; // save
         auto beginmap = [&](size_t startindent_){
             if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
-                _c4err("multiline scalars cannot be used as implicit keys");
+                _c4err("multiline scalars cannot be used as implicit keys"); // LCOV_EXCL_LINE
             _handle_block_check_leading_tabs(startcol, startscalar);
             _handle_annotations_before_start_mapblck(startline);
-            _handle_colon();
+            _kcl_check_and_mark();
             m_evt_handler->begin_map_val_block();
             _handle_annotations_and_indentation_after_start_mapblck(startindent_, startline);
         };
@@ -8402,57 +8436,21 @@ uint32_t ParseEngine<EventHandler>::_get_annotations_same_line(csubstr token_sou
                               // while not at the first token. That
                               // means we must have same-line
                               // annotations.
-        auto get_first_on_same_line = [this](EntryPtr not_this_one){
-            for(size_t i = 0; i < m_pending_anchors.num_entries; ++i)
-                if(&m_pending_anchors.annotations[i] != not_this_one
-                   && m_pending_anchors.annotations[i].line == m_evt_handler->m_curr->pos.line)
-                    return &m_pending_anchors.annotations[i];
-            for(size_t i = 0; i < m_pending_tags.num_entries; ++i)
-                if(&m_pending_tags.annotations[i] != not_this_one
-                   && m_pending_tags.annotations[i].line == m_evt_handler->m_curr->pos.line)
-                    return &m_pending_tags.annotations[i];
-            C4_UNREACHABLE(); // LCOV_EXCL_LINE
-            return (EntryPtr)nullptr; // LCOV_EXCL_LINE
-        };
         _c4assert(total >= 1);
         // assign to first
-        first = get_first_on_same_line(nullptr);
+        first = _get_first_annotation_on_same_line(nullptr);
         _c4assert(first);
         _c4dbgpf("first annotation: {} indent={} line={}", maybe_null_str_(first->str), first->indentation, first->line);
         if(total > 1)
         {
             _c4assert(total == 2);
             // assign to second
-            second = get_first_on_same_line(first);
+            second = _get_first_annotation_on_same_line(first);
             _c4assert(second);
             _c4dbgpf("second annotation: {} indent={} line={}", maybe_null_str_(second->str), second->indentation, second->line);
         }
-        auto extract_string = [&](EntryPtr e){
-            // tags can be null when the arena ran out of space
-            if(!e->str.str || e->str.begins_with_any("!<"))
-            {
-                csubstr tag = e->orig;
-                _c4assert(tag.str);
-                _c4assert(tag.len);
-                _c4assert(tag.is_sub(token_soup));
-                _c4dbgpf("tag: {} -> {}", maybe_null_str_(e->str), tag);
-                return tag;
-            }
-            csubstr anchor = e->str;
-            _c4assert(anchor.len);
-            _c4assert(anchor.str);
-            _c4assert(anchor.is_sub(token_soup));
-            _c4assert(!anchor.begins_with('&'));
-            _c4assert(anchor.str - token_soup.str > 0);
-            // add back the anchor's &
-            --anchor.str;
-            ++anchor.len;
-            _c4assert(anchor.begins_with('&'));
-            _c4dbgpf("anchor: {} -> {}", e->str, anchor);
-            return anchor;
-        };
-        *first_ = first ? extract_string(first) : nullptr;
-        *second_ = second ? extract_string(second) : nullptr;
+        *first_ = first ? _get_annotation_str(token_soup, first) : nullptr;
+        *second_ = second ? _get_annotation_str(token_soup, second) : nullptr;
         if(total > 1 && (first_->str > second_->str))
         {
             csubstr tmp = *first_;
@@ -8462,6 +8460,56 @@ uint32_t ParseEngine<EventHandler>::_get_annotations_same_line(csubstr token_sou
         }
     }
     return total;
+}
+
+template<class EventHandler>
+auto ParseEngine<EventHandler>::_get_first_annotation_on_same_line(Annotation::Entry const* not_this_one) const noexcept
+    -> Annotation::Entry const*
+{
+    for(size_t i = 0; i < m_pending_anchors.num_entries; ++i)
+        if(&m_pending_anchors.annotations[i] != not_this_one
+           && m_pending_anchors.annotations[i].line == m_evt_handler->m_curr->pos.line)
+            return &m_pending_anchors.annotations[i];
+    for(size_t i = 0; i < m_pending_tags.num_entries; ++i)
+        if(&m_pending_tags.annotations[i] != not_this_one
+           && m_pending_tags.annotations[i].line == m_evt_handler->m_curr->pos.line)
+            return &m_pending_tags.annotations[i];
+    C4_UNREACHABLE(); // LCOV_EXCL_LINE
+    return nullptr; // LCOV_EXCL_LINE
+}
+
+
+template<class EventHandler>
+csubstr ParseEngine<EventHandler>::_get_annotation_str(csubstr token_soup, Annotation::Entry const* e) const noexcept
+{
+    (void)token_soup;
+    if(m_pending_tags.contains(e))
+    {
+        _c4assert(m_pending_tags.num_entries > 0);
+        // tags can be null when the arena ran out of space
+        csubstr tag = e->orig;
+        _c4assert(tag.str);
+        _c4assert(tag.len);
+        _c4assert(tag.is_sub(token_soup));
+        _c4dbgpf("tag: {} -> {}", maybe_null_str_(e->str), tag);
+        return tag;
+    }
+    else
+    {
+        _c4assert(m_pending_anchors.contains(e));
+        _c4assert(m_pending_anchors.num_entries > 0);
+        csubstr anchor = e->str;
+        _c4assert(anchor.len);
+        _c4assert(anchor.str);
+        _c4assert(anchor.is_sub(token_soup));
+        _c4assert(anchor.str - token_soup.str > 0);
+        // add back the anchor's &
+        --anchor.str;
+        ++anchor.len;
+        _c4assert(anchor.begins_with('&'));
+        _c4dbgpf("anchor: {} -> {}", e->str, anchor);
+        return anchor;
+    }
 }
 
 
@@ -9022,6 +9070,7 @@ void ParseEngine<EventHandler>::parse_in_place_ev(csubstr filename, substr src)
         }
         if(_finished_file())
             break; // it may have finished because of multiline blocks
+        m_bom_len = 0;
         _line_ended();
     }
     _end_stream();

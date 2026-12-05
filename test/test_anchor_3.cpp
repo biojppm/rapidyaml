@@ -10,6 +10,7 @@ namespace yml {
 
 
 static const ResolveOptions opts_pri_orig = {};
+static const ResolveOptions opts_noclear = ResolveOptions{}.clear_anchors(false);
 static const ResolveOptions opts_keep = ResolveOptions{}.keep_repeated_keys(true);
 static const ResolveOptions opts_pri_merg = ResolveOptions{}.priority_original(false).priority_mergedin(true);
 static const ResolveOptions opts_pri_none = ResolveOptions{}.priority_original(false);
@@ -904,6 +905,498 @@ TEST(anchors, issue_484_1)
                                "");
 }
 
+TEST(anchors, issue_484_1_tags)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  !ta1 a: !tva1 a1\n"
+        "base_2: &base_2\n  !tb2 b: !tvb2 b2\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  !tak3 a: !tvak3 ak3\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  !tak4 a: !tvak4 ak4\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both, opts_pri_none,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both_last, opts_pri_none_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors_tags_clearanch)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+        "base_2: &base_2\n  !tb2 &ab2 b: !tvb2 &avb2 b2\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  !tak4 &aak4 a: !tvak4 &avak4 ak4\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both, opts_pri_none,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !tak3 a: !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both_last, opts_pri_none_last,
+                               "base_1:\n  !ta1 a: !tva1 a1\n"
+                               "base_2:\n  !tb2 b: !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !tak4 a: !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors_tags_clearanch_nested)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+        "base_2: &base_2\n  !tb2 &ab2 b: [!tvb21 &avb21 b21,!tvb22 &avb22 b22]\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  !tak4 &aak4 a: [!tvak41 &avak41 ak41,!tvak42 &avak42 ak42]\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !tak3 a: [!tvak31 ak31,!tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !tak4 a: [!tvak41 ak41,!tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !tak3 a: [!tvak31 ak31,!tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !tak4 a: [!tvak41 ak41,!tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both, opts_pri_none,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !tak3 a: [!tvak31 ak31,!tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_orig_last,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !tak3 a: [!tvak31 ak31,!tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !tak4 a: [!tvak41 ak41,!tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, opts_pri_merg_last,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options2(yaml, opts_pri_both_last, opts_pri_none_last,
+                               "base_1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "base_2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !tak4 a: [!tvak41 ak41,!tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+        "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 a: &avak3 ak3\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  &aak4 a: &avak4 ak4\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  &aak3 a: &avak3 ak3\n  b: b2\n"
+                               "k4:\n  &aak4 a: &avak4 ak4\n  b: b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  &aak3 a: &avak3 ak3\n  b: b2\n"
+                               "k4:\n  &aak4 a: &avak4 ak4\n  b: b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  a: a1\n  b: b2\n"
+                               "k4:\n  a: a1\n  b: b2\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  &aak3 a: &avak3 ak3\n  b: b2\n"
+                               "k4:\n  a: a1\n  b: b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  &aak3 a: &avak3 ak3\n  b: b2\n"
+                               "k4:\n  &aak4 a: &avak4 ak4\n  b: b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  a: a1\n  b: b2\n"
+                               "k4:\n  a: a1\n  b: b2\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both_last}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: &ava1 a1\n"
+                               "base_2: &base_2\n  &ab2 b: &avb2 b2\n"
+                               "k1:\n  a: a1\n  b: b2\n"
+                               "k2:\n  b: b2\n  a: a1\n"
+                               "k3:\n  a: a1\n  b: b2\n"
+                               "k4:\n  &aak4 a: &avak4 ak4\n  b: b2\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors_nested)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+        "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 a: [&avak31 ak31,&avak32 ak32]\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  &aak4 a: [&avak41 ak41,&avak42 ak42]\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  &aak3 a: [&avak31 ak31,&avak32 ak32]\n  b: [b21,b22]\n"
+                               "k4:\n  &aak4 a: [&avak41 ak41,&avak42 ak42]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  &aak3 a: [&avak31 ak31,&avak32 ak32]\n  b: [b21,b22]\n"
+                               "k4:\n  &aak4 a: [&avak41 ak41,&avak42 ak42]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k4:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  &aak3 a: [&avak31 ak31,&avak32 ak32]\n  b: [b21,b22]\n"
+                               "k4:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  &aak3 a: [&avak31 ak31,&avak32 ak32]\n  b: [b21,b22]\n"
+                               "k4:\n  &aak4 a: [&avak41 ak41,&avak42 ak42]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k4:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both_last}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 a: [&ava11 a11,&ava12 a12]\n"
+                               "base_2: &base_2\n  &ab2 b: [&avb21 b21,&avb22 b22]\n"
+                               "k1:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k2:\n  b: [b21,b22]\n  a: [a11,a12]\n"
+                               "k3:\n  a: [a11,a12]\n  b: [b21,b22]\n"
+                               "k4:\n  &aak4 a: [&avak41 ak41,&avak42 ak42]\n  b: [b21,b22]\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors_tags)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+        "base_2: &base_2\n  !tb2 &ab2 b: !tvb2 &avb2 b2\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  !tak4 &aak4 a: !tvak4 &avak4 ak4\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  &aak4 !tak4 a: &avak4 !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  &aak4 !tak4 a: &avak4 !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  &aak3 !tak3 a: &avak3 !tvak3 ak3\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  &aak4 !tak4 a: &avak4 !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both_last}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: &ava1 !tva1 a1\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: &avb2 !tvb2 b2\n"
+                               "k1:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k2:\n  !tb2 b: !tvb2 b2\n  !ta1 a: !tva1 a1\n"
+                               "k3:\n  !ta1 a: !tva1 a1\n  !tb2 b: !tvb2 b2\n"
+                               "k4:\n  &aak4 !tak4 a: &avak4 !tvak4 ak4\n  !tb2 b: !tvb2 b2\n"
+                               "");
+}
+
+TEST(anchors, issue_484_1_anchors_tags_nested)
+{
+    std::string yaml = ""
+        "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+        "base_2: &base_2\n  !tb2 &ab2 b: [!tvb21 &avb21 b21,!tvb22 &avb22 b22]\n"
+        "k1:\n  <<: *base_1\n  <<: *base_2\n"
+        "k2:\n  <<: *base_2\n  <<: *base_1\n"
+        "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  <<: *base_1\n  <<: *base_2\n"
+        "k4:\n  <<: *base_1\n  <<: *base_2\n  !tak4 &aak4 a: [!tvak41 &avak41 ak41,!tvak42 &avak42 ak42]\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  &aak4 !tak4 a: [&avak41 !tvak41 ak41,&avak42 !tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  &aak4 !tak4 a: [&avak41 !tvak41 ak41,&avak42 !tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_orig_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  &aak3 !tak3 a: [&avak31 !tvak31 ak31,&avak32 !tvak32 ak32]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  &aak4 !tak4 a: [&avak41 !tvak41 ak41,&avak42 !tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_pri_merg_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+    test_resolve_with_options2(yaml,
+                               ResolveOptions{opts_pri_both_last}.clear_anchors(false),
+                               ResolveOptions{opts_pri_none_last}.clear_anchors(false),
+                               "base_1: &base_1\n  &aa1 !ta1 a: [&ava11 !tva11 a11,&ava12 !tva12 a12]\n"
+                               "base_2: &base_2\n  &ab2 !tb2 b: [&avb21 !tvb21 b21,&avb22 !tvb22 b22]\n"
+                               "k1:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k2:\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n  !ta1 a: [!tva11 a11,!tva12 a12]\n"
+                               "k3:\n  !ta1 a: [!tva11 a11,!tva12 a12]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "k4:\n  &aak4 !tak4 a: [&avak41 !tvak41 ak41,&avak42 !tvak42 ak42]\n  !tb2 b: [!tvb21 b21,!tvb22 b22]\n"
+                               "");
+}
+
 TEST(anchors, issue_484_1_flow_sl)
 {
     std::string yaml = ""
@@ -1664,6 +2157,155 @@ TEST(anchors, keep_repeated_1_anch_tag)
                                "]\n"
                                "");
 }
+
+TEST(anchors, keep_repeated_2_anchor_tag)
+{
+    std::string yaml = ""
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,!t01 &a01 k1: !tv01 &av01 01,&a02 !t02 k2: &av02 !tv02 02,!t03 &a03 k3: !tv03 &av03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,!t11 &a11 k1: !tv11 &av11 11,&a12 !t12 k2: &av12 !tv12 12,!t13 &a13 k3: !tv13 &av13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,!t21 &a21 k1: !tv21 &av21 21,&a22 !t22 k2: &av22 !tv22 22,!t23 &a23 k3: !tv23 &av23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,!t31 &a31 k1: !tv31 &av31 31,&a32 !t32 k2: &av32 !tv32 32,!t33 &a33 k3: !tv33 &av33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,<<: *m0,!fo &fo foo: !fvo &fvo b,<<: *m1,&br !br bar: &bvr !bvr b,<<: *m2,&bz !bz baz: &bvz !bvz b,<<: *m3,!la &la last: !lva &lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,<<: *m3,!fo &fo foo: !fvo &fvo b,<<: *m2,&br !br bar: &bvr !bvr b,<<: *m1,&bz !bz baz: &bvz !bvz b,<<: *m0,!la &la last: !lva &lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,<<: [*m0,*m1,*m2,*m3],!la &la last: !lva &lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,<<: [*m3,*m2,*m1,*m0],!la &la last: !lva &lva y},\n"
+        "}\n"
+        "";
+    test_resolve_with_options_(yaml, opts_noclear,
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,&fo !fo foo: &fvo !fvo b,&br !br bar: &bvr !bvr b,&bz !bz baz: &bvz !bvz b,&la !la last: &lva !lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,&fo !fo foo: &fvo !fvo b,&br !br bar: &bvr !bvr b,&bz !bz baz: &bvz !bvz b,&la !la last: &lva !lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,&la !la last: &lva !lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,&la !la last: &lva !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options0(yaml,
+        "{\n"
+        "  m0: {!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03},\n"
+        "  m1: {!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13},\n"
+        "  m2: {!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23},\n"
+        "  m3: {!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33},\n"
+        "  r0: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!fo foo: !fvo b,!br bar: !bvr b,!bz baz: !bvz b,!la last: !lva y},\n"
+        "  r1: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!fo foo: !fvo b,!br bar: !bvr b,!bz baz: !bvz b,!la last: !lva y},\n"
+        "  r2: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y},\n"
+        "  r3: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options_(yaml, opts_keep,
+        "{\n"
+        "  m0: {!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03},\n"
+        "  m1: {!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13},\n"
+        "  m2: {!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23},\n"
+        "  m3: {!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33},\n"
+        "  r0: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!fo foo: !fvo b,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!br bar: !bvr b,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!bz baz: !bvz b,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y},\n"
+        "  r1: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!fo foo: !fvo b,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!br bar: !bvr b,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!bz baz: !bvz b,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y},\n"
+        "  r2: {!fi first: !fvi y,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!la last: !lva y},\n"
+        "  r3: {!fi first: !fvi y,!t30 k0: !tv30 30,!t31 k1: !tv31 31,!t32 k2: !tv32 32,!t33 k3: !tv33 33,!t20 k0: !tv20 20,!t21 k1: !tv21 21,!t22 k2: !tv22 22,!t23 k3: !tv23 23,!t10 k0: !tv10 10,!t11 k1: !tv11 11,!t12 k2: !tv12 12,!t13 k3: !tv13 13,!t00 k0: !tv00 00,!t01 k1: !tv01 01,!t02 k2: !tv02 02,!t03 k3: !tv03 03,!la last: !lva y}\n"
+        "}\n"
+        "");
+    test_resolve_with_options_(yaml, ResolveOptions{opts_keep}.clear_anchors(false),
+        "{\n"
+        "  m0: &m0 {&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03},\n"
+        "  m1: &m1 {&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13},\n"
+        "  m2: &m2 {&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23},\n"
+        "  m3: &m3 {&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33},\n"
+        "  r0: {&fi !fi first: &fvi !fvi y,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&fo !fo foo: &fvo !fvo b,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&br !br bar: &bvr !bvr b,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&bz !bz baz: &bvz !bvz b,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&la !la last: &lva !lva y},\n"
+        "  r1: {&fi !fi first: &fvi !fvi y,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&fo !fo foo: &fvo !fvo b,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&br !br bar: &bvr !bvr b,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&bz !bz baz: &bvz !bvz b,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&la !la last: &lva !lva y},\n"
+        "  r2: {&fi !fi first: &fvi !fvi y,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&la !la last: &lva !lva y},\n"
+        "  r3: {&fi !fi first: &fvi !fvi y,&a30 !t30 k0: &av30 !tv30 30,&a31 !t31 k1: &av31 !tv31 31,&a32 !t32 k2: &av32 !tv32 32,&a33 !t33 k3: &av33 !tv33 33,&a20 !t20 k0: &av20 !tv20 20,&a21 !t21 k1: &av21 !tv21 21,&a22 !t22 k2: &av22 !tv22 22,&a23 !t23 k3: &av23 !tv23 23,&a10 !t10 k0: &av10 !tv10 10,&a11 !t11 k1: &av11 !tv11 11,&a12 !t12 k2: &av12 !tv12 12,&a13 !t13 k3: &av13 !tv13 13,&a00 !t00 k0: &av00 !tv00 00,&a01 !t01 k1: &av01 !tv01 01,&a02 !t02 k2: &av02 !tv02 02,&a03 !t03 k3: &av03 !tv03 03,&la !la last: &lva !lva y}\n"
+        "}\n"
+        "");
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+
+TEST(anchors, nested_rref0_0)
+{
+    std::string yaml = ""
+        "{\n"
+        "  base: &base {\n"
+        "    base0: 0,\n"
+        "    base1: 1,\n"
+        "  },\n"
+        "  foo: &foo {\n"
+        "    <<: *base,\n"
+        "    foo0: 0,\n"
+        "    foo1: 1,\n"
+        "  },\n"
+        "}\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "{\n"
+                               "  base: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1\n"
+                               "  },\n"
+                               "  foo: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  }\n"
+                               "}\n"
+                               "");
+}
+
+TEST(anchors, nested_rref0_1)
+{
+    std::string yaml = ""
+        "{\n"
+        "  base: &base {\n"
+        "    base0: 0,\n"
+        "    base1: 1,\n"
+        "  },\n"
+        "  foo: &foo {\n"
+        "    <<: *base,\n"
+        "    foo0: 0,\n"
+        "    foo1: 1,\n"
+        "  },\n"
+        "  res0: *foo,\n"
+        "  res1: {\n"
+        "    <<: *foo\n"
+        "  }\n"
+        "}\n"
+        "";
+    test_resolve_with_options0(yaml,
+                               "{\n"
+                               "  base: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1\n"
+                               "  },\n"
+                               "  foo: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  },\n"
+                               "  res0: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  },\n"
+                               "  res1: {\n"
+                               "    base0: 0,\n"
+                               "    base1: 1,\n"
+                               "    foo0: 0,\n"
+                               "    foo1: 1\n"
+                               "  }\n"
+                               "}\n"
+                               "");
+}
+
 
 } // namespace yml
 } // namespace c4
