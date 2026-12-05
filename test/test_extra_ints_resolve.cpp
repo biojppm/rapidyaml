@@ -4030,8 +4030,126 @@ TEST(ints_resolve, 11_inherit_merge_2_have_to_move_forward_maps)
 }
 
 
-} // namespace extra
+//-----------------------------------------------------------------------------
 
+
+TEST(anchors, fuzzfail0)
+{
+    using namespace ievt;
+    std::string yaml =
+        "- &CENTER {}: 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n";
+    std::string emitted =
+        "- ? &CENTER {}\n"
+        "  : 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n"
+        "";
+    std::string resolved = ""
+        "- ? {}\n"
+        "  : 1\n"
+        "  y: 2ig\n"
+        "- {}\n"
+        "- y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- r: 10\n"
+        "  label: ceng\n"
+        "";
+    const evt_bits evts_expected[] = {
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ,
+        /*[3][3]*/       VAL_|BMAP,
+        /*[4][4]*/         KEY_|ANCH, 3,6,/*CENTER*/
+        /*[5][7]*/         KEY_|BMAP|FLOW|FSL_|PEX2,
+        /*[6][8]*/         EMAP,
+        /*[7][9]*/         VAL_|SCLR|PLAI, 14,1,/*1*/
+        /*[8][12]*/         KEY_|SCLR|PLAI|PEX2, 18,1,/*y*/
+        /*[9][15]*/         VAL_|SCLR|PLAI|PEX2, 21,3,/*2ig*/
+        /*[10][18]*/       EMAP|PEX2,
+        /*[11][19]*/       VAL_|BMAP,
+        /*[12][20]*/         KEY_|SCLR|PLAI, 27,2,/*<<*/
+        /*[13][23]*/         VAL_|ALIA|PEX2, 32,6,/*CENTER*/
+        /*[14][26]*/       EMAP|PEX2,
+        /*[15][27]*/       VAL_|ANCH, 42,3,/*BIG*/
+        /*[16][30]*/       VAL_|BMAP|PEX2,
+        /*[17][31]*/         KEY_|SCLR|PLAI, 48,1,/*y*/
+        /*[18][34]*/         VAL_|SCLR|PLAI|PEX2, 51,1,/*2*/
+        /*[19][37]*/         KEY_|SCLR|PLAI|PEX2, 55,1,/*r*/
+        /*[20][40]*/         VAL_|SCLR|PLAI|PEX2, 58,2,/*10*/
+        /*[21][43]*/         KEY_|SCLR|PLAI|PEX2, 63,5,/*label*/
+        /*[22][46]*/         VAL_|SCLR|PLAI|PEX2, 70,10,/*center/big*/
+        /*[23][49]*/       EMAP|PEX2,
+        /*[24][50]*/       VAL_|BMAP,
+        /*[25][51]*/         KEY_|SCLR|PLAI, 83,2,/*<<*/
+        /*[26][54]*/         VAL_|ALIA|PEX2, 88,6,/*CENTER*/
+        /*[27][57]*/         KEY_|SCLR|PLAI|PEX2, 97,1,/*r*/
+        /*[28][60]*/         VAL_|SCLR|PLAI|PEX2, 100,2,/*10*/
+        /*[29][63]*/         KEY_|SCLR|PLAI|PEX2, 105,5,/*label*/
+        /*[30][66]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*ceng*/
+        /*[31][69]*/       EMAP|PEX2,
+        /*[32][70]*/     ESEQ,
+        /*[33][71]*/   EDOC,
+        /*[34][72]*/ ESTR,
+    };
+    const evt_bits evts_resolved[] = {
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ,
+        /*[3][3]*/       VAL_|BMAP,
+        /*[4][4]*/         0,0,0,
+        /*[7][7]*/         KEY_|BMAP|FLOW|FSL_,
+        /*[8][8]*/         EMAP,
+        /*[9][9]*/         VAL_|SCLR|PLAI, 14,1,/*1*/
+        /*[10][12]*/         KEY_|SCLR|PLAI|PEX2, 18,1,/*y*/
+        /*[11][15]*/         VAL_|SCLR|PLAI|PEX2, 21,3,/*2ig*/
+        /*[12][18]*/       EMAP|PEX2,
+        /*[13][19]*/       VAL_|BMAP,
+        /*[14][20]*/         0,0,0,0,0,0,
+        /*[20][26]*/       EMAP,
+        /*[21][27]*/       0,0,0,
+        /*[24][30]*/       VAL_|BMAP,
+        /*[25][31]*/         KEY_|SCLR|PLAI, 48,1,/*y*/
+        /*[26][34]*/         VAL_|SCLR|PLAI|PEX2, 51,1,/*2*/
+        /*[27][37]*/         KEY_|SCLR|PLAI|PEX2, 55,1,/*r*/
+        /*[28][40]*/         VAL_|SCLR|PLAI|PEX2, 58,2,/*10*/
+        /*[29][43]*/         KEY_|SCLR|PLAI|PEX2, 63,5,/*label*/
+        /*[30][46]*/         VAL_|SCLR|PLAI|PEX2, 70,10,/*center/big*/
+        /*[31][49]*/       EMAP|PEX2,
+        /*[32][50]*/       VAL_|BMAP,
+        /*[33][51]*/         0,0,0,0,0,0,
+        /*[39][57]*/         KEY_|SCLR|PLAI, 97,1,/*r*/
+        /*[40][60]*/         VAL_|SCLR|PLAI|PEX2, 100,2,/*10*/
+        /*[41][63]*/         KEY_|SCLR|PLAI|PEX2, 105,5,/*label*/
+        /*[42][66]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*ceng*/
+        /*[43][69]*/       EMAP|PEX2,
+        /*[44][70]*/     ESEQ,
+        /*[45][71]*/   EDOC,
+        /*[46][72]*/ ESTR,
+    };
+    test_ints_resolve(yaml,
+                       emitted, "",
+                       resolved, "",
+                       evts_expected, evts_resolved);
+}
+
+} // namespace extra
 } // namespace yml
 } // namespace c4
 
