@@ -283,6 +283,22 @@ ryml::emit_yaml(foo, stdout);
 std::cout << foo;
 ```
 
+`parse_in_place()` requires a mutable source buffer. Parsing generally
+modifies that buffer while filtering scalars, although it can leave the
+buffer unchanged when no filtering is needed. Whether any particular
+document will require filtering is not known before parsing, so a mutable
+buffer is always required. If the source is read-only, use
+`parse_in_arena()`: it copies the input into the tree's arena and then parses
+that copy in place. Casting away `const` to use read-only memory with
+`parse_in_place()` is unsafe.
+
+This in-place parsing behavior is separate from changing node values later.
+Assigning a value to a node does not rewrite the original source buffer;
+serialization uses the tree's arena. Likewise, declaring the tree `const`
+only prevents further mutation through the tree after parsing. It does not
+make the initial parse read-only or change the requirement for a mutable
+input buffer.
+
 > [!TIP]
 > Do see [the quickstart sample](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__quickstart.html), which covers everything in the library. In particular, do not start writing code without first [reading the quickstart overview](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__quickstart__overview.html). 
 
