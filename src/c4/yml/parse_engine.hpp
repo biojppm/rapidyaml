@@ -637,9 +637,9 @@ private:
     C4_ALWAYS_INLINE void addrem_flags(ParserFlag_t on, ParserFlag_t off) noexcept { m_evt_handler->m_curr->flags &= ~off; m_evt_handler->m_curr->flags |= on; }
     C4_ALWAYS_INLINE void rem_flags(ParserFlag_t off) noexcept { m_evt_handler->m_curr->flags &= ~off; }
     #else
-    C4_ALWAYS_INLINE void add_flags(ParserFlag_t on);
-    C4_ALWAYS_INLINE void addrem_flags(ParserFlag_t on, ParserFlag_t off);
-    C4_ALWAYS_INLINE void rem_flags(ParserFlag_t off);
+    C4_ALWAYS_INLINE void add_flags(ParserFlag_t on, int line);
+    C4_ALWAYS_INLINE void addrem_flags(ParserFlag_t on, ParserFlag_t off, int line);
+    C4_ALWAYS_INLINE void rem_flags(ParserFlag_t off, int line);
     #endif
 
 private:
