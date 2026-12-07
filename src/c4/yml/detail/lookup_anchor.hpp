@@ -75,6 +75,14 @@ lookup_anchor(AnchorMap const& anchors, id_type visit_count, csubstr ref, Resolv
     // callers must deal with anchor not found / ignore_missing_anchors
     return nullptr;
 }
+template<class AnchorMap>
+typename AnchorMap::mapped_type*
+lookup_anchor(AnchorMap& anchors, id_type visit_count, csubstr ref, ResolveOptions const& opts)
+{
+    auto & const_anchors = const_cast<AnchorMap const&>(anchors);
+    auto * const_result = lookup_anchor(const_anchors, visit_count, ref, opts);
+    return const_cast<typename AnchorMap::mapped_type*>(const_result);
+}
 /** @endcond */
 
 } // namespace detail

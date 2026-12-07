@@ -57,6 +57,7 @@ struct recursive_check_ // NOLINT
 ReferenceResolver::ReferenceResolver(Callbacks const& cb) noexcept
     : Buffers()
     , m_anchor_map(cb)
+    , m_ref_map(cb)
     , m_known_keys(cb)
     , m_parents(cb)
     , m_siblings(cb)
@@ -181,6 +182,7 @@ void ReferenceResolver::resolve_(Buffers *evts_, ResolveOptions const& opts_, Re
     // we need to resolve
     rymldbgprints_(*this);
     m_anchor_map.sort();
+    m_ref_map.sort();
     // now go to all refs, and resolve them
     for(evt_size pos = 0; pos < evts.len; )
     {
@@ -222,11 +224,18 @@ bool ReferenceResolver::gather_anchors_and_check_has_refs_()
     for(evt_size pos = 0; pos < evts.len; pos = nextpos(evts.ptr, pos))
     {
         if(evts.ptr[pos] & ievt::ANCH)
+        {
             add_anchor_(pos);
+        }
         else if(evts.ptr[pos] & ievt::ALIA)
+        {
+            add_ref_(pos);
             has_refs = true;
+        }
         else if(detail::hasall(evts.ptr[pos], ievt::ESTR))
+        {
             break;
+        }
     }
     return has_refs;
 }
@@ -525,9 +534,26 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
     // the excess elements, adding them at the end of the evts buffer,
     // after the ESTR event.
     _c4dbgpf("resolve[{}]: start merge", parent);
+rymldbgprints_(*this);
     rymlassert_not_recursive_(m_guard_merging);
     rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
     rymlassertb_(!m_opts.keep_repeated_keys());
+    // remove original members which were not selected
+    for(id_type i = 0; i < m_known_keys.m_unique_keys.m_size; ++i)
+    {
+        KnownKeys::KnownKeyRange_ keyentries;
+        KnownKeys::Entry const* selected = m_known_keys.select(i, &keyentries);
+        for(auto const& kv : keyentries)
+        {
+            evt_size id = static_cast<evt_size>(kv.val.id);
+            if((kv.val.status & KnownKeys::ORIGINAL) && &kv.val != selected)
+            {
+                _c4dbgpf("resolve[{}]: key {}/{}: entry[{}] id={}: remove anchors. key={}", parent, i, m_known_keys.m_unique_keys.m_size, &kv-keyentries.lo, kv.val.id, prs_(getstr(id)));
+                resolve_map_merge_remove_unselected_orig_member_(id);
+                _c4dbgpf("resolve[{}]: key {}/{}: entry[{}] id={}: anchors removed!", parent, i, m_known_keys.m_unique_keys.m_size, &kv-keyentries.lo, kv.val.id);
+            }
+        }
+    }
     // prepare to overwrite the map: copy data to scratch
     mapw_reset_(parent);
     // this is the range of new members added at the end (past the
@@ -564,18 +590,11 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
             }
             else // not selected!
             {
-                if(kv.val.status & KnownKeys::ORIGINAL)
-                {
-                    _c4dbgpf("resolve[{}]: key id={} ... original, unselected: remove anchors", parent, id);
-                    mapw_rem_anchors_original_(id);
-                    _c4dbgpf("resolve[{}]: key id={} ... original, unselected: remove anchors finished", parent, id);
-                }
-                else
-                {
-                    _c4dbgpf("resolve[{}]: key id={} ... mergedin, unselected: ignore", parent, id);
-                }
+                _c4dbgpf("resolve[{}]: key id={} ... unselected: ignore", parent, id);
             }
         }
+_c4dbgpf("resolve[{}]: key {}/{}: evtsnow", parent, i, m_known_keys.m_unique_keys.m_size);
+rymldbgprints_(*this);
     }
     newrng.end = m_wpos;
     // did we spill the map to the end of the array?
@@ -590,7 +609,7 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent)
         m_mapw_count += 3;
         clear_range_(m_mapw_posref + 3, m_mapw_end);
     }
-    // is there free space? clear it.
+    // clear any free space still remaining inside the map
     else if(m_mapw_beg + m_mapw_count < m_mapw_end)
     {
         _c4dbgpf("resolve[{}]: slack! inplace: {}->{}={}:{}<-{} (clear {})", parent, m_mapw_end-m_mapw_beg, m_mapw_count, m_mapw_beg, m_mapw_beg+m_mapw_count, m_mapw_end, (m_mapw_end-m_mapw_beg)-m_mapw_count);
@@ -620,17 +639,16 @@ void ReferenceResolver::mapw_reset_(evt_size map_pos)
     memcpy(&m_mapw_scratch[0], evts.ptr + m_mapw_beg, sz * sizeof(evt_bits));
 }
 
-void ReferenceResolver::mapw_rem_anchors_original_(evt_size id)
+void ReferenceResolver::resolve_map_merge_remove_unselected_orig_member_(evt_size id)
 {
-    rymlassertb_(id >= m_mapw_beg && id < m_mapw_end);
-    const Range_ r = keyval_range_scratch_(id - m_mapw_beg, ievt::ANCH|ievt::TAG_);
-    evt_bits const* C4_RESTRICT tmp = &m_mapw_scratch[0];
-    for(evt_size slot = r.beg; slot < r.end; slot = nextpos(tmp, slot))
+    rymlassertb_(evts.ptr[id] & ievt::KEY_);
+    const Range_ r = keyval_range_(id, ievt::ANCH|ievt::TAG_);
+    for(evt_size pos = r.beg; pos < r.end; pos = nextpos(evts.ptr, pos))
     {
-        if(tmp[slot] & ievt::ANCH)
+        if(evts.ptr[pos] & ievt::ANCH)
         {
-            _c4dbgpf("rem anchor: {} (scratch at {}): {}", m_mapw_beg+slot, slot, getstr(tmp, slot));
-            rem_anchor_from_map_(m_mapw_beg + slot, getstr(tmp, slot));
+            _c4dbgpf("rem anchor: {}: {}", pos, getstr(pos));
+            rem_anchor_from_map_(pos);
         }
     }
 }
@@ -646,6 +664,11 @@ void ReferenceResolver::mapw_update_oldpos_original_(evt_size beg, evt_size end,
         {
             _c4dbgpf("mapw update anchor: pos={} anchor='{}'", pos, getstr(pos));
             update_anchor_pos_(/*oldpos*/(pos - shift), pos);
+        }
+        else if(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR))
+        {
+            _c4dbgpf("mapw update key: pos={} key='{}'", pos, getstr(pos));
+            maybe_update_known_key_(/*oldpos*/(pos - shift), pos);
         }
     }
 }
@@ -835,6 +858,15 @@ void ReferenceResolver::add_anchor_(evt_size pos)
     }
     r.visit_count = static_cast<id_type>(pos);
     r.removed = false;
+    r.hasrref = false;
+}
+
+void ReferenceResolver::add_ref_(evt_size pos)
+{
+    rymlassertb_(evts.ptr[pos] & ievt::ALIA);
+    rymlassertb_(pos + 3 < evts.len);
+    RefData& r = m_ref_map.insert(getstr(pos));
+    r.pos = pos;
 }
 
 auto ReferenceResolver::get_anchor_data_(evt_size pos, csubstr anchor) -> AnchorData*
@@ -871,6 +903,35 @@ void ReferenceResolver::rem_anchor_from_map_(evt_size pos, csubstr anch)
     AnchorData *ad = get_anchor_data_(pos, anch);
     rymlassertb_(ad != nullptr);
     ad->removed = true;
+    // if the anchor is removed but there exist RREFs to it, we must
+    // copy the anchored data to the end of the map and update the
+    // RREF target to point to the copied data
+    if(ad->hasrref)
+    {
+        const Range_ rsrc = ad->rng;
+        evt_size shift = m_wpos - rsrc.beg;
+        _c4dbgpf("rem_anchor_from_map: {}, anchor={} has rrefs! 1. copy to end {}:{} -> {}:{}", pos, anch, rsrc.beg, rsrc.end, shift + rsrc.beg, shift + rsrc.end);
+        copy_range_to_end_(evts.ptr, rsrc.beg, rsrc.end);
+        _c4dbgpf("rem_anchor_from_map: {}, anchor={} has rrefs! 2. update rrefs", pos, anch);
+        for(auto kv : m_ref_map.equal_range(anch))
+        {
+            rymlassertb_(kv.key == anch);
+            const RefData rd = kv.val;
+            rymlassertb_(evts.ptr[rd.pos] & (ievt::RREF|ievt::ALIA));
+            if(evts.ptr[rd.pos] & (ievt::RREF))
+            {
+                if(evts.ptr[rd.pos + 1] >= rsrc.beg &&
+                   evts.ptr[rd.pos + 2] <= rsrc.end)
+                {
+                    _c4dbgpf("rem_anchor_from_map: {}, anchor={} has rrefs! 2: {}:{} -> {}:{}", pos, anch,
+                             evts.ptr[rd.pos + 1], evts.ptr[rd.pos + 2],
+                             evts.ptr[rd.pos + 1] + shift, evts.ptr[rd.pos + 2] + shift);
+                    evts.ptr[rd.pos + 1] += shift;
+                    evts.ptr[rd.pos + 2] += shift;
+                }
+            }
+        }
+    }
 }
 C4_SUPPRESS_WARNING_GCC_PUSH
 void ReferenceResolver::rem_anchor_from_map_(evt_size pos)
@@ -892,18 +953,25 @@ C4_NODISCARD bool ReferenceResolver::is_cyclic_ref_(evt_size anchor) const RYML_
 void ReferenceResolver::resolve_alia_(evt_size pos)
 {
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
-    AnchorData const* anch = lookup_anchor_(pos);
+    AnchorData * anch = lookup_anchor_(pos);
     if(anch)
+    {
+        anch->hasrref = true;
         set_rref_(pos, anch->rng.beg, anch->rng.end);
+    }
 }
 
 C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
-    -> AnchorData const*
+    -> AnchorData*
 {
     _c4dbgpf("lookup anchor: {}", pos);
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
     _c4dbgpf("lookup anchor: {}: {}", pos, getstr(pos));
-    AnchorData const* anchor = yml::detail::lookup_anchor(m_anchor_map, static_cast<id_type>(pos), getstr(pos), m_opts);
+    AnchorData * anchor = yml::detail::lookup_anchor(
+        const_cast<AnchorMap&>(m_anchor_map), //NOLINT
+        static_cast<id_type>(pos),
+        getstr(pos),
+        m_opts);
     // reject cyclic references to prevent a blowout:
     bool cyclic = false;
     if(anchor)
@@ -1204,7 +1272,7 @@ void ReferenceResolver::apply_merge_ref_(evt_size pos)
     #if defined(__GNUC__) && (__GNUC__ >= 6)
     C4_SUPPRESS_WARNING_GCC("-Wnull-dereference")
     #endif
-    AnchorData const* anch = lookup_anchor_(pos);
+    AnchorData * anch = lookup_anchor_(pos);
     rymlassertb_(anch); // we require this has been checked before
     Range_ rng = anch->rng;
     rymlassertb_(detail::hasall(evts.ptr[rng.beg], ievt::BMAP)); // ditto
@@ -1212,9 +1280,14 @@ void ReferenceResolver::apply_merge_ref_(evt_size pos)
     ++rng.beg; // skip BMAP
     --rng.end; // skip EMAP
     if(rng.beg == rng.end) // src map is empty?
+    {
         set_noref_(pos);
+    }
     else
+    {
+        anch->hasrref = true;
         set_rref_(pos, rng.beg, rng.end);
+    }
     C4_SUPPRESS_WARNING_POP
 }
 
@@ -1246,6 +1319,7 @@ void ReferenceResolver::copy_range_to_end_(evt_bits const* mem, evt_size beg, ev
             mem = evts.ptr;
         const evt_bits xbeg = evts.ptr[m_wpos] & ievt::PEX2;
         const evt_bits xend = mem[end] & ievt::PEX2;
+        rymlassertb_(/*no overlap*/!((mem+end) > (evts.ptr + m_wpos) && (mem+beg) < (evts.ptr + m_wpos+num)));
         memcpy(evts.ptr + m_wpos, mem + beg, static_cast<size_t>(num) * sizeof(evt_size));
         evts.ptr[m_wpos] &= ~ievt::PEX2;
         evts.ptr[m_wpos] |= xbeg;

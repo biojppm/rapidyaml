@@ -53,18 +53,26 @@ public:
     {
         id_type  visit_count; /// the pos of the anchor
         Range_   rng;         /// range of the anchored data
-        evt_size removed;     /// mark as removed (to avoid clearing when at the end)
+        bool     removed;     /// mark as removed (to avoid clearing when at the end)
+        bool     hasrref;     /// mark as used with an extant RREF
+    };
+
+    struct RefData
+    {
+        evt_size pos;
     };
 
 private:
 
     using KnownKeys = yml::detail::KnownKeys;
     using AnchorMap = yml::detail::small_map<csubstr, AnchorData, RYML_IEVT_RESOLVER_SSO_SIZE, /*stable*/true>;
+    using RefMap    = yml::detail::small_map<csubstr, RefData, RYML_IEVT_RESOLVER_SSO_SIZE, /*stable*/true>;
     template<class T> using vec = yml::detail::stack<T, RYML_IEVT_RESOLVER_SSO_SIZE>;
 
 private:
 
     AnchorMap m_anchor_map;        // anchor lookup helper
+    RefMap m_ref_map;              // ref lookup helper
     KnownKeys m_known_keys;        // key map, used to merge keys within a map
     vec<evt_size> m_parents;       // parents in a call stack
     vec<evt_size> m_siblings;      // memoization of siblings
@@ -89,7 +97,7 @@ private:
 private: // mapw: map-writing helpers to merge keys
 
     void mapw_reset_(evt_size map);
-    void mapw_rem_anchors_original_(evt_size id);
+    void resolve_map_merge_remove_unselected_orig_member_(evt_size id);
     void mapw_cpkeyval_original_(evt_size id, bool is_last_entry);
     void mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry);
     void mapw_update_oldpos_original_(evt_size beg, evt_size end, evt_size shift);
@@ -124,8 +132,9 @@ private:
     C4_NODISCARD bool has_merge_elms_(evt_size map);
     C4_NODISCARD evt_size resolve_map_merge_(evt_size map);
     void add_anchor_(evt_size pos);
+    void add_ref_(evt_size pos);
     void resolve_alia_(evt_size pos);
-    C4_NODISCARD AnchorData const* lookup_anchor_(evt_size pos) const;
+    C4_NODISCARD AnchorData * lookup_anchor_(evt_size pos) const;
     C4_NODISCARD evt_size count_extra(evt_size beg, evt_size end) const noexcept;
     void set_noref_(evt_size pos);
     void replace_with_ref_(evt_size pos, evt_size beg, evt_size end);
@@ -165,6 +174,11 @@ private:
 C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData const& val) noexcept
 {
     return val.visit_count;
+}
+// extract pos to be used in the stable sort
+C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::RefData const& val) noexcept
+{
+    return static_cast<id_type>(val.pos);
 }
 /** @endcond */
 
