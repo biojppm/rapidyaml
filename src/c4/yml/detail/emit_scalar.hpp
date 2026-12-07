@@ -376,6 +376,26 @@ write_nan:
 }
 
 
+// always inlined: '"', '\\' and '\n' can be frequent, and a call costs
+// more than these two writes
+template<class Emitter>
+C4_NODISCARD C4_ALWAYS_INLINE size_t emit_json_write_scalar_esc_(Emitter *em, csubstr s, size_t pos, size_t i, csubstr esc)
+{
+    em->write_(s.range(pos, i));
+    em->write_(esc);
+    return i + 1;
+}
+
+// not inlined: the other C0 controls are rare
+template<class Emitter>
+C4_NODISCARD C4_NO_INLINE size_t emit_json_write_scalar_c0ctrl_(Emitter *em, csubstr s, size_t pos, size_t i)
+{
+    constexpr const char hexdigits[] = "0123456789abcdef";
+    const uint8_t curr = static_cast<uint8_t>(s.str[i]);
+    const char uesc[6] = {'\\', 'u', '0', '0', hexdigits[curr >> 4u], hexdigits[curr & 0xfu]};
+    return emit_json_write_scalar_esc_(em, s, pos, i, csubstr(uesc, sizeof(uesc)));
+}
+
 template<class Emitter>
 void emit_json_write_scalar_dquo_(Emitter *em, csubstr s)
 {
@@ -383,43 +403,23 @@ void emit_json_write_scalar_dquo_(Emitter *em, csubstr s)
     em->write_('"');
     for(size_t i = 0; i < s.len; ++i)
     {
-        switch(s.str[i])
+        const uint8_t curr = static_cast<uint8_t>(s.str[i]);
+        // RFC 8259 section 7 requires escaping only '"', '\\' and
+        // U+0000..U+001F. Everything else, including U+007F and all
+        // bytes >= 0x80, is written as is: UTF-8 is not validated here.
+        if C4_LIKELY(curr >= UINT8_C(0x20) && curr != '"' && curr != '\\')
+            continue;
+        // write everything up to (excluding) this char, then its escape
+        switch(curr)
         {
-        case '"':
-            em->write_(s.range(pos, i));
-            em->write_("\\\"");
-            pos = i + 1;
-            break;
-        case '\n':
-            em->write_(s.range(pos, i));
-            em->write_("\\n");
-            pos = i + 1;
-            break;
-        case '\t':
-            em->write_(s.range(pos, i));
-            em->write_("\\t");
-            pos = i + 1;
-            break;
-        case '\\':
-            em->write_(s.range(pos, i));
-            em->write_("\\\\");
-            pos = i + 1;
-            break;
-        case '\r':
-            em->write_(s.range(pos, i));
-            em->write_("\\r");
-            pos = i + 1;
-            break;
-        case '\b':
-            em->write_(s.range(pos, i));
-            em->write_("\\b");
-            pos = i + 1;
-            break;
-        case '\f':
-            em->write_(s.range(pos, i));
-            em->write_("\\f");
-            pos = i + 1;
-            break;
+        case '"': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\\""); break;
+        case '\\': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\\\"); break;
+        case '\n': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\n"); break;
+        case '\t': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\t"); break;
+        case '\r': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\r"); break;
+        case '\b': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\b"); break;
+        case '\f': pos = emit_json_write_scalar_esc_(em, s, pos, i, "\\f"); break;
+        default: pos = emit_json_write_scalar_c0ctrl_(em, s, pos, i); break; // the other C0 controls
         }
     }
     if(pos < s.len)
