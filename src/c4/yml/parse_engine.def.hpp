@@ -953,6 +953,8 @@ bool ParseEngine<EventHandler>::_is_valid_start_scalar_plain_flow(csubstr s)
     case '>':
     case '#':
     case ',':
+    case '`':
+    case '@':
         _c4dbgpf("not a scalar: found non-scalar token '{}'", _c4prc(s.str[0]));
         return false;
     // '-' and ':' are illegal at the beginning if not followed by a scalar character
@@ -1421,12 +1423,16 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
         break;
     case '[':
     case '{':
+    case ']':
+    case '}':
     case '&':
     case '*':
     case '!':
     case '\t':
     case ',':
     case '%':
+    case '@':
+    case '`':
         return false;
     case '.':
         if(_is_doc_end(s))

@@ -1,5 +1,7 @@
 #include "./test_lib/test_engine.hpp"
 
+C4_SUPPRESS_WARNING_MSVC(4702) // unreachable code
+
 // WARNING: don't use raw string literals -- g++4.8 cannot accept them
 // as macro arguments
 
@@ -7,8 +9,10 @@ RYML_DEFINE_TEST_MAIN()
 
 namespace c4 {
 namespace yml {
+using Loc = Location;
 
 static constexpr const bool multiline = true;
+static constexpr const bool singleline = false;
 
 
 ENGINE_TEST(PlainScalarUnfiltered,
@@ -383,6 +387,92 @@ ENGINE_TEST_ERRLOC(BlockIndentationInvalid10Litl2, Location(1,1), "||-1\n  1")
 ENGINE_TEST_ERRLOC(BlockIndentationInvalid10Fold2, Location(1,1), ">>-1\n  1")
 ENGINE_TEST_ERRLOC(BlockIndentationInvalid10Litl3, Location(1,1), "||1-\n  1")
 ENGINE_TEST_ERRLOC(BlockIndentationInvalid10Fold3, Location(1,1), ">>1-\n  1")
+
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockSeq0, Loc(1,3), "- `a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockSeq0, Loc(1,3), "- @a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockSeq0, Loc(1,3), "- }a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockSeq0, Loc(1,3), "- ]a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockSeq1, Loc(1,3), "- `")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockSeq1, Loc(1,3), "- @")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockSeq1, Loc(1,3), "- }")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockSeq1, Loc(1,3), "- ]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapVal0, Loc(1,6), "key: `a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapVal0, Loc(1,6), "key: @a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapVal0, Loc(1,6), "key: }a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapVal0, Loc(1,6), "key: ]a")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapVal1, Loc(1,6), "key: `")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapVal1, Loc(1,6), "key: @")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapVal1, Loc(1,6), "key: }")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapVal1, Loc(1,6), "key: ]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapKeyUnk0, Loc(1,1), "`a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapKeyUnk0, Loc(1,1), "@a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapKeyUnk0, Loc(1,1), "}a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapKeyUnk0, Loc(1,1), "]a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapKeyUnk1, Loc(1,1), "`: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapKeyUnk1, Loc(1,1), "@: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapKeyUnk1, Loc(1,1), "}: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapKeyUnk1, Loc(1,1), "]: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapKeyMap0, Loc(2,1), "k: v\n`a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapKeyMap0, Loc(2,1), "k: v\n@a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapKeyMap0, Loc(2,1), "k: v\n}a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapKeyMap0, Loc(2,1), "k: v\n]a: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0BlockMapKeyMap1, Loc(2,1), "k: v\n`: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1BlockMapKeyMap1, Loc(2,1), "k: v\n@: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2BlockMapKeyMap1, Loc(2,1), "k: v\n}: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3BlockMapKeyMap1, Loc(2,1), "k: v\n]: val")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowSeq0, Loc(1,2), "[`a]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowSeq0, Loc(1,2), "[@a]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2FlowSeq0, Loc(1,2), "[}a]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowSeq0, Loc(1,5), "[]a]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowSeq1, Loc(1,2), "[`]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowSeq1, Loc(1,2), "[@]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2FlowSeq1, Loc(1,2), "[}]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowSeq1, Loc(1,3), "[]]")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowMapVal0, Loc(1,7), "{key: `a}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowMapVal0, Loc(1,7), "{key: @a}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2FlowMapVal0, Loc(1,10), "{key: }a}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowMapVal0, Loc(1,7), "{key: ]a}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowMapVal1, Loc(1,7), "{key: `}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowMapVal1, Loc(1,7), "{key: @}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2FlowMapVal1, Loc(1,8), "{key: }}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowMapVal1, Loc(1,7), "{key: ]}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowMapKey0, Loc(1,2), "{`a: val}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowMapKey0, Loc(1,2), "{@a: val}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart2FlowMapKey0, Loc(1,4), "{}a: val}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowMapKey0, Loc(1,2), "{]a: val}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart0FlowMapKey1, Loc(1,2), "{`: val}")
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart1FlowMapKey1, Loc(1,2), "{@: val}")
+ENGINE_TEST(PlainScalarInvalidStart2FlowMapKey1, HAS_CONTAINER_KEYS,
+            "{}: val}"
+            ,
+            "? {}\n"
+            ": val}\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "+MAP {}\n"
+            "-MAP\n"
+            "=VAL :val}\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_map_key_flow());
+    ___(ps.end_map_flow(singleline));
+    ___(ps.set_val_scalar_plain("val}"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST_ERRLOC(PlainScalarInvalidStart3FlowMapKey1, Loc(1,2), "{]: val}")
+
+
 
 } // namespace yml
 } // namespace c4
