@@ -953,6 +953,8 @@ bool ParseEngine<EventHandler>::_is_valid_start_scalar_plain_flow(csubstr s)
     case '>':
     case '#':
     case ',':
+    case '`':
+    case '@':
         _c4dbgpf("not a scalar: found non-scalar token '{}'", _c4prc(s.str[0]));
         return false;
     // '-' and ':' are illegal at the beginning if not followed by a scalar character
@@ -1421,12 +1423,16 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
         break;
     case '[':
     case '{':
+    case ']':
+    case '}':
     case '&':
     case '*':
     case '!':
     case '\t':
     case ',':
     case '%':
+    case '@':
+    case '`':
         return false;
     case '.':
         if(_is_doc_end(s))
@@ -4863,15 +4869,18 @@ bool ParseEngine<EventHandler>::_validate_directive_yaml(csubstr *C4_RESTRICT di
     {
         csubstr digits = "0123456789";
         size_t major_end = directive->first_not_of(digits, version_start);
-        if(major_end != npos && directive->str[major_end] == '.') // single dot
+        if(major_end != npos && directive->str[major_end] == '.' && major_end > version_start) // single dot
         {
             size_t minor_end = directive->first_not_of(digits, major_end + 1);
             if(minor_end == npos)
                 minor_end = directive->len;
-            _set_first_strict(*directive, minor_end);
-            *version = directive->range(version_start, minor_end);
-            _c4dbgpf("%YAML: version={} full={}", *version, prs_(*directive, true));
-            return true;
+            if(minor_end > major_end + 1)
+            {
+                _set_first_strict(*directive, minor_end);
+                *version = directive->range(version_start, minor_end);
+                _c4dbgpf("%YAML: version={} full={}", *version, prs_(*directive, true));
+                return true;
+            }
         }
     }
     return false;
@@ -4912,7 +4921,7 @@ void ParseEngine<EventHandler>::_handle_directive(csubstr directive)
     _c4dbgpf("handle_directive: rem={}", prs_(directive, true));
     _c4assert(m_evt_handler->m_curr->line_contents.rem.begins_with('%'));
     _c4assert(directive.str == m_evt_handler->m_curr->line_contents.rem.str);
-    const char *err = nullptr;
+    const char *errmsg = nullptr;
     csubstr rem;
     size_t pos;
     auto isdirective = [](csubstr str, csubstr dir) {
@@ -4929,7 +4938,7 @@ void ParseEngine<EventHandler>::_handle_directive(csubstr directive)
         csubstr prefix;
         if C4_UNLIKELY(!_validate_directive_tag(&directive, &handle, &prefix))
         {
-            err = "invalid %TAG directive";
+            errmsg = "invalid %TAG directive";
             goto directive_error; // NOLINT
         }
         m_evt_handler->add_directive_tag(handle, prefix);
@@ -4939,12 +4948,12 @@ void ParseEngine<EventHandler>::_handle_directive(csubstr directive)
         csubstr version;
         if C4_UNLIKELY(!_validate_directive_yaml(&directive, &version))
         {
-            err = "invalid %YAML directive";
+            errmsg = "invalid %YAML directive";
             goto directive_error; // NOLINT
         }
         if C4_UNLIKELY(m_has_directives_yaml)
         {
-            err = "multiple %YAML directives";
+            errmsg = "multiple %YAML directives";
             goto directive_error; // NOLINT
         }
         m_has_directives_yaml = true;
@@ -4959,12 +4968,13 @@ void ParseEngine<EventHandler>::_handle_directive(csubstr directive)
     _c4dbgpf("handle_directive: rest={}", prs_(rem));
     if C4_UNLIKELY(rem.len && !rem.begins_with('#'))
     {
-        err = "invalid tokens after directive";
+        errmsg = "invalid tokens after directive";
         goto directive_error; // NOLINT
     }
+    return;
 directive_error:
-    if C4_UNLIKELY(err != nullptr)
-        _c4err(err);
+    _c4assert(errmsg != nullptr);
+    _c4err(errmsg);
 }
 
 template<class EventHandler>

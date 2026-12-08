@@ -305,7 +305,7 @@ ENGINE_TEST(PlainScalarFlow1Seq2ColonOk6, "[:,]"
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Seq2Colon0, Location(1,2), "[:{]")
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Seq2Colon1, Location(1,3), "[:}]")
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Seq2Colon2, Location(1,2), "[:[]")
-ENGINE_TEST_ERRLOC(PlainScalarFlow1Seq2Colon3, Location(1,5), "[:]]")
+ENGINE_TEST_ERRLOC(PlainScalarFlow1Seq2Colon3, Location(1,4), "[:]]")
 
 
 //-----------------------------------------------------------------------------
@@ -465,7 +465,7 @@ ENGINE_TEST(PlainScalarFlow1Map2ColonOk6, "{:,}"
     ___(ps.end_stream());
 }
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Map2Colon0, Location(1,2), "{:{}")
-ENGINE_TEST_ERRLOC(PlainScalarFlow1Map2Colon1, Location(1,5), "{:}}")
+ENGINE_TEST_ERRLOC(PlainScalarFlow1Map2Colon1, Location(1,4), "{:}}")
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Map2Colon2, Location(1,2), "{:[}")
 ENGINE_TEST_ERRLOC(PlainScalarFlow1Map2Colon3, Location(1,3), "{:]}")
 
