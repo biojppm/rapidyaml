@@ -24,8 +24,8 @@ jobs:
         - {name: win/clangcl/static, os: windows-latest, bt: Debug  , args: -DBUILD_SHARED_LIBS=OFF -T ClangCL}
         - {name: win/clangcl/shared, os: windows-latest, bt: Release, args: -DBUILD_SHARED_LIBS=ON  -T ClangCL}
         #
-        - {name: win/clang++/static, os: windows-2022, bt: Debug  , args: -DBUILD_SHARED_LIBS=OFF -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang}
-        - {name: win/clang++/shared, os: windows-2022, bt: Release, args: -DBUILD_SHARED_LIBS=ON  -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang}
+        - {name: win/clang++/static, os: windows-latest, bt: Debug  , args: -DBUILD_SHARED_LIBS=OFF -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang, instclang: 22.1.0}
+        - {name: win/clang++/shared, os: windows-latest, bt: Release, args: -DBUILD_SHARED_LIBS=ON  -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang, instclang: 22.1.0}
         #
         - {name: win/gcc/static    , os: windows-latest, bt: Debug  , args: -DBUILD_SHARED_LIBS=OFF -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc}
         - {name: win/gcc/shared    , os: windows-latest, bt: Release, args: -DBUILD_SHARED_LIBS=ON  -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc}
@@ -37,6 +37,14 @@ jobs:
     - :: install-python-action
     - name: install requirements
       run: source .github/reqs.sh && c4_install_test_requirements $OS
+    - name: install clang
+      run: |
+        # clang-20 on windows-2026 image is failing to compile; requires >clang22
+        # see https://github.com/biojppm/rapidyaml/actions/runs/45091372542/job/137421466636?pr=719
+        # see https://stackoverflow.com/questions/80018103/github-actions-windows-runner-failure-stl-1000-expected-clang-22-or-newer
+        if [ -n "${{matrix.instclang}}" ] ; then
+          choco install llvm --version=${{matrix.instclang}} -y
+        fi
     - name: checkout c4core
       run: |
         cd ext

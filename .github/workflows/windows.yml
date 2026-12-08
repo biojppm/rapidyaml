@@ -581,7 +581,7 @@ jobs:
     if: always()
     continue-on-error: false
     name: ${{matrix.name}}/${{matrix.bt}}/c++${{matrix.std}}
-    runs-on: windows-${{matrix.os}}
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
@@ -591,49 +591,45 @@ jobs:
           bt: Debug
           shared: 'OFF'
           cxx: -G "Visual Studio 18 2026" -T ClangCL
-          os: latest
         - std: 11
           name: clangcl/shared
           bt: Release
           shared: 'ON'
           cxx: -G "Visual Studio 18 2026" -T ClangCL
-          os: latest
         - std: 20
           name: clangcl/static
           bt: Debug
           shared: 'OFF'
           cxx: -G "Visual Studio 18 2026" -T ClangCL
-          os: latest
         - std: 20
           name: clangcl/shared
           bt: Release
           shared: 'ON'
           cxx: -G "Visual Studio 18 2026" -T ClangCL
-          os: latest
         - std: 11
           name: clang++/static
           bt: Debug
           shared: 'OFF'
           cxx: -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-          os: 2022
+          instclang: 22.1.0
         - std: 11
           name: clang++/shared
           bt: Release
           shared: 'ON'
           cxx: -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-          os: 2022
+          instclang: 22.1.0
         - std: 20
           name: clang++/static
           bt: Debug
           shared: 'OFF'
           cxx: -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-          os: 2022
+          instclang: 22.1.0
         - std: 20
           name: clang++/shared
           bt: Release
           shared: 'ON'
           cxx: -G Ninja -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang
-          os: 2022
+          instclang: 22.1.0
         - std: 11
           name: g++/static
           bt: Debug
@@ -665,6 +661,14 @@ jobs:
         fetch-depth: 0
         submodules: false
         set-safe-directory: true
+    - name: install clang
+      run: |
+        # clang-20 on windows-2026 image is failing to compile; requires >clang22
+        # see https://github.com/biojppm/rapidyaml/actions/runs/45091372542/job/137421466636?pr=719
+        # see https://stackoverflow.com/questions/80018103/github-actions-windows-runner-failure-stl-1000-expected-clang-22-or-newer
+        if [ -n "${{matrix.instclang}}" ] ; then
+          choco install llvm --version=${{matrix.instclang}} -y
+        fi
     - name: config
       run: |
         cmake -B build/ \
