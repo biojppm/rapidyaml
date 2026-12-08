@@ -6500,7 +6500,7 @@ seqblck_start:
         }
         else if(first == '-')
         {
-            _c4dbgp("seqblck[RVAL]: dash");
+            _c4dbgpf("seqblck[RVAL]: dash. startindent={} indref={} bomlen={}", startindent, m_evt_handler->m_curr->indref, m_bom_len);
             _handle_block_check_leading_tabs(startmark);
             RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, m_evt_handler->m_curr->indref != npos, m_evt_handler->m_curr->pos);
             RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, startindent > m_evt_handler->m_curr->indref, m_evt_handler->m_curr->pos);
@@ -6578,16 +6578,6 @@ seqblck_start:
             _set_indentation(startindent);
             _line_progressed(1);
             _maybe_skipchars(' ');
-            if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
-            {
-                _c4dbgp("seqblck[RVAL]: seqblck starts after ?");
-                addrem_flags(RKCL, QMRK);
-                m_evt_handler->begin_seq_key_block();
-                addrem_flags(RSEQ|RVAL, RMAP|RKCL);
-                _save_indentation();
-                _line_progressed(1);
-                _maybe_skipchars(' ');
-            }
             goto seqblck_finish;
         }
         else
