@@ -347,12 +347,11 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
             KNK::Entry const* selected = m_known_keys.select(i, &rng);
             for(auto const& kv : rng)
             {
-_c4dbgpf("node[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i, m_known_keys.m_unique_keys.m_size, kv.val.id, prs_(kv.key));
-                if((kv.val.status & KNK::ORIGINAL) &&
-                   (&kv.val != selected))
+                _c4dbgpf("node[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i, m_known_keys.m_unique_keys.m_size, kv.val.id, prs_(kv.key));
+                if((kv.val.status & KNK::ORIGINAL) && (&kv.val != selected))
                 {
                     id_type dst = static_cast<id_type>(kv.val.id);
-                    _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, kv.val.id);
+                    _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, kv.val.id);
                     remove_(dst);
                 }
             }
@@ -503,7 +502,7 @@ auto ReferenceResolver::lookup_anchor_(id_type ref_node, id_type visit_count, cs
     // reject cyclic references to prevent a blowout:
     bool ancestor = anchor && m_tree->is_ancestor(ref_node, anchor->node);
     // the branches are organized to keep happy cases first
-    if C4_LIKELY (anchor && ( ! ancestor))
+    if C4_LIKELY (anchor && ( ! ancestor) && ( ! anchor->removed))
     {
         return anchor;
     }
@@ -514,6 +513,11 @@ auto ReferenceResolver::lookup_anchor_(id_type ref_node, id_type visit_count, cs
     else if( ! anchor)
     {
         RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, ref_node, "missing anchor: {}", ref);
+    }
+    else if(anchor->removed)
+    {
+        RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, ref_node,
+                           "anchor '{}' has been removed while merging: node={}", ref, anchor->node);
     }
     else
     {
