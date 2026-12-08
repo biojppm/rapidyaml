@@ -3327,6 +3327,29 @@ endfunction(c4_add_valgrind)
 #------------------------------------------------------------------------------
 #------------------------------------------------------------------------------
 
+include(ProcessorCount)
+function(c4_nproc outvar)
+    _c4_handle_args(_ARGS ${ARGN}
+      _ARGS0  # zero-value macro arguments
+        BUILD_JOBS
+      _ARGS1  # one-value macro arguments
+      _ARGSN  # multi-value macro arguments
+    )
+    ProcessorCount(nproc)
+    if(_BUILD_JOBS)
+        set(nprocb $ENV{CMAKE_BUILD_PARALLEL_LEVEL})
+        if(nprocb)
+            set(nproc ${nprocb})
+        endif()
+    endif()
+    set(${outvar} ${nproc} PARENT_SCOPE)
+endfunction()
+
+
+#------------------------------------------------------------------------------
+#------------------------------------------------------------------------------
+#------------------------------------------------------------------------------
+
 function(c4_setup_coverage)
     if(NOT ("${CMAKE_BUILD_TYPE}" STREQUAL "Coverage"))
         return()
@@ -3426,6 +3449,7 @@ function(c4_setup_coverage)
         string(APPEND lcov_flags " --ignore-errors source,source")
         string(APPEND lcov_flags " --ignore-errors inconsistent,inconsistent")
     endif()
+    c4_nproc(nproc BUILD_JOBS)
     c4_log("Coverage:
     gcov: ${GCOV}   ${GCOV_VERSION}
     lcov: ${LCOV}   ${LCOV_VERSION}
@@ -3433,7 +3457,9 @@ function(c4_setup_coverage)
     ctest: ${CTEST}
     gcc coverage flags: ${_COVFLAGS}
     lcov args: ${lcov_flags}
-    genhtml args: ${_GENHTML_ARGS}")
+    genhtml args: ${_GENHTML_ARGS}
+    nproc: ${nproc}"
+    )
     if(NOT (GCOV AND LCOV AND GENHTML AND CTEST))
         c4_err("Coverage tools not available")
     endif()
@@ -3451,6 +3477,8 @@ function(c4_setup_coverage)
     _mkscript("${covenv}" "#!/bin/bash
 
 CMAKE=\${CMAKE:-${CMAKE_COMMAND}}
+
+NPROC=\${NPROC:-${nproc}}
 
 SRCDIR=\${SRCDIR:-\"${sd}\"}
 BINDIR=\${BINDIR:-\"${bd}\"}
@@ -3493,7 +3521,7 @@ RESULT_GENHTML=\${RESULT_GENHTML:-\"\$BINDIR/lcov\$COV_ID\"}
 
 mkdir -p \"\$LCOVDIR\"
 
-\$CMAKE --build \"\$BINDIR\" --target \$TARGET_BUILD --parallel
+\$CMAKE --build \"\$BINDIR\" --target \$TARGET_BUILD --parallel \$NPROC
 
 \$LCOV \$LCOV_ARGS -q --zerocounters --directory .
 \$LCOV \$LCOV_ARGS -q --no-external --capture --base-directory \"\$SRCDIR\" --directory . --initial --output-file \"\$LCOVDIR\"/tmp0before.lcov
