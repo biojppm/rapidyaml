@@ -801,11 +801,6 @@ jobs:
       run: |
         source .github/setenv.sh
         numprocs=`_c4getnumcores`
-        if [[ "$cxxflags" == *"32"* ]] ; then
-            if (( $numprocs > 1 )) ; then
-                numprocs=$(($numprocs / 2))
-            fi
-        fi
         export CMAKE_BUILD_PARALLEL_LEVEL=$numprocs
         cmake --build build --target ryml-test-build --parallel $numprocs --verbose
     - name: run (issue \#${{matrix.issue}})
@@ -1513,13 +1508,11 @@ jobs:
           bits: 64
           vg: 'OFF'
           img: 18.04
-          halfnprocs: 1
         - std: 11
           cxx: 4.9
           bits: 32
           vg: 'OFF'
           img: 18.04
-          halfnprocs: 1
         - std: 11
           cxx: 4.8
           bits: 64
