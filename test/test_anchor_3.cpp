@@ -2375,5 +2375,175 @@ TEST(anchors, fuzzfail0)
                                "");
 }
 
+TEST(anchors, fuzzfail1)
+{
+    test_resolve_with_options0(""
+                               "k: v0\n"
+                               "k: v1\n"
+                               "sub1: &a\n"
+                               "  k: v2\n"
+                               "<<: *a\n"
+                               "sub2: *a\n"
+                               ,
+                               "k: v0\n"
+                               "sub1:\n"
+                               "  k: v2\n"
+                               "sub2:\n"
+                               "  k: v2\n"
+                               "");
+}
+
+TEST(anchors, fuzzfail2)
+{
+    test_resolve_err_(""
+                      "{\n"
+                      "  will appear the va  leofutwokeys.,  # nodel\n"
+                      "  base: &btr,\n"
+                      "  will appear the va  leofutwokeys.,  # nodel\n"
+                      "  base: &base { ey8: aaa },\n"
+                      "  <<: *base,\n"
+                      "  !!valueage: aaaa!!set0000 foo: &foo { <<se, asdasdasd  },\n"
+                      "  foo: &foo {\n"
+                      "    <<: *base,\n"
+                      "    asasd - a6:a name: Evepxone has -ame name asdasdasd\n"
+                      "  },\n"
+                      "  foo: &foo { <<-name asc },\n"
+                      "  foo: &foo {\n"
+                      "    <<: *base,\n"
+                      "    00,\n"
+                      "  }\n"
+                      "}\n"
+                      "");
+}
+
+TEST(anchors, fuzzfail3)
+{
+    test_resolve_with_options0(""
+                               "base: &base\n"
+                               "  name:  Suite 16\n"
+                               "  city: E\n"
+                               "bar: &bar\n"
+                               "  <<: *base\n"
+                               "  age: 2airs66666666oo\n"
+                               "  <<: *base\n"
+                               "  age: 10do Alley\n"
+                               "  &keyref key: &valref val\n"
+                               "*valref : *keyref\n"
+                               ,
+                               "base:\n"
+                               "  name: Suite 16\n"
+                               "  city: E\n"
+                               "bar:\n"
+                               "  name: Suite 16\n"
+                               "  city: E\n"
+                               "  age: 2airs66666666oo\n"
+                               "  key: val\n"
+                               "val: key\n"
+                               "");
+}
+
+TEST(anchors, fuzzfail4)
+{
+    test_resolve_err_(""
+                      "- &CENTER c: 1\n"
+                      "  y: 2ig\n"
+                      "- <<: *CENTER\n"
+                      "- &BIG\n"
+                      "  y: 2\n"
+                      "  r: 10\n"
+                      "  label: center/big\n"
+                      "- <<: *CENTER\n"
+                      "  r: 10\n"
+                      "  label: ceng\n"
+                      "");
+}
+TEST(anchors, fuzzfail4_1)
+{
+    txtbuf yaml = ""
+        "- &CENTER {ckey: cval}: 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n"
+        "";
+    IntBufs ints;
+    parse_ints(yaml, &ints);
+    test_resolve_ints_(ints);
+    test_emit_yaml_ints(ints, 0, EmitOptions{},
+                        "- ? {ckey: cval}\n"
+                        "  : 1\n"
+                        "  y: 2ig\n"
+                        "- ckey: cval\n"
+                        "- y: 2\n"
+                        "  r: 10\n"
+                        "  label: center/big\n"
+                        "- ckey: cval\n"
+                        "  r: 10\n"
+                        "  label: ceng\n"
+                        "");
+}
+TEST(anchors, fuzzfail4_2)
+{
+    txtbuf yaml = ""
+        "- &CENTER {}: 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n"
+        "";
+    IntBufs ints;
+    parse_ints(yaml, &ints);
+    test_resolve_ints_(ints);
+    test_emit_yaml_ints(ints, 0, EmitOptions{},
+                        "- ? {}\n"
+                        "  : 1\n"
+                        "  y: 2ig\n"
+                        "- {}\n"
+                        "- y: 2\n"
+                        "  r: 10\n"
+                        "  label: center/big\n"
+                        "- r: 10\n"
+                        "  label: ceng\n"
+                        "");
+}
+
+TEST(anchors, fuzzfail5)
+{
+    txtbuf src = ""
+        "map0: &map0\n  key0: [val00,val00]\n  key1: [val10,val10]\n  key2: [val20,val20]\n"
+        "map1: &map1\n  key1: val11\n"
+        "map2: &map2\n  key2: val12\n"
+        "inherit:\n"
+        "  <<: *map1\n" // this uses same space
+        "  seq0:\n    - sval00\n    - &sval01 sval01\n"
+        "  seq1:\n    - sval10\n    - &sval11 sval11\n"
+        "  *sval01 : *sval11\n"
+        "  <<: *map0\n"
+        "";
+    txtbuf resolved = ""
+        "map0:\n  key0: [val00,val00]\n  key1: [val10,val10]\n  key2: [val20,val20]\n"
+        "map1:\n  key1: val11\n"
+        "map2:\n  key2: val12\n"
+        "inherit:\n"
+        "  key1: val11\n"
+        "  seq0:\n    - sval00\n    - sval01\n"
+        "  seq1:\n    - sval10\n    - sval11\n"
+        "  sval01: sval11\n"
+        "  key0: [val00,val00]\n"
+        "  key2: [val20,val20]\n"
+        "";
+    test_resolve_with_options0(src, resolved);
+}
+
 } // namespace yml
 } // namespace c4

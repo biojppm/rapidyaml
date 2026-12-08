@@ -60,6 +60,7 @@ public:
     struct RefData
     {
         evt_size pos;
+        bool removed;
     };
 
 private:
@@ -102,11 +103,14 @@ private: // mapw: map-writing helpers to merge keys
     void mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry);
     void mapw_update_oldpos_original_(evt_size beg, evt_size end, evt_size shift);
     void mapw_update_oldpos_mergedin_(evt_size beg, evt_size end, evt_size shift);
+    void mapw_update_anchor_rrefs_(evt_size beg, evt_size end, evt_size shift);
     evt_size mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size sz, evt_size beg, evt_size end, bool is_last_entry);
 
 private:
 
     void resolve_(Buffers *evts_, ResolveOptions const& opts_, ResolveParams const& params);
+    void resolve_range_stream_(evt_size beg, evt_size end, evt_bits stopbits);
+    C4_NODISCARD evt_size resolve_range_(evt_size beg, evt_size end, evt_bits stopbits);
     void reset_(Buffers evts_, ResolveOptions const& opts_, ResolveParams const& params);
     void reset_siblings_range_(evt_size beg, evt_size end);
     bool gather_anchors_and_check_has_refs_();
@@ -125,20 +129,21 @@ private:
 
     C4_NODISCARD evt_size descend_(evt_size pos);
     C4_NODISCARD evt_size resolve_children_seq_recur_(evt_size pos);
-    void resolve_children_map_recur_(evt_size pos);
+    C4_NODISCARD evt_size resolve_children_map_recur_(evt_size pos);
     C4_NODISCARD evt_size resolve_children_map_norecur_(evt_size parent);
     C4_NODISCARD evt_size resolve_map_repeat_(evt_size parent);
     C4_NODISCARD bool requires_merge_(evt_size map);
     C4_NODISCARD bool has_merge_elms_(evt_size map);
-    C4_NODISCARD evt_size resolve_map_merge_(evt_size map);
+    C4_NODISCARD evt_size resolve_map_merge_(evt_size map, Range_ &newelms);
     void add_anchor_(evt_size pos);
     void add_ref_(evt_size pos);
+    void rem_ref_(evt_size pos);
     void resolve_alia_(evt_size pos);
     C4_NODISCARD AnchorData * lookup_anchor_(evt_size pos) const;
     C4_NODISCARD evt_size count_extra(evt_size beg, evt_size end) const noexcept;
     void set_noref_(evt_size pos);
     void replace_with_ref_(evt_size pos, evt_size beg, evt_size end);
-    void set_rref_(evt_size pos, evt_size beg, evt_size end);
+    C4_NODISCARD bool set_rref_(evt_size pos, evt_size beg, evt_size end);
     void clear_str_(evt_size pos);
     void clear_str2_(evt_size pos);
     void clear_range_(evt_size beg, evt_size end) noexcept;
@@ -146,6 +151,7 @@ private:
     void maybe_clear_anchtag_(evt_size pos);
     AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
     void update_anchor_pos_(evt_size oldpos, evt_size newpos);
+    void update_rref_pos_(csubstr anch, evt_size shift, evt_size beg, evt_size end);
     void rem_anchor_from_map_(evt_size origpos);
     void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
     bool is_merge_elm_(evt_size pos) const;
