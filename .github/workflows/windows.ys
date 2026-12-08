@@ -103,12 +103,12 @@ jobs:
         #
         # mingw release builds are failing the tests:
         # see https://github.com/biojppm/rapidyaml/issues/603
-        - {std: 11, name: g++/static    , bt: Debug  , shared: OFF, cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
-        - {std: 11, name: g++/shared    , bt: Debug  , shared: ON , cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
-        #- {std: 11, name: g++/shared    , bt: Release, shared: ON , cxx: -G Ninja  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
-        - {std: 20, name: g++/static    , bt: Debug  , shared: OFF, cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
-        - {std: 20, name: g++/shared    , bt: Debug  , shared: ON , cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
-        #- {std: 20, name: g++/shared    , bt: Release, shared: ON , cxx: -G Ninja  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, heavybuild: yes, os: latest}
+        - {std: 11, name: g++/static    , bt: Debug  , shared: OFF, cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
+        - {std: 11, name: g++/shared    , bt: Debug  , shared: ON , cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
+        #- {std: 11, name: g++/shared    , bt: Release, shared: ON , cxx: -G Ninja  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
+        - {std: 20, name: g++/static    , bt: Debug  , shared: OFF, cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
+        - {std: 20, name: g++/shared    , bt: Debug  , shared: ON , cxx: -G Ninja -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
+        #- {std: 20, name: g++/shared    , bt: Release, shared: ON , cxx: -G Ninja  -DCMAKE_CXX_COMPILER=g++ -DCMAKE_C_COMPILER=gcc, os: latest}
     steps:
     - :: checkout-action
     - name: config

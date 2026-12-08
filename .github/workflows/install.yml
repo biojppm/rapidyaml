@@ -38,7 +38,6 @@ jobs:
           tgt: all
           bt: Debug
           vars: -Dryml_DIR=$GITHUB_WORKSPACE/$PDIR/lib/cmake/ryml -DRYML_TEST_INSTALL_PACKAGE_MODE=ON
-          heavybuild: 'yes'
         - name: find_package/linux/libcxx
           sdir: test/test_install
           os: ubuntu-24.04
@@ -72,7 +71,6 @@ jobs:
           tgt: all
           bt: Debug
           vars: -DCMAKE_PREFIX_PATH=$GITHUB_WORKSPACE/$PDIR -DRYML_TEST_INSTALL_PACKAGE_MODE=OFF
-          heavybuild: 'yes'
         - name: find_library/linux/libcxx
           sdir: test/test_install
           os: ubuntu-24.04
