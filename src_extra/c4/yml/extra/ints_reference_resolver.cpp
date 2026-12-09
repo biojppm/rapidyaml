@@ -677,13 +677,18 @@ void ReferenceResolver::mapw_update_oldpos_original_(evt_size beg, evt_size end,
     {
         if(evts.ptr[pos] & ievt::ANCH)
         {
-            _c4dbgpf("mapw update anchor: pos={} anchor='{}'", pos, getstr(pos));
+            _c4dbgpf("mapw update anchor='{}' pos={} oldpos={}", getstr(pos), pos, pos-shift);
             update_anchor_pos_(/*oldpos*/(pos - shift), pos);
             update_rref_pos_(getstr(pos), shift, beg - shift, end - shift);
         }
+        else if(evts.ptr[pos] & ievt::ALIA)
+        {
+            _c4dbgpf("mapw update alia='{}' pos={} oldpos={}", getstr(pos), pos, pos-shift);
+            update_alia_pos_(getstr(pos), /*oldpos*/(pos - shift), pos);
+        }
         else if(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR))
         {
-            _c4dbgpf("mapw update key: pos={} key='{}'", pos, getstr(pos));
+            _c4dbgpf("mapw update key={} pos={} oldpos={}", prs_(getstr(pos)), pos, pos-shift);
             maybe_update_known_key_(/*oldpos*/(pos - shift), pos);
         }
     }
@@ -933,6 +938,21 @@ void ReferenceResolver::update_anchor_pos_(evt_size oldpos, evt_size newpos)
     ad->rng.end += shift;
 }
 // beg:end is for old range, enclosing that of the anchor
+void ReferenceResolver::update_alia_pos_(csubstr alia, evt_size oldpos, evt_size newpos)
+{
+    _c4dbgpf("update_alia: '{}' {}->{}", alia, oldpos, newpos);
+    for(auto &C4_RESTRICT kv : m_ref_map.equal_range_mut(alia))
+    {
+        _c4dbgpf("update_alia: '{}' pos={}", alia, kv.val.pos);
+        rymlassertb_(kv.key == alia);
+        if(kv.val.pos == oldpos)
+        {
+            _c4dbgpf("update_alia: '{}' found it!", alia, kv.val.pos);
+            kv.val.pos = newpos;
+            break;
+        }
+    }
+}
 void ReferenceResolver::update_rref_pos_(csubstr anch, evt_size shift, evt_size beg, evt_size end)
 {
     _c4dbgpf("update_rref: anchor='{}': rng={}:{}", anch, beg, end);
