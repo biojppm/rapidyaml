@@ -36,6 +36,12 @@ namespace ievt {
 #define rymlassertb_(...) RYML_ASSERT_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, __VA_ARGS__)
 namespace {
 enum : evt_size { nosibling = -1 }; // NOLINT
+bool overlaps_(void const *mema_, void const *memb_, size_t len) noexcept
+{
+    const char* mema = reinterpret_cast<const char*>(mema_);//NOLINT
+    const char* memb = reinterpret_cast<const char*>(memb_);//NOLINT
+    return (mema+len) > memb && mema < (memb+len);
+}
 #if !RYML_USE_ASSERT
 #define rymlassert_not_recursive_(var)
 #else
@@ -773,7 +779,11 @@ evt_size ReferenceResolver::mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_s
             rymlassertb_(dstpos + sz < evts.len);
             const evt_bits xbeg = evts.ptr[dstpos] & ievt::PEX2;
             const evt_bits xend = data[end] & ievt::PEX2;
-            memcpy(evts.ptr + dstpos, data + beg, static_cast<size_t>(sz) * sizeof(evt_bits));
+            const size_t szt = static_cast<size_t>(sz) * sizeof(evt_bits);
+            if( ! overlaps_(evts.ptr + dstpos, data + beg, szt))
+                memcpy(evts.ptr + dstpos, data + beg, szt);
+            else
+                memmove(evts.ptr + dstpos, data + beg, szt);
             evts.ptr[dstpos] &= ~ievt::PEX2;
             evts.ptr[dstpos] |= xbeg;
             evts.ptr[dstpos + sz] &= ~ievt::PEX2;
@@ -1056,7 +1066,7 @@ C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
     }
     // the branches are organized to hit the happy case first,
     // making this a bit harder to read
-    if C4_LIKELY (anchor && !cyclic) // happy path, vanilla situation
+    if C4_LIKELY (anchor && !anchor->removed && !cyclic) // happy path, vanilla situation
     {
         return anchor;
     }
@@ -1343,13 +1353,9 @@ void ReferenceResolver::merge_map_multiple_(evt_size pos)
 
 void ReferenceResolver::apply_merge_ref_(evt_size pos)
 {
-    C4_SUPPRESS_WARNING_PUSH
-    C4_SUPPRESS_WARNING_CLANG("-Wnull-dereference")
-    #if defined(__GNUC__) && (__GNUC__ >= 6)
-    C4_SUPPRESS_WARNING_GCC("-Wnull-dereference")
-    #endif
     AnchorData * anch = lookup_anchor_(pos);
-    rymlassertb_(anch); // we require this has been checked before
+    if(!anch)
+        return;
     Range_ rng = anch->rng;
     rymlassertb_(detail::hasall(evts.ptr[rng.beg], ievt::BMAP)); // ditto
     rymlassertb_(detail::hasall(evts.ptr[rng.end - 1], ievt::EMAP));
@@ -1363,7 +1369,6 @@ void ReferenceResolver::apply_merge_ref_(evt_size pos)
     {
         anch->hasrref = set_rref_(pos, rng.beg, rng.end);
     }
-    C4_SUPPRESS_WARNING_POP
 }
 
 
@@ -1388,12 +1393,12 @@ void ReferenceResolver::copy_range_to_end_(evt_bits const* mem, evt_size beg, ev
     const evt_size num = end - beg;
     rymlassertb_(num);
     evt_bits const* orig = evts.ptr;
-    rymlassertb_(m_wpos < evts.cap);
     if(grow_evts_to_add_(num))
     {
         if(mem == orig)
             mem = evts.ptr;
         rymlassertb_(m_wpos < evts.cap); // there must be room for the sentinel
+        rymlassertb_(m_wpos == evts.len); // there must be room for the sentinel
         const evt_bits xbeg = evts.ptr[m_wpos] & ievt::PEX2;
         const evt_bits xend = mem[end] & ievt::PEX2;
         _c4dbgpf("copy_range_to_end_({}:{}->{}:{}): xbeg={} xend={} curr_sentinel={}", beg, end, m_wpos, m_wpos+num, c4::fmt::hex(xbeg), c4::fmt::hex(xend), c4::fmt::hex(evts.ptr[m_wpos]));
