@@ -13,9 +13,9 @@
 #endif
 
 #ifndef RYML_DBG
-#define rymldbgprints_(ints)
+#define rymldbgprints_()
 #else
-#define rymldbgprints_(ints) extra::ievt::events_ints_print((ints).src, (ints).arena, (ints).evts.ptr, (ints).evts.len)
+#define rymldbgprints_() extra::ievt::events_ints_print(src, arena, evts.ptr, evts.len + (m_wpos > m_subject->evts.len))
 #ifndef C4_YML_EXTRA_INTS_UTILS_HPP_
 #include "c4/yml/extra/ints_utils.hpp"
 #endif
@@ -180,7 +180,7 @@ void ReferenceResolver::resolve_(Buffers *evts_, ResolveOptions const& opts_, Re
          (m_opts.clear_anchors() && m_anchor_map.m_arr.empty())))
         return;
     // we need to resolve
-    rymldbgprints_(*this);
+    rymldbgprints_();
     m_anchor_map.sort();
     m_ref_map.sort();
     // now go to all refs, and resolve them
@@ -629,9 +629,9 @@ C4_NODISCARD evt_size ReferenceResolver::resolve_map_merge_(evt_size parent, Ran
         rymlassertb_(m_mapw_count < m_mapw_end - m_mapw_beg);
         clear_range_(m_mapw_beg + m_mapw_count, m_mapw_end);
     }
-    _c4dbgpf("resolve[{}]: done.", parent);
     if(newrng.end > newrng.beg)
         reset_siblings_range_(newrng.beg, newrng.end);
+    _c4dbgpf("resolve[{}]: done.", parent);
     return m_mapw_end + 1;
 }
 
@@ -1164,6 +1164,8 @@ void ReferenceResolver::replace_with_ref_(evt_size pos, evt_size beg, evt_size e
 
 bool ReferenceResolver::set_rref_(evt_size pos, evt_size beg, evt_size end)
 {
+    _c4dbgpf("set_rref_[{}]: tgt={}:{}", pos, beg, end);
+    rymlassertb_(pos + 3 <= evts.len);
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
     rymlassertb_(evts.ptr[pos + 3] & ievt::PEX2);
     if(!((beg + 3 == end) && (evts.ptr[beg] & ievt::SCLR)))
@@ -1171,7 +1173,7 @@ bool ReferenceResolver::set_rref_(evt_size pos, evt_size beg, evt_size end)
         replace_with_ref_(pos, beg, end);
         return true;
     }
-    _c4dbgpf("replace_with_ref_[{}]: scalar! {}:{}", pos, evts.ptr[beg + 1], evts.ptr[beg + 2]);
+    _c4dbgpf("set_rref_[{}]: set scalar! {}:{}", pos, evts.ptr[beg + 1], evts.ptr[beg + 2]);
     rem_ref_(pos);
     evts.ptr[pos] &= ievt::PEX2|ievt::KEY_|ievt::VAL_; // retain only this
     evts.ptr[pos] |= evts.ptr[beg] & ~(ievt::PEX2|ievt::KEY_|ievt::VAL_); // copy everything but this
@@ -1366,19 +1368,22 @@ void ReferenceResolver::copy_range_to_end_(evt_bits const* mem, evt_size beg, ev
     const evt_size num = end - beg;
     rymlassertb_(num);
     evt_bits const* orig = evts.ptr;
+    rymlassertb_(m_wpos < evts.cap);
     if(grow_evts_to_add_(num))
     {
         if(mem == orig)
             mem = evts.ptr;
+        rymlassertb_(m_wpos < evts.cap); // there must be room for the sentinel
         const evt_bits xbeg = evts.ptr[m_wpos] & ievt::PEX2;
         const evt_bits xend = mem[end] & ievt::PEX2;
+        _c4dbgpf("copy_range_to_end_({}:{}->{}:{}): xbeg={} xend={} curr_sentinel={}", beg, end, m_wpos, m_wpos+num, c4::fmt::hex(xbeg), c4::fmt::hex(xend), c4::fmt::hex(evts.ptr[m_wpos]));
         rymlassertb_(/*no overlap*/!((mem+end) > (evts.ptr + m_wpos) && (mem+beg) < (evts.ptr + m_wpos+num)));
         memcpy(evts.ptr + m_wpos, mem + beg, static_cast<size_t>(num) * sizeof(evt_size));
         evts.ptr[m_wpos] &= ~ievt::PEX2;
         evts.ptr[m_wpos] |= xbeg;
         evts.len += num;
-        rymlassertb_(evts.cap > evts.len); // there must be room for the sentinel
         evts.ptr[evts.len] = xend;
+        _c4dbgpf("copy_range_to_end_({}:{}->{}:{}): now_sentinel={}", beg, end, m_wpos, m_wpos+num, c4::fmt::hex(evts.ptr[evts.len]));
     }
     m_wpos += num;
 }
@@ -1387,7 +1392,7 @@ C4_SUPPRESS_WARNING_PUSH
 C4_SUPPRESS_WARNING_MSVC(4702) // unreachable code
 bool ReferenceResolver::grow_evts_to_add_(evt_size extra)
 {
-    evt_size slack = evts.cap - m_wpos - 1;
+    evt_size slack = evts.cap - (m_wpos + 1);
     if(slack >= extra)
     {
         return true;
@@ -1397,7 +1402,14 @@ bool ReferenceResolver::grow_evts_to_add_(evt_size extra)
         evt_size newcap = m_wpos + extra + 1;
         evt_size nextcap = (3 * evts.cap) / 2; // do not grow too quick
         newcap = newcap > nextcap ? newcap : nextcap;
-        m_subject->evts = evts = detail::resize(evts, newcap, m_known_keys.m_known_keys.m_arr.m_callbacks);
+        _c4dbgpf("grow_evts!!! {}->{}", evts.cap, nextcap);
+        // adjust copy size for the sentinel
+        evtbuf tmp = evts;
+        evt_size has_extra_sentinel = m_wpos > m_subject->evts.len;
+        tmp.len += has_extra_sentinel;
+        tmp = detail::resize(tmp, newcap, m_known_keys.m_known_keys.m_arr.m_callbacks);
+        tmp.len -= has_extra_sentinel; // remove the adjustment
+        m_subject->evts = evts = tmp; // finally assign
         m_siblings.resize(static_cast<id_type>(evts.cap));
         return true;
     }
