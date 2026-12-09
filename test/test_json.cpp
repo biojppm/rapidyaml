@@ -279,6 +279,102 @@ TEST(emit_json, issue297_escaped_chars)
     test_emit_json_same_ints_(t, R"({"quote": "abc\"def","newline": "abc\ndef","tab": "abc\tdef","carriage": "abc\rdef","backslash": "abc\\def","backspace": "abc\bdef","formfeed": "abc\fdef"})");
 }
 
+TEST(emit_json, control_chars)
+{
+    // read back what the Tree emitter writes; test_emit_json_same_ints_()
+    // has already checked that this is the expected string, for both
+    // emitters
+    auto emit_and_parse = [](Tree const& t) -> Tree {
+        const std::string json = emitrs_json<std::string>(t);
+        return parse_json_in_arena(to_csubstr(json));
+    };
+    const char *expected_esc[32] = {
+        "\\u0000", "\\u0001", "\\u0002", "\\u0003",
+        "\\u0004", "\\u0005", "\\u0006", "\\u0007",
+        "\\b",     "\\t",     "\\n",     "\\u000b",
+        "\\f",     "\\r",     "\\u000e", "\\u000f",
+        "\\u0010", "\\u0011", "\\u0012", "\\u0013",
+        "\\u0014", "\\u0015", "\\u0016", "\\u0017",
+        "\\u0018", "\\u0019", "\\u001a", "\\u001b",
+        "\\u001c", "\\u001d", "\\u001e", "\\u001f",
+    };
+
+    // Every C0 control char U+0000..U+001F in both key and value (flow & block maps)
+    for(unsigned cp = 0; cp < 32u; ++cp)
+    {
+        RYML_TRACE_FMT("cp={} ({})", cp, expected_esc[cp]);
+        const char ch = static_cast<char>(cp);
+        std::string key_str = std::string("k") + ch + "z";
+        std::string val_str = std::string("a") + ch + "b";
+        std::string exp_key = std::string("\"k") + expected_esc[cp] + "z\"";
+        std::string exp_val = std::string("\"a") + expected_esc[cp] + "b\"";
+
+        // Single-line flow map
+        {
+            Tree t;
+            t.rootref().set_map(FLOW_SL);
+            NodeRef c = t.rootref().append_child();
+            c.set_key(to_csubstr(key_str));
+            c.set_val(to_csubstr(val_str));
+            const std::string expected = "{" + exp_key + ": " + exp_val + "}";
+            test_emit_json_same_ints_(t, expected);
+
+            Tree rt = emit_and_parse(t);
+            ASSERT_EQ(rt.rootref().num_children(), 1u);
+            EXPECT_EQ(rt.rootref().first_child().key(), to_csubstr(key_str));
+            EXPECT_EQ(rt.rootref().first_child().val(), to_csubstr(val_str));
+        }
+        // Multi-line block map (YAML scalar style flags do not bypass JSON escaping)
+        {
+            Tree t;
+            t.rootref().set_map(BLOCK);
+            NodeRef c = t.rootref().append_child();
+            c.set_key(to_csubstr(key_str));
+            c.set_val(to_csubstr(val_str));
+            c.set_key_style(KEY_PLAIN);
+            c.set_val_style(VAL_SQUO);
+            const std::string expected = "{\n  " + exp_key + ": " + exp_val + "\n}\n";
+            test_emit_json_same_ints_(t, expected);
+
+            Tree rt = emit_and_parse(t);
+            ASSERT_EQ(rt.rootref().num_children(), 1u);
+            EXPECT_EQ(rt.rootref().first_child().key(), to_csubstr(key_str));
+            EXPECT_EQ(rt.rootref().first_child().val(), to_csubstr(val_str));
+        }
+    }
+
+    // Sequence of control-char scalars (including consecutive control chars, start/end positions)
+    {
+        const std::string s_all = std::string("\x00\x01\x07\x0b\x1b\x1f", 6);
+        Tree t;
+        t.rootref().set_seq(FLOW_SL);
+        t.rootref().append_child().set_val(to_csubstr(s_all));
+        t.rootref().append_child().set_val(csubstr("\x00", 1));
+        const std::string expected = R"(["\u0000\u0001\u0007\u000b\u001b\u001f","\u0000"])";
+        test_emit_json_same_ints_(t, expected);
+
+        Tree rt = emit_and_parse(t);
+        ASSERT_EQ(rt.rootref().num_children(), 2u);
+        EXPECT_EQ(rt[0].val(), to_csubstr(s_all));
+        EXPECT_EQ(rt[1].val(), csubstr("\x00", 1));
+    }
+
+    // RFC 8259 allows U+007F and valid UTF-8 characters >= U+0080 unescaped.
+    // Note: rapidyaml's dquoted parser passes raw NEL/LS/PS/BOM through unchanged,
+    // so test_emit_json_same_ints_ roundtrips them byte-identically as well.
+    {
+        const std::string passthrough = " \x7f\xc2\x80\xc2\x85\xc2\x9f\xc2\xa0\xe2\x80\xa8\xe2\x80\xa9\xef\xbb\xbf\xf0\x9f\x98\x80";
+        Tree t;
+        t.rootref().set_map(FLOW_SL);
+        t.rootref()["k"].set_val(to_csubstr(passthrough));
+        const std::string expected = "{\"k\": \"" + passthrough + "\"}";
+        test_emit_json_same_ints_(t, expected);
+
+        Tree rt = emit_and_parse(t);
+        EXPECT_EQ(rt["k"].val(), to_csubstr(passthrough));
+    }
+}
+
 namespace {
 std::string k(ConstNodeRef node) { return std::string(node.key().str, node.key().len); }
 std::string v(ConstNodeRef node) { return std::string(node.val().str, node.val().len); }
