@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <c4/fs/fs.hpp>
+#include <chrono>
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *str, size_t len);
 
@@ -19,12 +20,16 @@ size_t curr_file = 0;
 
 void test_one_file(const char *filename, cvec *buf)
 {
-    fuzzlog("%s: [%zu/%zu] ...\n", filename, curr_file, num_files);
+    fuzzlog(".../%s: [%zu/%zu] ... ", c4::to_csubstr(filename).basename().str, curr_file, num_files);
     C4_CHECK(c4::fs::is_file(filename));
     c4::fs::file_get_contents(filename, buf);
-    fuzzlog("... fuzz...\n");
+    namespace stdc = std::chrono;
+    using clock = stdc::steady_clock;
+    using duration = stdc::duration<uint32_t, std::micro>;
+    auto tstart = clock::now();
     int ret = LLVMFuzzerTestOneInput(reinterpret_cast<const uint8_t*>(buf->data()), buf->size());
-    fuzzlog("... done. exit=%d\n", ret);
+    duration micros = stdc::duration_cast<duration>(clock::now() - tstart);
+    fuzzlog("done. exit=%d (%uus)\n", ret, micros.count());
     ++curr_file;
 }
 
@@ -36,6 +41,7 @@ void test_directory_files(const char *dirname, cvec *buf)
     cvec scratch_(1024);
     c4::fs::maybe_buf<char> scratch;
     c4::fs::EntryList entries;
+    printf("%s: reading directory...\n", dirname);
 retry:
     entries = {arena.data(), arena.size(), names.data(), names.size()};
     scratch = {scratch_.data(), scratch_.size()};
@@ -46,6 +52,7 @@ retry:
         scratch_.resize(scratch.required_size);
         goto retry; //NOLINT
     }
+    printf("%s: sorting files...\n", dirname);
     entries.sort();
     num_files = entries.names.required_size;
     printf("%s: %zu files found. entering directory...\n", dirname, num_files);
