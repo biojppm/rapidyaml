@@ -151,6 +151,7 @@ private:
     void maybe_clear_anchtag_(evt_size pos);
     AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
     void update_anchor_pos_(evt_size oldpos, evt_size newpos);
+    void update_alia_pos_(csubstr anch, evt_size oldpos, evt_size newpos);
     void update_rref_pos_(csubstr anch, evt_size shift, evt_size beg, evt_size end);
     void rem_anchor_from_map_(evt_size origpos);
     void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
