@@ -236,7 +236,6 @@ jobs:
           gen: -DCMAKE_CXX_COMPILER=g++
           bt: Debug
           rel: lib/cmake/c4core
-          heavybuild: 'yes'
         - name: clang
           os: ubuntu-24.04
           gen: -DCMAKE_CXX_COMPILER=clang++
