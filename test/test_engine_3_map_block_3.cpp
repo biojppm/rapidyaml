@@ -8,6 +8,8 @@ RYML_DEFINE_TEST_MAIN()
 
 namespace c4 {
 namespace yml {
+
+static const bool singleline = false; // NOLINT
 using Loc = Location;
 
 ENGINE_TEST(Ind0ScalarOk,
@@ -590,6 +592,69 @@ ENGINE_TEST_ERRLOC(ErrMultilineKey3_3, Location(3, 4+2),
                    "  ? b\n"
                    "    c: scalarrrr\n")
 
+
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST(IndentlessSeqActuallyRemovesIndl, HAS_CONTAINER_KEYS,
+            "indentless:\n"
+            "- {}:\n"
+            "  : val0\n"
+            "  ? -\n"
+            "  : val1\n"
+            ,
+            "indentless:\n"
+            "  - ? {}\n"
+            "    : \n"
+            "    : val0\n"
+            "    ?\n"
+            "      - \n"
+            "    : val1\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :indentless\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+MAP {}\n"
+            "-MAP\n"
+            "=VAL :\n"
+            "=VAL :\n"
+            "=VAL :val0\n"
+            "+SEQ\n"
+            "=VAL :\n"
+            "-SEQ\n"
+            "=VAL :val1\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("indentless"));
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_map_key_flow());
+    ___(ps.end_map_flow(singleline));
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain_empty());
+    ___(ps.set_val_scalar_plain("val0"));
+    ___(ps.add_sibling());
+    ___(ps.begin_seq_key_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain("val1"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
 
 } // namespace yml
 } // namespace c4

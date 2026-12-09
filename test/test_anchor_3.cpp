@@ -10,6 +10,8 @@ namespace yml {
 
 
 static const ResolveOptions opts_pri_orig = {};
+
+static const ResolveOptions opts_whole_scope = ResolveOptions{}.whole_scope(true);
 static const ResolveOptions opts_noclear = ResolveOptions{}.clear_anchors(false);
 static const ResolveOptions opts_keep = ResolveOptions{}.keep_repeated_keys(true);
 static const ResolveOptions opts_pri_merg = ResolveOptions{}.priority_original(false).priority_mergedin(true);
@@ -32,6 +34,9 @@ static const ResolveOptions opts_pri_both_all_last = ResolveOptions{opts_pri_bot
 
 TEST(anchors, resolve_options)
 {
+    EXPECT_FALSE(opts_noclear.clear_anchors());
+    EXPECT_TRUE(opts_whole_scope.whole_scope());
+
     #define TEST_RESOLVE_OPTIONS(opts, priority_original_, priority_mergedin_, pick_last_, keep_repeated_keys_, merge_always_) \
         EXPECT_##priority_original_((opts).priority_original());        \
         EXPECT_##priority_mergedin_((opts).priority_mergedin());        \
@@ -59,7 +64,6 @@ TEST(anchors, resolve_options)
     TEST_RESOLVE_OPTIONS(opts_pri_none_all_last, FALSE, FALSE, TRUE, FALSE, TRUE);
     TEST_RESOLVE_OPTIONS(opts_pri_both_all_last, TRUE,  TRUE,  TRUE, FALSE, TRUE);
 
-
     #undef TEST_RESOLVE_OPTIONS
 }
 
@@ -74,6 +78,11 @@ TEST(anchors, resolve_options)
         TreeAndInts ti(to_csubstr(yaml));                       \
         test_resolve_(ti, optsname);                            \
         test_emit_yaml_(ti, resolved);                          \
+    }
+#define test_resolve_err_with_options_(yaml, optsname)          \
+    {                                                           \
+        TreeAndInts ti(to_csubstr(yaml));                       \
+        test_resolve_err_(ti, optsname);                        \
     }
 #define test_resolve_with_options2(yaml, optsname1, optsname2, resolved) \
     {                                                           \
@@ -615,6 +624,44 @@ TEST(anchors, repeated_seq)
     test_resolve_with_options_(yaml, opts_pri_merg, "- foo: 0\n  foo: 1\n");
     test_resolve_with_options_(yaml, opts_pri_none, "- foo: 0\n  foo: 1\n");
     test_resolve_with_options_(yaml, opts_pri_both, "- foo: 0\n  foo: 1\n");
+}
+
+
+//-----------------------------------------------------------------------------
+
+TEST(anchors, proximity0_0)
+{
+    std::string yaml = "{base: v0, &a1, <<: *base, base: &base {subk: foo}}";
+    test_resolve_with_options2(yaml,
+                               opts_whole_scope,
+                               ResolveOptions{opts_whole_scope}.priority_mergedin(true),
+                               "{base: v0,: ,subk: foo}");
+}
+TEST(anchors, proximity0_1)
+{
+    std::string yaml = "{base: v0, &a1, <<: *base, base: &base {subk: foo}}";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}); // anchor not found
+}
+
+
+TEST(anchors, proximity1_0)
+{
+    std::string yaml = "{base: v0, &a1, <<: *base, base: &base {base: foo}}";
+    test_resolve_with_options_(yaml,
+                               opts_whole_scope,
+                               "{base: v0,: }");
+}
+TEST(anchors, proximity1_1)
+{
+    std::string yaml = "{base: v0, &a1, <<: *base, base: &base {base: foo}}";
+    test_resolve_with_options_(yaml,
+                               ResolveOptions{opts_pri_merg}.whole_scope(true),
+                               "{base: foo,: }");
+}
+TEST(anchors, proximity1_2)
+{
+    std::string yaml = "{base: v0, &a1, <<: *base, base: &base {base: foo}}";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}); // anchor not found
 }
 
 
@@ -2306,6 +2353,197 @@ TEST(anchors, nested_rref0_1)
                                "");
 }
 
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+TEST(anchors, fuzzfail0)
+{
+    test_resolve_with_options0(""
+                               "base: &base {}\n"
+                               "<<: *base\n"
+                               "foo: &foo \n"
+                               "  <<: *base\n"
+                               "  a: b\n"
+                               "  a: b\n"
+                               "foo: &foo {}\n"
+                               ,
+                               "base: {}\n"
+                               "foo:\n"
+                               "  a: b\n"
+                               "");
+}
+
+TEST(anchors, fuzzfail1)
+{
+    test_resolve_with_options0(""
+                               "k: v0\n"
+                               "k: v1\n"
+                               "sub1: &a\n"
+                               "  k: v2\n"
+                               "<<: *a\n"
+                               "sub2: *a\n"
+                               ,
+                               "k: v0\n"
+                               "sub1:\n"
+                               "  k: v2\n"
+                               "sub2:\n"
+                               "  k: v2\n"
+                               "");
+}
+
+TEST(anchors, fuzzfail2)
+{
+    test_resolve_err_(""
+                      "{\n"
+                      "  will appear the va  leofutwokeys.,  # nodel\n"
+                      "  base: &btr,\n"
+                      "  will appear the va  leofutwokeys.,  # nodel\n"
+                      "  base: &base { ey8: aaa },\n"
+                      "  <<: *base,\n"
+                      "  !!valueage: aaaa!!set0000 foo: &foo { <<se, asdasdasd  },\n"
+                      "  foo: &foo {\n"
+                      "    <<: *base,\n"
+                      "    asasd - a6:a name: Evepxone has -ame name asdasdasd\n"
+                      "  },\n"
+                      "  foo: &foo { <<-name asc },\n"
+                      "  foo: &foo {\n"
+                      "    <<: *base,\n"
+                      "    00,\n"
+                      "  }\n"
+                      "}\n"
+                      "");
+}
+
+TEST(anchors, fuzzfail3)
+{
+    test_resolve_with_options0(""
+                               "base: &base\n"
+                               "  name:  Suite 16\n"
+                               "  city: E\n"
+                               "bar: &bar\n"
+                               "  <<: *base\n"
+                               "  age: 2airs66666666oo\n"
+                               "  <<: *base\n"
+                               "  age: 10do Alley\n"
+                               "  &keyref key: &valref val\n"
+                               "*valref : *keyref\n"
+                               ,
+                               "base:\n"
+                               "  name: Suite 16\n"
+                               "  city: E\n"
+                               "bar:\n"
+                               "  name: Suite 16\n"
+                               "  city: E\n"
+                               "  age: 2airs66666666oo\n"
+                               "  key: val\n"
+                               "val: key\n"
+                               "");
+}
+
+TEST(anchors, fuzzfail4)
+{
+    test_resolve_err_(""
+                      "- &CENTER c: 1\n"
+                      "  y: 2ig\n"
+                      "- <<: *CENTER\n"
+                      "- &BIG\n"
+                      "  y: 2\n"
+                      "  r: 10\n"
+                      "  label: center/big\n"
+                      "- <<: *CENTER\n"
+                      "  r: 10\n"
+                      "  label: ceng\n"
+                      "");
+}
+TEST(anchors, fuzzfail4_1)
+{
+    txtbuf yaml = ""
+        "- &CENTER {ckey: cval}: 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n"
+        "";
+    IntBufs ints;
+    parse_ints(yaml, &ints);
+    test_resolve_ints_(ints);
+    test_emit_yaml_ints(ints, 0, EmitOptions{},
+                        "- ? {ckey: cval}\n"
+                        "  : 1\n"
+                        "  y: 2ig\n"
+                        "- ckey: cval\n"
+                        "- y: 2\n"
+                        "  r: 10\n"
+                        "  label: center/big\n"
+                        "- ckey: cval\n"
+                        "  r: 10\n"
+                        "  label: ceng\n"
+                        "");
+}
+TEST(anchors, fuzzfail4_2)
+{
+    txtbuf yaml = ""
+        "- &CENTER {}: 1\n"
+        "  y: 2ig\n"
+        "- <<: *CENTER\n"
+        "- &BIG\n"
+        "  y: 2\n"
+        "  r: 10\n"
+        "  label: center/big\n"
+        "- <<: *CENTER\n"
+        "  r: 10\n"
+        "  label: ceng\n"
+        "";
+    IntBufs ints;
+    parse_ints(yaml, &ints);
+    test_resolve_ints_(ints);
+    test_emit_yaml_ints(ints, 0, EmitOptions{},
+                        "- ? {}\n"
+                        "  : 1\n"
+                        "  y: 2ig\n"
+                        "- {}\n"
+                        "- y: 2\n"
+                        "  r: 10\n"
+                        "  label: center/big\n"
+                        "- r: 10\n"
+                        "  label: ceng\n"
+                        "");
+}
+
+TEST(anchors, fuzzfail5)
+{
+    txtbuf src = ""
+        "map0: &map0\n  key0: [val00,val00]\n  key1: [val10,val10]\n  key2: [val20,val20]\n"
+        "map1: &map1\n  key1: val11\n"
+        "map2: &map2\n  key2: val12\n"
+        "inherit:\n"
+        "  <<: *map1\n" // this uses same space
+        "  seq0:\n    - sval00\n    - &sval01 sval01\n"
+        "  seq1:\n    - sval10\n    - &sval11 sval11\n"
+        "  *sval01 : *sval11\n"
+        "  <<: *map0\n"
+        "";
+    txtbuf resolved = ""
+        "map0:\n  key0: [val00,val00]\n  key1: [val10,val10]\n  key2: [val20,val20]\n"
+        "map1:\n  key1: val11\n"
+        "map2:\n  key2: val12\n"
+        "inherit:\n"
+        "  key1: val11\n"
+        "  seq0:\n    - sval00\n    - sval01\n"
+        "  seq1:\n    - sval10\n    - sval11\n"
+        "  sval01: sval11\n"
+        "  key0: [val00,val00]\n"
+        "  key2: [val20,val20]\n"
+        "";
+    test_resolve_with_options0(src, resolved);
+}
 
 } // namespace yml
 } // namespace c4

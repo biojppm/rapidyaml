@@ -79,7 +79,6 @@ private:
     void remove_anchors_(id_type node);
     void remove_anchors_tree_only_(id_type node);
     void remove_(id_type node);
-    void remove_children_(id_type node);
     AnchorData const* lookup_anchor_(id_type ref_node, id_type count, csubstr ref);
     void handle_key_ref_(id_type ref_node, AnchorData const& anchor);
     void handle_val_ref_(id_type ref_node, AnchorData const& anchor);

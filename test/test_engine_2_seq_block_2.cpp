@@ -898,6 +898,181 @@ ENGINE_TEST(SeqBlckBomUTF8_9_1, HAS_CONTAINER_KEYS,
 }
 
 
+ENGINE_TEST(SeqBlckBomUTF8_10_0, HAS_CONTAINER_KEYS,
+            "- ? - -"
+            ,
+            "- ?\n"
+            "    - - \n"
+            "  : \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+SEQ\n"
+            "=VAL :\n"
+            "-SEQ\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_seq_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(SeqBlckBomUTF8_10_1, HAS_CONTAINER_KEYS,
+            "\xef\xbb\xbf- ? - -"
+            ,
+            "- ?\n"
+            "    - - \n"
+            "  : \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+SEQ\n"
+            "=VAL :\n"
+            "-SEQ\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_seq_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(SeqBlckBomUTF8_11_0, HAS_CONTAINER_KEYS,
+            "- ? - ? - -"
+            ,
+            "- ?\n"
+            "    - ?\n"
+            "        - - \n"
+            "      : \n"
+            "  : \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+SEQ\n"
+            "=VAL :\n"
+            "-SEQ\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_seq_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(SeqBlckBomUTF8_11_1, HAS_CONTAINER_KEYS,
+            "\xef\xbb\xbf- ? - ? - -"
+            ,
+            "- ?\n"
+            "    - ?\n"
+            "        - - \n"
+            "      : \n"
+            "  : \n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "+SEQ\n"
+            "=VAL :\n"
+            "-SEQ\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.begin_seq_key_block());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_seq_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.set_val_scalar_plain_empty());
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
