@@ -78,7 +78,7 @@ private:
     vec<evt_size> m_parents;       // parents in a call stack
     vec<evt_size> m_siblings;      // memoization of siblings
     vec<evt_size> m_mapw_scratch;  // map-writer scratch size
-    Buffers *m_subject;
+    Buffers *m_subject;            // the output result
     ResolveOptions m_opts;
     evt_size m_sz_limit;           // size limit computed from options
     evt_size m_newsz;              // current logical size (ie counting contents of RREF entries)
@@ -88,8 +88,8 @@ private:
     evt_size m_mapw_end;           // map range end
     evt_size m_mapw_count;         // current write count into map range (0 means writing at m_mapw_beg)
     evt_size m_mapw_posref;        // position where RREF should be inserted
-    RYML_WITH_ASSERT_(
     // helpers for asserting non-recursive calls:
+    RYML_WITH_ASSERT_(
     bool     m_guard_resolving;
     bool     m_guard_merging;
     bool     m_guard_keymap;
