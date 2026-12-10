@@ -46,6 +46,7 @@ c4_add_library(ryml
         c4/yml/detail/print.hpp
         c4/yml/detail/small_map.hpp
         c4/yml/detail/stack.hpp
+        c4/yml/detail/swar.hpp
         c4/yml/common.hpp
         c4/yml/common.cpp
         c4/yml/emit.hpp
