@@ -16,8 +16,11 @@ namespace yml {
  */
 
 /** query whether a scalar can be encoded using single quotes.
- * It may not be possible, notably when there is leading
- * whitespace after a newline. */
+ * It may not be possible, notably when there is whitespace
+ * around a newline, or when the scalar has a carriage return,
+ * which only survives as an escape sequence in a double-quoted
+ * scalar. The plain queries also reject these scalars, so the
+ * style choosers pick double quotes for them. */
 RYML_EXPORT bool scalar_style_query_squo(csubstr scalar) noexcept;
 
 

@@ -19,12 +19,24 @@ bool scalar_style_query_squo(csubstr scalar) noexcept
     // folded away when parsing
     for(size_t i = 0; i < scalar.len; ++i)
     {
-        if(scalar.str[i] == '\n')
+        const uint8_t curr = static_cast<uint8_t>(scalar.str[i]);
+        // only '\n' and '\r' are acted on below. Both are <= '\r',
+        // so a single test skips most bytes.
+        if C4_LIKELY(curr > '\r')
+            continue;
+        if(curr == '\n')
         {
             if(i > 0 && (scalar.str[i - 1] == ' ' || scalar.str[i - 1] == '\t'))
                 return false;
             if(i + 1 < scalar.len && (scalar.str[i + 1] == ' ' || scalar.str[i + 1] == '\t'))
                 return false;
+        }
+        else if(curr == '\r')
+        {
+            // a raw CR is a line break, which parsers normalize away,
+            // also inside quotes. It can only be kept as the escape
+            // sequence \r of a double-quoted scalar.
+            return false;
         }
     }
     return true;

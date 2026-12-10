@@ -69,6 +69,8 @@ const scalar_style_spec scalars[] = {
     __("a\n b", D, D, D), _("a\n\tb", D, D, D), _("a\n\n b", D, D, D),
     __("a \nb", D, D, D), _("a\t\nb", D, D, D), _("a \n", D, D, D),
     __(">a\n b", D, D, D), _("- a\n b", D, D, D), _("#a \nb", D, D, D),
+    // a raw CR is a line break, which is normalized away when parsing
+    __("\r", D, D, D), _("\ra", D, D, D), _("a\rb", D, D, D), _("a\r\nb", D, D, D), _("a\r", D, D, D),
     // numbers
     __("0", P, P, P), _("00", P, P, D), _("000", P, P, D),
     __("1", P, P, P), _("01", P, P, D), _("001", P, P, D),
@@ -123,9 +125,9 @@ const scalar_style_spec scalars[] = {
     // dubious
     __("+.notinf", P, P, D), _("+.:", S, S, D),
     __("-.notinf", P, P, D), _("-:", S, S, D),
-    __(":", S, S, D), _(": ", S, S, D), _(":\t", S, S, D), _(":\n", S, S, D), _(":\r\n", S, S, D),
-    __("-", S, S, D), _("- ", S, S, D), _("-\t", S, S, D), _("-\n", S, S, D), _("-\r\n", S, S, D),
-    __("?", S, S, D), _("? ", S, S, D), _("?\t", S, S, D), _("?\n", S, S, D), _("?\r\n", S, S, D),
+    __(":", S, S, D), _(": ", S, S, D), _(":\t", S, S, D), _(":\n", S, S, D), _(":\r\n", D, D, D),
+    __("-", S, S, D), _("- ", S, S, D), _("-\t", S, S, D), _("-\n", S, S, D), _("-\r\n", D, D, D),
+    __("?", S, S, D), _("? ", S, S, D), _("?\t", S, S, D), _("?\n", S, S, D), _("?\r\n", D, D, D),
     __(":a", P, P, D), _(":ab", P, P, D), _(":a b", P, P, D), _(":a\tb", P, P, D),
     __("-a", P, P, D), _("-ab", P, P, D), _("-a b", P, P, D), _("-a\tb", P, P, D),
     __("?a", P, P, D), _("?ab", P, P, D), _("?a b", P, P, D), _("?a\tb", P, P, D),
@@ -195,11 +197,12 @@ const csubstr plain_flow_invalid_at_beginning[] = {
 const csubstr plain_flow_invalid_in_bulk[] = {
     csubstr(": "), csubstr(":\t"), csubstr(":\n"), csubstr(":\r"),
     csubstr(" #"), csubstr("\t#"), csubstr("\n#"), csubstr("\r#"),
+    csubstr("\r\n:"), csubstr("#\r"),
     csubstr(","), csubstr("{"), csubstr("}"), csubstr("["), csubstr("]"),
 };
 const csubstr plain_flow_valid_in_bulk[] = {
-    csubstr(" :"), csubstr("\t:"), csubstr("\n:"), csubstr("\r\n:"),
-    csubstr("# "), csubstr("#\t"), csubstr("#\n"), csubstr("#\r"),
+    csubstr(" :"), csubstr("\t:"), csubstr("\n:"),
+    csubstr("# "), csubstr("#\t"), csubstr("#\n"),
 };
 const csubstr plain_flow_invalid_at_end[] = {
     csubstr(" "), csubstr("\t"), csubstr("\r\n"), csubstr("\n"),
@@ -216,10 +219,11 @@ const csubstr plain_block_invalid_at_beginning[] = {
 const csubstr plain_block_invalid_in_bulk[] = {
     csubstr(": "), csubstr(":\t"), csubstr(":\n"), csubstr(":\r"),
     csubstr(" #"), csubstr("\t#"), csubstr("\n#"), csubstr("\r#"),
+    csubstr("\r:"), csubstr("#\r"),
 };
 const csubstr plain_block_valid_in_bulk[] = {
-    csubstr(" :"), csubstr("\t:"), csubstr("\n:"), csubstr("\r:"),
-    csubstr("# "), csubstr("#\t"), csubstr("#\n"), csubstr("#\r"),
+    csubstr(" :"), csubstr("\t:"), csubstr("\n:"),
+    csubstr("# "), csubstr("#\t"), csubstr("#\n"),
 };
 const csubstr plain_block_invalid_at_end[] = {
     csubstr(" "), csubstr("\t"), csubstr("\r"), csubstr("\n"),
@@ -294,44 +298,13 @@ void test_plain_valid(scalar_style_spec const& p, bool flow, cspan<csubstr> case
     }
 }
 
-substr erase(substr buf, char c)
-{
-    size_t len = 0;
-    bool skip = false;
-    for(size_t i = 0; i < buf.len; ++i)
-    {
-        if(buf.str[i] != c)
-        {
-            if(skip)
-                buf.str[len++] = buf.str[i];
-        }
-        else
-        {
-            len = i;
-            skip = true;
-        }
-    }
-    buf.len = len;
-    return buf;
-}
-
 void compare_scalar(csubstr expected, csubstr actual)
 {
     if(expected != actual)
     {
         RYML_TRACE_FMT("actual  ={}", escaped_scalar(actual));
         RYML_TRACE_FMT("expected={}", escaped_scalar(expected));
-        if(expected.find('\r') == csubstr::npos)
-        {
-            EXPECT_EQ(expected, actual);
-        }
-        else
-        {
-            std::string filtered_(expected.begin(), expected.end());
-            csubstr filtered = erase(to_substr(filtered_), '\r');
-            RYML_TRACE_FMT("filtered={}", escaped_scalar(filtered));
-            EXPECT_EQ(filtered, actual);
-        }
+        EXPECT_EQ(expected, actual);
     }
 }
 
