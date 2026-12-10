@@ -1064,6 +1064,112 @@ TEST(double_quoted, emit_nonprintable_chars)
     }
 }
 
+TEST(double_quoted, emit_nonprintable_chars_at_each_position)
+{
+    // by default, scalars of 16 bytes or more are scanned one word (8
+    // or 4 bytes) at a time, and the remaining bytes one at a time. Put
+    // each character at each position of scalars of up to 33 bytes, so
+    // that it is also split across two words, and is in the bytes after
+    // the last word.
+    struct PosCase { csubstr raw; csubstr esc; bool squo; };
+    const PosCase cases[] = {
+        {"\x01", "\\x01", false},
+        {"\x1f", "\\x1f", false},
+        {"\r", "\\r", false},
+        {"\x7f", "\\x7f", false},
+        {"\xc2\x80", "\\x80", false},
+        {"\xc2\x9f", "\\x9f", false},
+        {"\xef\xbf\xbe", "\\ufffe", false},
+        {"\xef\xbf\xbf", "\\uffff", false},
+        {"\"", "\\\"", true},
+        {"\\", "\\\\", true},
+        {"\n", "\\n", true},
+        {" \n", " \\n", false},
+        {"\n\t", "\\n\t", false},
+        {"\t", "\t", true},
+        // printable characters sharing a lead byte with one of the above
+        {"\xc2\x85", "\xc2\x85", true},
+        {"\xc2\xa0", "\xc2\xa0", true},
+        {"\xef\xbe\xbe", "\xef\xbe\xbe", true},
+        {"\xef\xbf\xbd", "\xef\xbf\xbd", true},
+        // the borrow of the word test may also flag the bytes next to a
+        // flagged one, toward the most significant byte of the word:
+        // after it in memory on little-endian machines, before it on
+        // big-endian ones. These are spaces next to a C0 control, and
+        // bytes which differ from the value tested for only in the
+        // lowest bit
+        {"\x01 ", "\\x01 ", false},
+        {" \x01", " \\x01", false},
+        {"\x7f~", "\\x7f~", false},
+        {"~\x7f", "~\\x7f", false},
+        {"\"#", "\\\"#", true},
+        {"#\"", "#\\\"", true},
+        {"\\]", "\\\\]", true},
+        {"]\\", "]\\\\", true},
+        {"\xc2\xa0\xc3\xa9", "\xc2\xa0\xc3\xa9", true},
+        {"\xef\xbc\x8c\xee\x80\x80", "\xef\xbc\x8c\xee\x80\x80", true},
+        // a run of them can be flagged up to the end of the word
+        {"\x01       ", "\\x01       ", false},
+        {"       \x01", "       \\x01", false},
+        // runs which are skipped, or which flag every byte of a word
+        {"\xc2\xa9\xc2\xa9\xc2\xa9\xc2\xa9\xc2\xa9", "\xc2\xa9\xc2\xa9\xc2\xa9\xc2\xa9\xc2\xa9", true},
+        {"\xc2\xa9\xc2\xa9\xc2\x80", "\xc2\xa9\xc2\xa9\\x80", false},
+        {"\xc2\xa9\xef\xbf\xbe", "\xc2\xa9\\ufffe", false},
+        {"\"\\\"\\\"\\\"\\", "\\\"\\\\\\\"\\\\\\\"\\\\\\\"\\\\", true},
+        {"\n\n\n\n\n\n\n\n\x01", "\\n\\n\\n\\n\\n\\n\\n\\n\\x01", false},
+        // invalid UTF-8: a lead byte followed by another one
+        {"\xc2\xc2\x80", "\xc2\\x80", false},
+        {"\xc2\xef\xbf\xbe", "\xc2\\ufffe", false},
+        // several characters to escape, close to each other
+        {"\x01\xc2\x80\xef\xbf\xbe\"\\", "\\x01\\x80\\ufffe\\\"\\\\", false},
+        {"\xef\xbf\xbe\xef\xbf\xbf", "\\ufffe\\uffff", false},
+        {"\"#\\]\x7f~", "\\\"#\\\\]\\x7f~", false},
+    };
+    for(PosCase const& pc : cases)
+    {
+        for(size_t len = pc.raw.len; len <= 33u; ++len)
+        {
+            for(size_t pos = 0; pos + pc.raw.len <= len; ++pos)
+            {
+                const size_t after = len - pos - pc.raw.len;
+                std::string raw(pos, 'a');
+                raw.append(pc.raw.str, pc.raw.len);
+                raw.append(after, 'b');
+                std::string expected = "\"" + std::string(pos, 'a');
+                expected.append(pc.esc.str, pc.esc.len);
+                expected += std::string(after, 'b') + "\"\n";
+                RYML_TRACE_FMT("raw={} len={} pos={}", escaped_scalar(pc.raw), len, pos);
+                EXPECT_EQ(scalar_style_query_squo(to_csubstr(raw)), pc.squo);
+                Tree t;
+                t.rootref().set_val(to_csubstr(raw), VAL_DQUO);
+                test_emit_yaml_same_ints_(t, expected);
+                if(testing::Test::HasFailure())
+                    return;
+            }
+        }
+    }
+    // a lead byte truncated at the end of the scalar, in the bytes after
+    // the last word or at the end of it. The scalar is followed in
+    // memory by the byte which would complete an escaped character: it
+    // must not be read.
+    for(csubstr full : {csubstr("\xc2\x80"), csubstr("\xef\xbf\xbe")})
+    {
+        for(size_t len = full.len - 1u; len <= 33u; ++len)
+        {
+            std::string buf(len - (full.len - 1u), 'a');
+            buf.append(full.str, full.len);
+            const csubstr raw = to_csubstr(buf).first(len);
+            RYML_TRACE_FMT("raw={}", escaped_scalar(raw));
+            EXPECT_TRUE(scalar_style_query_squo(raw));
+            Tree t;
+            t.rootref().set_val(raw, VAL_DQUO);
+            test_emit_yaml_same_ints_(t, "\"" + std::string(raw.str, raw.len) + "\"\n");
+            if(testing::Test::HasFailure())
+                return;
+        }
+    }
+}
+
 } // namespace yml
 } // namespace c4
 

@@ -7,6 +7,9 @@
 #ifndef C4_YML_SCALAR_CHARCONV_HPP_
 #include "c4/yml/scalar_charconv.hpp"
 #endif
+#ifndef C4_YML_DETAIL_SWAR_HPP_
+#include "c4/yml/detail/swar.hpp"
+#endif
 
 namespace c4 {
 namespace yml {
@@ -159,7 +162,28 @@ void emit_scalar_dquo_(Emitter *em, csubstr s)
 {
     size_t pos = 0; // tracks the last character that was already written
     em->write_('"');
-    for(size_t i = 0; i < s.len; ++i)
+    size_t i = 0;
+    // shorter scalars are checked faster one byte at a time
+    if(s.len >= swar_min_len_)
+    {
+        while(i + swar_size_ <= s.len)
+        {
+            // skip a whole word when none of its bytes may need an escape
+            swar_word mask = swar_dquo_mask_(s.str + i);
+            if C4_LIKELY(!mask)
+            {
+                i += swar_size_;
+                continue;
+            }
+            // otherwise check only the flagged bytes
+            do
+            {
+                pos = emit_scalar_dquo_char_(em, s, pos, i + swar_pop_first_(mask));
+            } while(mask);
+            i += swar_size_;
+        }
+    }
+    for( ; i < s.len; ++i)
         pos = emit_scalar_dquo_char_(em, s, pos, i);
     // write remaining characters at the end of the string
     if(pos < s.len)

@@ -7,6 +7,9 @@
 #ifndef C4_YML_ERROR_HPP_
 #include "c4/yml/error.hpp"
 #endif
+#ifndef C4_YML_DETAIL_SWAR_HPP_
+#include "c4/yml/detail/swar.hpp"
+#endif
 
 #include <cstdint>
 #include <cstring>
@@ -75,7 +78,51 @@ C4_ALWAYS_INLINE bool squo_char_ok_(csubstr scalar, size_t i) noexcept
 
 bool scalar_style_query_squo(csubstr scalar) noexcept
 {
-    for(size_t i = 0; i < scalar.len; ++i)
+    size_t i = 0;
+    // shorter scalars are checked faster one byte at a time
+    if(scalar.len >= detail::swar_min_len_)
+    {
+        while(i + detail::swar_size_ <= scalar.len)
+        {
+            // skip a whole word when none of its bytes needs a closer look
+            const detail::swar_word mask = detail::swar_squo_mask_(scalar.str + i);
+            if C4_LIKELY(!mask)
+            {
+                i += detail::swar_size_;
+                continue;
+            }
+            const size_t end = i + detail::swar_size_;
+            const bool single = detail::swar_single_bit_(mask);
+            i += detail::swar_first_nzbyte_(mask);
+            // the characters U+00A0..U+00BF (C2 A0..C2 BF), such as NBSP
+            // and the copyright sign, are flagged by their lead byte but
+            // always accepted: skip a run of them, also past this word.
+            // The outer test is only for speed: most flagged bytes are not C2.
+            if C4_UNLIKELY(scalar.str[i] == '\xc2')
+            {
+                while(i + 1u < scalar.len && scalar.str[i] == '\xc2'
+                      && static_cast<uint8_t>(static_cast<uint8_t>(scalar.str[i + 1u]) - UINT8_C(0xa0)) < UINT8_C(0x20))
+                    i += 2u;
+            }
+            if(single)
+            {
+                // no other byte of this word needs a closer look. i is
+                // already past the word when a run skipped above ends
+                // beyond it.
+                if(i < end)
+                {
+                    if(!squo_char_ok_(scalar, i))
+                        return false;
+                    i = end;
+                }
+                continue;
+            }
+            for( ; i < end; ++i)
+                if(!squo_char_ok_(scalar, i))
+                    return false;
+        }
+    }
+    for( ; i < scalar.len; ++i)
         if(!squo_char_ok_(scalar, i))
             return false;
     return true;
