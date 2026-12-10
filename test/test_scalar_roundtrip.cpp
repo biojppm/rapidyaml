@@ -71,6 +71,16 @@ const scalar_style_spec scalars[] = {
     __(">a\n b", D, D, D), _("- a\n b", D, D, D), _("#a \nb", D, D, D),
     // a raw CR is a line break, which is normalized away when parsing
     __("\r", D, D, D), _("\ra", D, D, D), _("a\rb", D, D, D), _("a\r\nb", D, D, D), _("a\r", D, D, D),
+    // characters outside the YAML printable set can only be written as
+    // escape sequences, in double quotes
+    ___(csubstr("a\0b", 3), D, D, D),
+    __("a\x01""b", D, D, D), _("a\a""b", D, D, D), _("a\b""b", D, D, D), _("a\v""b", D, D, D),
+    __("a\f""b", D, D, D), _("a\x1b""b", D, D, D), _("a\x1f""b", D, D, D), _("a\x7f""b", D, D, D),
+    __("a\xc2\x80""b", D, D, D), _("a\xc2\x9f""b", D, D, D),
+    __("a\xef\xbf\xbe""b", D, D, D), _("a\xef\xbf\xbf""b", D, D, D),
+    // printable characters, also those sharing a lead byte with the ones above
+    __("a\tb", P, P, D), _("a\xc2\x85""b", P, P, D), _("a\xc2\xa0""b", P, P, D),
+    __("a\xe2\x80\xa8""b", P, P, D), _("a\xef\xbf\xbd""b", P, P, D),
     // numbers
     __("0", P, P, P), _("00", P, P, D), _("000", P, P, D),
     __("1", P, P, P), _("01", P, P, D), _("001", P, P, D),
@@ -339,11 +349,11 @@ void test_ints_roundtrip(txtbuf const& emitted, pfn_ints_check const& check)
         return;
     }
     const txtbuf roundtrip_buf = orig.emitrs_yaml<txtbuf>();
-    txtbuf emitted_parsed = emitted;
+    txtbuf roundtrip_parsed = roundtrip_buf;
     ievt::TestBuffers roundtrip;
-    parse_ints(emitted_parsed, &roundtrip);
+    parse_ints(roundtrip_parsed, &roundtrip);
     SCOPED_CALL(roundtrip.test_invariants, ());
-    SCOPED_CALL(check, (orig));
+    SCOPED_CALL(check, (roundtrip));
     SCOPED_CALL(roundtrip.test_compare, (orig));
     if(testing::Test::HasFailure())
     {

@@ -1,5 +1,6 @@
 #include "./test_lib/test_utils.hpp"
 #include "./test_lib/test_helpers_tree.hpp"
+#include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
 #include <c4/yml/parse_engine.def.hpp>
 #include <c4/yml/emit.hpp>
@@ -925,6 +926,140 @@ TEST(double_quoted, github253)
         EXPECT_EQ(s, "s: \"t\\rt\"\n");
         Tree tree2 = parse_in_arena(to_csubstr(s));
         EXPECT_EQ(tree2["s"].val(), tree["s"].val());
+    }
+}
+
+namespace {
+// emit a key and a value with raw in the middle, and check that raw
+// is written as esc in double quotes, and that it reads back.
+void test_dquo_escape_(std::string const& raw, std::string const& esc, bool check_auto_style)
+{
+    RYML_TRACE_FMT("esc={}", to_csubstr(esc));
+    const std::string key = "k" + raw + "z";
+    const std::string val = "a" + raw + "b";
+    const std::string kv = "\"k" + esc + "z\": \"a" + esc + "b\"";
+    auto check = [&](bool flow, bool set_style){
+        Tree t;
+        t.rootref().set_map(flow ? FLOW_SL : BLOCK);
+        NodeRef c = t.rootref().append_child();
+        c.set_key(to_csubstr(key));
+        c.set_val(to_csubstr(val));
+        if(set_style)
+        {
+            c.set_key_style(KEY_DQUO);
+            c.set_val_style(VAL_DQUO);
+        }
+        const std::string expected = flow ? "{" + kv + "}" : kv + "\n";
+        test_emit_yaml_same_ints_(t, expected);
+        Tree rt = parse_in_arena(to_csubstr(emitrs_yaml<std::string>(t)));
+        ASSERT_EQ(rt.rootref().num_children(), 1u);
+        EXPECT_EQ(rt.rootref().first_child().key(), to_csubstr(key));
+        EXPECT_EQ(rt.rootref().first_child().val(), to_csubstr(val));
+    };
+    check(/*flow*/false, /*set_style*/true);
+    if(check_auto_style)
+    {
+        check(/*flow*/false, /*set_style*/false);
+        check(/*flow*/true, /*set_style*/false);
+    }
+}
+} // namespace
+
+TEST(double_quoted, emit_nonprintable_chars)
+{
+    // YAML 1.2.2 section 5.1 requires the characters outside
+    // c-printable to be escaped on output. TAB and LF are printable,
+    // so the emitter may choose other styles for them.
+    const char *c0_esc[32] = {
+        "\\0",   "\\x01", "\\x02", "\\x03", "\\x04", "\\x05", "\\x06", "\\a",
+        "\\b",   "\t",    "\\n",   "\\v",   "\\f",   "\\r",   "\\x0e", "\\x0f",
+        "\\x10", "\\x11", "\\x12", "\\x13", "\\x14", "\\x15", "\\x16", "\\x17",
+        "\\x18", "\\x19", "\\x1a", "\\e",   "\\x1c", "\\x1d", "\\x1e", "\\x1f",
+    };
+    for(unsigned cp = 0; cp < 32u; ++cp)
+        test_dquo_escape_(std::string(1, static_cast<char>(cp)), c0_esc[cp], cp != '\t' && cp != '\n');
+    // DEL, and the C1 controls except NEL
+    test_dquo_escape_("\x7f", "\\x7f", true);
+    static constexpr const char hex[] = "0123456789abcdef";
+    for(unsigned cp = 0x80u; cp <= 0x9fu; ++cp)
+    {
+        if(cp == 0x85u)
+            continue; // NEL is printable
+        const char utf8[] = {'\xc2', static_cast<char>(cp), '\0'};
+        const char esc[] = {'\\', 'x', hex[cp >> 4u], hex[cp & 0xfu], '\0'};
+        test_dquo_escape_(utf8, esc, true);
+    }
+    // the noncharacters U+FFFE and U+FFFF
+    test_dquo_escape_("\xef\xbf\xbe", "\\ufffe", true);
+    test_dquo_escape_("\xef\xbf\xbf", "\\uffff", true);
+    // consecutive escapes, at the start and at the end of the scalar
+    {
+        const char raw_[] = "\x00\x7f\xc2\x80\xef\xbf\xbe\x01";
+        const csubstr raw(raw_, sizeof(raw_) - 1);
+        const std::string expected = "\"\\0\\x7f\\x80\\ufffe\\x01\"\n";
+        Tree t;
+        t.rootref().set_val(raw);
+        test_emit_yaml_same_ints_(t, expected);
+        Tree rt = parse_in_arena(to_csubstr(emitrs_yaml<std::string>(t)));
+        EXPECT_EQ(rt.rootref().val(), raw);
+    }
+    // printable characters are written as they are, also those that
+    // share a lead byte with an escaped character. YAML 1.1 parsers
+    // take NEL, LS and PS as line breaks, but in YAML 1.2 they are
+    // printable, and a BOM is allowed inside quotes. Escaping them
+    // would also make some keys longer than the 1024 characters
+    // allowed for implicit keys.
+    {
+        const char *printable[] = {
+            "\xc2\x85",         // U+0085 NEL
+            "\xc2\xa0",         // U+00A0 NBSP
+            "\xc2\xa9",         // U+00A9 copyright sign
+            "\xe2\x80\x94",     // U+2014 em dash
+            "\xe2\x80\xa8",     // U+2028 LS
+            "\xe2\x80\xa9",     // U+2029 PS
+            "\xef\xbb\xbf",     // U+FEFF BOM
+            "\xef\xbe\xbe",     // U+FFBE halfwidth hieuh
+            "\xef\xbf\xbd",     // U+FFFD replacement character
+            "\xf0\x9f\x98\x80", // U+1F600
+        };
+        for(const char *p : printable)
+        {
+            const std::string s = std::string("a") + p + "b";
+            RYML_TRACE_FMT("printable={}", escaped_scalar(to_csubstr(s)));
+            EXPECT_TRUE(scalar_style_query_squo(to_csubstr(s)));
+            Tree t;
+            t.rootref().set_map(FLOW_SL);
+            t.rootref()["k"].set_val(to_csubstr(s), VAL_DQUO);
+            const std::string expected = "{k: \"" + s + "\"}";
+            test_emit_yaml_same_ints_(t, expected);
+            Tree rt = parse_in_arena(to_csubstr(emitrs_yaml<std::string>(t)));
+            EXPECT_EQ(rt["k"].val(), to_csubstr(s));
+        }
+    }
+    // invalid UTF-8 is neither validated nor repaired: as before, its
+    // bytes are written as they are, and the result is not valid YAML.
+    // This only checks the output when a lead byte is truncated at the
+    // end or followed by an ASCII character, and that a control byte
+    // after an invalid lead byte is still escaped. The truncated scalars
+    // are followed in memory by the byte which would complete an escaped
+    // character: it must not be read.
+    {
+        struct InvalidCase { csubstr raw; const char *expected; bool squo; };
+        const InvalidCase cases[] = {
+            {csubstr("a\xc2\x80", 2),     "\"a\xc2\"\n",           true},
+            {csubstr("a\xef\xbf\xbe", 3), "\"a\xef\xbf\"\n",       true},
+            {"a\xc2""b",                   "\"a\xc2""b\"\n",          true},
+            {"a\xc2\x01""b",              "\"a\xc2\\x01b\"\n",     false},
+            {"a\xef\xbf\x01""b",          "\"a\xef\xbf\\x01b\"\n", false},
+        };
+        for(InvalidCase const& ic : cases)
+        {
+            RYML_TRACE_FMT("expected={}", to_csubstr(ic.expected));
+            EXPECT_EQ(scalar_style_query_squo(ic.raw), ic.squo);
+            Tree t;
+            t.rootref().set_val(ic.raw, VAL_DQUO);
+            test_emit_yaml_same_ints_(t, ic.expected);
+        }
     }
 }
 

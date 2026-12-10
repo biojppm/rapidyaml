@@ -12,33 +12,69 @@
 namespace c4 {
 namespace yml {
 
+namespace {
+// whether a byte needs a closer look in scalar_style_query_squo(): LF,
+// and the bytes which may start a character that can only be written
+// as an escape sequence in a double-quoted scalar. These are the C0
+// controls except TAB, DEL, and the lead bytes of the C1 controls
+// (0xC2) and of U+FFFE and U+FFFF (0xEF).
+C4_ALWAYS_INLINE bool squo_needs_check_(uint8_t c) noexcept
+{
+    if C4_LIKELY(static_cast<uint8_t>(c - UINT8_C(0x20)) < UINT8_C(0x5f)) // printable ASCII
+        return false;
+    if(c >= UINT8_C(0x80))
+        return c == UINT8_C(0xc2) || c == UINT8_C(0xef);
+    return c != '\t';
+}
+
+// whether the character starting at scalar[i] can be written in a
+// single-quoted scalar. The bytes after the lead byte of a character
+// are accepted on their own, so the caller may check every byte.
+C4_ALWAYS_INLINE bool squo_char_ok_(csubstr scalar, size_t i) noexcept
+{
+    const uint8_t curr = static_cast<uint8_t>(scalar.str[i]);
+    if C4_LIKELY(!squo_needs_check_(curr))
+        return true;
+    if(curr == '\n')
+    {
+        // see https://www.yaml.info/learn/quote.html#noplain
+        // cannot have whitespace around a newline, as it would be
+        // folded away when parsing
+        if(i > 0 && (scalar.str[i - 1] == ' ' || scalar.str[i - 1] == '\t'))
+            return false;
+        if(i + 1 < scalar.len && (scalar.str[i + 1] == ' ' || scalar.str[i + 1] == '\t'))
+            return false;
+        return true;
+    }
+    if(curr == UINT8_C(0xc2))
+    {
+        // the C1 controls are C2 80..C2 9F; NEL (C2 85) is printable
+        if(i + 1 < scalar.len)
+        {
+            const uint8_t next = static_cast<uint8_t>(scalar.str[i + 1]);
+            return next < UINT8_C(0x80) || next > UINT8_C(0x9f) || next == UINT8_C(0x85);
+        }
+        return true;
+    }
+    if(curr == UINT8_C(0xef))
+    {
+        // U+FFFE and U+FFFF are EF BF BE and EF BF BF
+        return !(i + 2 < scalar.len && scalar.str[i + 1] == '\xbf'
+                 && (scalar.str[i + 2] == '\xbe' || scalar.str[i + 2] == '\xbf'));
+    }
+    // the C0 controls other than TAB and LF, and DEL. A raw CR is a
+    // line break, which parsers normalize away, also inside quotes. It
+    // can only be kept as the escape sequence \r of a double-quoted
+    // scalar.
+    return false;
+}
+} // namespace
+
 bool scalar_style_query_squo(csubstr scalar) noexcept
 {
-    // see https://www.yaml.info/learn/quote.html#noplain
-    // cannot have whitespace around a newline, as it would be
-    // folded away when parsing
     for(size_t i = 0; i < scalar.len; ++i)
-    {
-        const uint8_t curr = static_cast<uint8_t>(scalar.str[i]);
-        // only '\n' and '\r' are acted on below. Both are <= '\r',
-        // so a single test skips most bytes.
-        if C4_LIKELY(curr > '\r')
-            continue;
-        if(curr == '\n')
-        {
-            if(i > 0 && (scalar.str[i - 1] == ' ' || scalar.str[i - 1] == '\t'))
-                return false;
-            if(i + 1 < scalar.len && (scalar.str[i + 1] == ' ' || scalar.str[i + 1] == '\t'))
-                return false;
-        }
-        else if(curr == '\r')
-        {
-            // a raw CR is a line break, which parsers normalize away,
-            // also inside quotes. It can only be kept as the escape
-            // sequence \r of a double-quoted scalar.
+        if(!squo_char_ok_(scalar, i))
             return false;
-        }
-    }
     return true;
 }
 
