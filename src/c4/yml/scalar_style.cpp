@@ -8,6 +8,9 @@
 #include "c4/yml/error.hpp"
 #endif
 
+#include <cstdint>
+#include <cstring>
+
 
 namespace c4 {
 namespace yml {
@@ -115,6 +118,34 @@ bool scalar_style_query_plain_flow(csubstr scalar) noexcept
 }
 
 
+namespace {
+/** RYML_QUERY_STY_LONG_THRESHOLD, clamped. Values below 3 act as 3: a
+ * scalar needs 3 bytes to have one between the first and the
+ * last. Values above PTRDIFF_MAX act as PTRDIFF_MAX, or GCC warns that
+ * memchr() may be asked for more bytes than an object can have. A
+ * template, so that a negative value is compared before any
+ * conversion, and a value that is already a size_t gives no warning
+ * for its cast. A class, since CodeQL reports a function called only
+ * at namespace scope as unreachable. */
+template<class I, I value>
+struct query_sty_threshold_
+{
+    enum : size_t { // NOLINT
+        clamped = value <= 3 ? static_cast<size_t>(3)
+            : value >= PTRDIFF_MAX ? static_cast<size_t>(PTRDIFF_MAX)
+            : static_cast<size_t>(value),
+    };
+};
+enum : size_t { // NOLINT
+    /** scalar_style_query_plain_block() finds the first ':' or '#'
+     * with memchr() in scalars of this many bytes or more. With the
+     * default of 32, it saves little or nothing in shorter ones, and
+     * costs more when they have a ':' or '#'. */
+    query_sty_long_threshold_ = query_sty_threshold_<decltype(RYML_QUERY_STY_LONG_THRESHOLD), (RYML_QUERY_STY_LONG_THRESHOLD)>::clamped,
+};
+static_assert(query_sty_long_threshold_ >= 3, "a scalar needs 3 bytes to have one between the first and the last");
+} // namespace
+
 bool scalar_style_query_plain_block(csubstr scalar) noexcept
 {
     // see https://www.yaml.info/learn/quote.html#noplain
@@ -137,8 +168,22 @@ bool scalar_style_query_plain_block(csubstr scalar) noexcept
             return false;
         break;
     }
-    // bulk
-    for(size_t i = 1; i + 1 < scalar.len; ++i)
+    // bulk: only ':' and '#' need a closer look. In long scalars the
+    // loop starts at the first of them, which memchr() finds faster.
+    size_t i = 1;
+    const size_t end = scalar.len - 1u; // the index of the last character
+    if(scalar.len >= query_sty_long_threshold_)
+    {
+        const char *bulk = scalar.str + 1;
+        size_t n = end - 1u; // the bytes between the first and the last
+        if(const void *p = std::memchr(bulk, ':', n))
+            n = static_cast<size_t>(static_cast<const char*>(p) - bulk);
+        if(const void *p = std::memchr(bulk, '#', n))
+            n = static_cast<size_t>(static_cast<const char*>(p) - bulk);
+        i += n;
+    }
+    // with i + 1 < scalar.len, GCC keeps two counters in this loop
+    for( ; i < end; ++i)
     {
         switch(scalar.str[i])
         {
