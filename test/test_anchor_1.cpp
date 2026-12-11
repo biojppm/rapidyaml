@@ -626,7 +626,6 @@ static void test_billion_laughs_roundtrip(
         ASSERT_FALSE(opts.clear_anchors());
         TreeAndInts ti(to_csubstr(yaml));
         SCOPED_CALL(test_resolve, (ti, opts));
-        test_resolve(ti, opts);
         SCOPED_CALL(test_emit_yaml, (ti, roundtrip_no_clear_anchors));
     }
 }
@@ -648,6 +647,23 @@ TEST(anchors, billion_laughs_roundtrip_seq_flow_sl)
         ""));
 }
 
+TEST(anchors, billion_laughs_roundtrip_seq_flow_sl_tag)
+{
+    SCOPED_CALL(test_billion_laughs_roundtrip, (
+        "a: &a !ta [0,0]\n"
+        "b: &b !tb [*a,*a]\n"
+        "c: &c !tc [*b,*b]\n"
+        "",
+        "a: !ta [0,0]\n"
+        "b: !tb [!ta [0,0],!ta [0,0]]\n"
+        "c: !tc [!tb [!ta [0,0],!ta [0,0]],!tb [!ta [0,0],!ta [0,0]]]\n"
+        "",
+        "a: &a !ta [0,0]\n"
+        "b: &b !tb [!ta [0,0],!ta [0,0]]\n"
+        "c: &c !tc [!tb [!ta [0,0],!ta [0,0]],!tb [!ta [0,0],!ta [0,0]]]\n"
+        ""));
+}
+
 TEST(anchors, billion_laughs_roundtrip_map_flow_sl)
 {
     SCOPED_CALL(test_billion_laughs_roundtrip, (
@@ -662,6 +678,23 @@ TEST(anchors, billion_laughs_roundtrip_map_flow_sl)
         "a: &a {0: 0}\n"
         "b: &b {1: {0: 0},2: {0: 0}}\n"
         "c: &c {1: {1: {0: 0},2: {0: 0}},2: {1: {0: 0},2: {0: 0}}}\n"
+        ""));
+}
+
+TEST(anchors, billion_laughs_roundtrip_map_flow_sl_tag)
+{
+    SCOPED_CALL(test_billion_laughs_roundtrip, (
+        "a: &a !ta {0: 0}\n"
+        "b: &b !tb {1: *a,2: *a}\n"
+        "c: &c !tc {1: *b,2: *b}\n"
+        "",
+        "a: !ta {0: 0}\n"
+        "b: !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "c: !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        "",
+        "a: &a !ta {0: 0}\n"
+        "b: &b !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "c: &c !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
         ""));
 }
 

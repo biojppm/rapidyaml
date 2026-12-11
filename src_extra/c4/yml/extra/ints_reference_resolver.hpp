@@ -59,6 +59,7 @@ public:
         id_type  visit_count;  /// the pos of the anchor
         Range_   rng;          /// range of the anchored data
         mutable Range_ outrng; /// range of the anchored data in the output copy
+        mutable evt_bits outctx; /// key-val status where the data was first written
     };
 
     using anchor_flags = uint32_t;
@@ -85,7 +86,7 @@ private:
     ResolveParams m_params;
     ResolveOptions m_opts;
     evt_size m_sz_limit;           // size limit computed from options
-    evt_size m_newsz;              // current logical size (ie counting contents of RREF entries)
+    evt_size m_sz_rref;            // extra size from RREFs
     evt_size m_wpos;               // write-position: including region added after ESTR
     bool m_resize;                 // can we resize the output buffer
 
@@ -138,7 +139,8 @@ private:
     void send_anchor_rng_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags);
     void send_anchor_rng_firsttime_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags);
     C4_NODISCARD AnchorData * lookup_anchor_(evt_size pos) const;
-    C4_NODISCARD evt_size count_extra(evt_size beg, evt_size end) const noexcept;
+    void check_sz_(evt_size extra) const;
+    C4_NODISCARD evt_size count_extra_(evt_size beg, evt_size end) const noexcept;
     C4_NODISCARD evt_size extend_left_to_anchtag_(evt_size pos, evt_bits mask_anchtag) const;
     AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
     bool is_merge_elm_(evt_size pos) const;

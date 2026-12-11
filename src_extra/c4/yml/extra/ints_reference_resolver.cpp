@@ -70,7 +70,7 @@ ReferenceResolver::ReferenceResolver(Callbacks const& cb) noexcept
     , m_params()
     , m_opts()
     , m_sz_limit()
-    , m_newsz()
+    , m_sz_rref()
     , m_wpos()
     , m_resize()
 {
@@ -92,7 +92,7 @@ void ReferenceResolver::reset_(ConstBuffers const& evts_, evtbuf evts_out_,
     m_params = params;
     m_opts = opts_;
     m_sz_limit = opts_.max_size(evts.len);
-    m_newsz = evts.len;
+    m_sz_rref = evts.len;
     m_wpos = 0;
     m_anchor_map.m_small_limit = static_cast<id_type>(params.anchor_map_linear_threshold);
     m_parents.clear();
@@ -194,6 +194,7 @@ evt_size ReferenceResolver::resolve_noresize(ConstBuffers const& evt_, evtbuf ev
 
 void ReferenceResolver::resolve_()
 {
+    _c4dbgp("resolving...");
 rymldbgprints_orig_();
     m_anchor_map.clear();
     // exit early if there's nothing to do
@@ -201,13 +202,15 @@ rymldbgprints_orig_();
          m_opts.keep_repeated_keys() ||
          m_opts.merge_always() ||
          (m_opts.clear_anchors() && m_anchor_map.m_arr.empty())))
+    {
+        _c4dbgp("no resolve needed...");
         return;
+    }
     // we need to resolve
     rymldbgprints_();
     m_anchor_map.sort();
     if(out.cap)
         out.ptr[0] = 0;
-    // now go to all refs, and resolve them
     send_stream_();
 }
 
@@ -255,25 +258,29 @@ bool ReferenceResolver::gather_anchors_and_check_has_refs_()
 
 void ReferenceResolver::add_anchor_(evt_size pos)
 {
-    _c4dbgpf("ANCH[{}]: found!", pos);
+    _c4dbgpf("ANCH[{}]: found anch='{}'!", pos, getstr(pos));
     rymlassertb_(evts.ptr[pos] & ievt::ANCH);
     rymlassertb_(pos + 3 < evts.len);
-    AnchorData& r = m_anchor_map.insert(getstr(pos));
-    r.visit_count = static_cast<id_type>(pos);
     // must be followed either by an entry or by TAG_ then entry
-    r.rng.beg = pos + (!(evts.ptr[pos + 3] & ievt::TAG_) ? 3 : 6);
-    rymlassertb_(r.rng.beg < evts.len);
-    rymlassertb_(detail::isentry(evts.ptr[r.rng.beg]));
-    if(evts.ptr[r.rng.beg] & ievt::SCLR)
+    Range_ rng;
+    rng.beg = pos + (!(evts.ptr[pos + 3] & ievt::TAG_) ? 3 : 6);
+    rymlassertb_(rng.beg < evts.len);
+    rymlassertb_(detail::isentry(evts.ptr[rng.beg]));
+    if(evts.ptr[rng.beg] & ievt::SCLR)
     {
-        r.rng.end = r.rng.beg + 3;
+        rng.end = rng.beg + 3;
     }
     else
     {
-        rymlassertb_(detail::seqormap(evts.ptr[r.rng.beg]));
-        r.rng.end = next_sibling_memoized_(r.rng.beg); // END_ must be part of the range, so extend beyond it
+        rymlassertb_(detail::seqormap(evts.ptr[rng.beg]));
+        rng.end = next_sibling_memoized_(rng.beg); // END_ must be part of the range, so extend beyond it
     }
-    r.outrng.beg = r.outrng.end = nosibling;
+    _c4dbgpf("ANCH[{}]: found anch='{}': ... rng={}:{}", pos, getstr(pos), rng.beg, rng.end);
+    AnchorData& anch = m_anchor_map.insert(getstr(pos));
+    anch.visit_count = static_cast<id_type>(pos);
+    anch.rng = rng;
+    anch.outrng.beg = anch.outrng.end = nosibling;
+    anch.outctx = {};
 }
 
 auto ReferenceResolver::get_anchor_data_(evt_size pos, csubstr anchor) -> AnchorData*
@@ -340,13 +347,19 @@ C4_NODISCARD bool ReferenceResolver::is_cyclic_ref_(evt_size anchor) const RYML_
     return false;
 }
 
-evt_size ReferenceResolver::count_extra(evt_size beg, evt_size end) const noexcept
+evt_size ReferenceResolver::count_extra_(evt_size beg, evt_size end) const noexcept
 {
     evt_size count = end - beg;
-    for(evt_size pos = beg; pos < end; pos = nextpos(evts.ptr, pos))
-        if(detail::hasall(evts.ptr[pos], ievt::RREF))
-            count += count_extra(evts.ptr[pos+1], evts.ptr[pos+2]) - 3;
+    for(evt_size pos = beg; pos < end; pos = nextpos(out.ptr, pos))
+        if(detail::hasall(out.ptr[pos], ievt::RREF))
+            count += count_extra_(out.ptr[pos+1], out.ptr[pos+2]) - 3;
     return count;
+}
+
+void ReferenceResolver::check_sz_(evt_size extra) const
+{
+    if C4_UNLIKELY (m_sz_limit && m_wpos + m_sz_rref + extra > m_sz_limit)
+        RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "size exceeds limit={}", m_sz_limit);
 }
 
 
@@ -444,6 +457,7 @@ bool ReferenceResolver::grow_out_(evt_size extra)
 void ReferenceResolver::copy_evt_(evt_size pos)
 {
     _c4dbgpf("write_ex2! [{}->{}] {}", pos, m_wpos, c4::fmt::hex(evts.ptr[pos]));
+    check_sz_(1);
     if(grow_out_(1))
     {
         rymlassertb_(m_wpos + 1 < out.cap);
@@ -464,6 +478,7 @@ evt_size ReferenceResolver::copy_range_(evt_size beg, evt_size end)
     if(num)
     {
         _c4dbgpf("copy! sz={} {}:{} -> {}:{}", end-beg, beg, end, m_wpos, m_wpos+(end-beg));
+        check_sz_(num);
         evt_size next = m_wpos + num;
         rymlassertb_(beg < evts.len);
         rymlassertb_(end <= evts.len);
@@ -492,6 +507,7 @@ evt_size ReferenceResolver::copy_range_(evt_size refpos, evt_size beg, evt_size 
     if(num)
     {
         _c4dbgpf("copy! sz={} {}:{} -> {}:{}", end-beg, beg, end, m_wpos, m_wpos+(end-beg));
+        check_sz_(num);
         evt_size next = m_wpos + num;
         rymlassertb_(refpos == nosibling || refpos < evts.len);
         rymlassertb_(beg < evts.len);
@@ -529,6 +545,7 @@ void ReferenceResolver::write_rref_(evt_size refpos, evt_size beg, evt_size end)
     rymlassertb_(refpos < evts.len);
     rymlassertb_(beg < m_wpos);
     rymlassertb_(end <= m_wpos);
+    m_sz_rref += count_extra_(beg, end);
     size_t num = static_cast<size_t>(end - beg);
     if(num > 3)
     {
@@ -585,18 +602,30 @@ m_wpos -= 3;
 
 void ReferenceResolver::send_anchor_rng_(AnchorData const* anch, evt_size posref, evt_bits mask, evt_bits mask_descend, anchor_flags flags)
 {
-    _c4dbgpf("[{}->{}]: ANCH '{}' {}:{}", anch->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(anch->visit_count))), anch->rng.beg, anch->rng.end);
+    _c4dbgpf("[{}->{}]: send ANCH '{}' {}:{}", anch->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(anch->visit_count))), anch->rng.beg, anch->rng.end);
     rymlassertb_(anch);
     if(!(flags & IS_MERGEREF_))
     {
-        evt_size pos = anch->rng.beg;
+        Range_ rng = anch->rng;
+        _c4dbgpf("[{}->{}]: ANCH '{}' vanilla {}:{}", anch->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(anch->visit_count))), rng.beg, rng.end);
         if(mask)
-            pos = extend_left_to_anchtag_(pos, mask);
-        _c4dbgpf("[{}->{}]: ANCH '{}' vanilla {}:{}", anch->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(anch->visit_count))), pos, anch->rng.end);
+        {
+            _c4dbgpf("[{}->{}]: ANCH '{}' vanilla: mask! anch={} tag={}", anch->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(anch->visit_count))),
+                     (mask & ievt::ANCH) ? "yes" : "no",
+                     (mask & ievt::TAG_) ? "yes" : "no");
+            evt_size pos = extend_left_to_anchtag_(rng.beg, mask);
+            if(evts.ptr[pos] & ievt::ANCH)
+            {
+                rymlassertb_(pos + 3 <= rng.beg);
+                copy_range_(posref, pos, pos + 3);
+                pos += 3;
+            }
+            rng.beg = pos;
+        }
         if(!(flags & FROM_ALIA_))
-            evt_size _ = send_range_(pos, anch->rng.end, /*stopbits*/0, mask_descend);
+            evt_size _ = send_range_(rng.beg, rng.end, /*stopbits*/0, mask_descend);
         else
-            send_range_from_alia_(posref, pos, anch->rng.end, /*stopbits*/0, mask_descend);
+            send_range_from_alia_(posref, rng.beg, rng.end, /*stopbits*/0, mask_descend);
     }
     else
     {
@@ -614,12 +643,19 @@ void ReferenceResolver::send_anchor_rng_(AnchorData const* anch, evt_size posref
 
 void ReferenceResolver::send_anchor_rng_firsttime_(AnchorData const* ad, evt_size posref, evt_bits mask, evt_bits mask_descend, anchor_flags flags)
 {
+    _c4dbgpf("[{}->{}]: ANCH '{}' {}:{}: enter", ad->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(ad->visit_count))), ad->rng.beg, ad->rng.end);
     rymlassertb_(ad);
     rymlassertb_(!anchor_range_was_sent_(ad));
-    ad->outrng.beg = m_wpos; // mutable member
+    rymlassertb_(posref != nosibling);
+    const evt_size beg = m_wpos;
+    const evt_size skip_anchor = ((mask & ievt::ANCH) && (evts.ptr[posref] & ievt::ANCH)) ? 3 : 0;
     send_anchor_rng_(ad, posref, mask, mask_descend, flags);
-    ad->outrng.end = m_wpos; // mutable member
-    _c4dbgpf("[{}->{}]: ANCH '{}' {}:{}: mark output={}:{}", ad->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(ad->visit_count))), ad->rng.beg, ad->rng.end, ad->outrng.beg, ad->outrng.end);
+    rymlassertb_(!skip_anchor || beg + 3 < m_wpos);
+    // mutable members:
+    ad->outrng.beg = beg + skip_anchor;
+    ad->outrng.end = m_wpos;
+    ad->outctx = evts.ptr[posref] & kv_mask;
+    _c4dbgpf("[{}->{}]: ANCH '{}' {}:{}: exit. mark output={}:{} ({}={})", ad->visit_count, m_wpos, prs_(getstr(static_cast<evt_size>(ad->visit_count))), ad->rng.beg, ad->rng.end, ad->outrng.beg, ad->outrng.end, ad->outctx, (ad->outctx & ievt::KEY_) ? "KEY" : "VAL");
 }
 
 void ReferenceResolver::send_anchor_(AnchorData const* anch, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags)
@@ -630,16 +666,16 @@ void ReferenceResolver::send_anchor_(AnchorData const* anch, evt_size refpos, ev
     // ie that the refpos is key or val similar to what was sent.
     bool same_context = sent &&
         (refpos != nosibling) &&
-        (evts.ptr[refpos] & kv_mask) == (evts.ptr[anch->outrng.beg] & kv_mask);
+        (evts.ptr[refpos] & kv_mask) == anch->outctx;
     if(sent || (flags & IS_MERGEREF_))
     {
         if( ! m_opts.ievt_full_copy()) // prefer RREFs
         {
-            rymlassertb_(anch->outrng.beg < m_wpos);
-            rymlassertb_(anch->outrng.end <= m_wpos);
             if( ! (flags & IS_MERGEREF_))
             {
                 rymlassertb_(sent);
+                rymlassertb_(anch->outrng.beg < m_wpos);
+                rymlassertb_(anch->outrng.end <= m_wpos);
                 if(same_context)
                 {
                     _c4dbgpf("anchor data was sent to {}:{}", anch->outrng.beg, anch->outrng.end);
@@ -655,6 +691,8 @@ void ReferenceResolver::send_anchor_(AnchorData const* anch, evt_size refpos, ev
             {
                 if(sent)
                 {
+                    rymlassertb_(anch->outrng.beg < m_wpos);
+                    rymlassertb_(anch->outrng.end <= m_wpos);
                     Range_ rng = mergemap_range_(out, anch->outrng);
                     if(same_context)
                     {
@@ -727,6 +765,7 @@ void ReferenceResolver::send_merge_ref_repeat_(evt_size pos)
 
 void ReferenceResolver::send_stream_()
 {
+    _c4dbgp("send_stream!");
     rymlassertb_(detail::hasall(evts.ptr[0], ievt::BSTR));
     evt_size lpos = 0; // last copied pos
     evt_size mask = ievt::TAG_ | (m_opts.clear_anchors() ? 0 : ievt::ANCH);
@@ -735,29 +774,34 @@ void ReferenceResolver::send_stream_()
     {
         if(detail::seqormap(evts.ptr[pos]))
         {
+            _c4dbgpf("send_stream: container at {}", pos);
             copy_range_(lpos, pos);
             lpos = pos = descend_(pos, mask);
         }
         else if(evts.ptr[pos] & ievt::ANCH)
         {
+            _c4dbgpf("send_stream: anchor at {}", pos);
             copy_range_(lpos, pos);
             lpos = pos = send_anchor_elm_(pos, mask, mask);
         }
         else if(evts.ptr[pos] & ievt::ALIA)
         {
+            _c4dbgpf("send_stream: alia at {}", pos);
             copy_range_(lpos, pos);
             lpos = pos = send_alia_resolved_(pos);
         }
-        else if(detail::hasall(evts.ptr[pos], ievt::ESTR))
-        {
-            ++pos;
-            break;
-        }
-        else
+        else if(!detail::hasall(evts.ptr[pos], ievt::ESTR))
         {
             pos = ievt::nextpos(evts.ptr, pos);
         }
+        else
+        {
+            _c4dbgpf("send_stream: end at {}", pos);
+            ++pos;
+            break;
+        }
     }
+    _c4dbgpf("send_stream: finished, lpos={} pos={}", lpos, pos);
     copy_range_(lpos, pos);
 }
 
@@ -828,6 +872,10 @@ evt_size ReferenceResolver::send_range_(evt_size pos, evt_size end, evt_bits sto
             {
                 copy_range_(lpos, pos);
                 lpos = pos = send_merge_elm_repeat_(pos);
+            }
+            else
+            {
+                pos = next_sibling_memoized_(pos); // don't assign to lpos
             }
         }
         else if(stopbits && detail::hasall(evts.ptr[pos], stopbits))
@@ -1177,7 +1225,7 @@ bool ReferenceResolver::is_any_merge_elm_alia_missing_(evt_size pos) const
 C4_NODISCARD evt_size ReferenceResolver::send_map_merge_(evt_size parent, KnownKeys const* C4_RESTRICT keymap, evt_bits mask)
 {
 rymldbgprints_();
-    _c4dbgpf("resolve[{}]: start merge", parent);
+    _c4dbgpf("resolve[{}]: start merge", parent); (void)parent;
     rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
     rymlassertb_(!m_opts.keep_repeated_keys());
     rymlassertb_(keymap);
@@ -1217,8 +1265,12 @@ rymldbgprints_();
         }
 rymldbgprints_();
     }
+    evt_size end = next_sibling_memoized_(parent);
+    rymlassertb_(parent > 0);
+    rymlassertb_(end > parent);
+    copy_evt_(end - 1);
     _c4dbgpf("resolve[{}]: done.", parent);
-    return next_sibling_memoized_(parent);
+    return end;
 }
 
 

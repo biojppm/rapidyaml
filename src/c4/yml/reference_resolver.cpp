@@ -536,7 +536,7 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !m_tree->is_ancestor(ref_node, anchor.node), m_tree, anchor.node);
         check_size_limit_(anchor.node);
         const type_bits next = (m_tree->type(ref_node).m_bits & ~(VAL_STYLE|CONTAINER_STYLE|VAL|VALREF))
-            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP));
+            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP|VALTAG));
         m_tree->duplicate_contents(anchor.node, ref_node);
         m_tree->_p(ref_node)->m_type = next;
         grow_branch_size_mem_();
