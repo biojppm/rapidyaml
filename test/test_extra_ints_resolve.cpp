@@ -106,7 +106,7 @@ void test_ints_resolve_(std::string & src,
     if(expect_resolve_error)
     {
         RYML_EXPECT_ERROR(check_error_basic([&]{
-            actual.resolve();
+            actual.resolve_resize();
         }));
     }
     else
@@ -124,7 +124,7 @@ void test_ints_resolve_(std::string & src,
         if(exp)
             expected = mkevts(actual, evts_resolved);
         RYML_EXPECT_ERROR(check_success([&]{
-            actual.resolve();
+            actual.resolve_resize();
         }));
         if(exp)
             SCOPED_CALL(expected.test_invariants, ());
@@ -220,7 +220,7 @@ TEST(ints_resolve, empty)
     ievt::TestBuffers ints;
     ASSERT_EQ(ints.evts.ptr, nullptr);
     ASSERT_EQ(ints.evts.len, 0);
-    ints.resolve();
+    ints.resolve_resize();
     ASSERT_EQ(ints.evts.ptr, nullptr);
     ASSERT_EQ(ints.evts.len, 0);
 }

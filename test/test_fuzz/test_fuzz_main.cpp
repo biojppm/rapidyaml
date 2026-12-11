@@ -16,11 +16,12 @@ bool quiet = false;
     } while(0)
 size_t num_files = 1;
 size_t curr_file = 0;
-
+#define CLRLINE "\33[2K\r" // https://stackoverflow.com/questions/1508490/erase-the-current-printed-console-line
 
 void test_one_file(const char *filename, cvec *buf)
 {
-    fuzzlog(".../%s: [%zu/%zu] ... ", c4::to_csubstr(filename).basename().str, curr_file, num_files);
+    const char* basename = c4::to_csubstr(filename).basename().str;
+    fuzzlog("%s: [%zu/%zu] ... ", filename, curr_file, num_files);
     C4_CHECK(c4::fs::is_file(filename));
     c4::fs::file_get_contents(filename, buf);
     namespace stdc = std::chrono;
@@ -29,6 +30,8 @@ void test_one_file(const char *filename, cvec *buf)
     auto tstart = clock::now();
     int ret = LLVMFuzzerTestOneInput(reinterpret_cast<const uint8_t*>(buf->data()), buf->size());
     duration micros = stdc::duration_cast<duration>(clock::now() - tstart);
+    if(num_files > 1)
+        fuzzlog(CLRLINE ".../%s: [%zu/%zu] ... ", basename, curr_file, num_files);
     fuzzlog("done. exit=%d (%uus)\n", ret, micros.count());
     ++curr_file;
 }

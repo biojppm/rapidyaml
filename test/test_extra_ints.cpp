@@ -263,7 +263,7 @@ TEST(ints, format_with_rref)
                  "/*[22][46]*/ EDOC,\n"
                  "/*[23][47]*/ ESTR,\n"
                  ""));
-    ints.resolve();
+    ints.resolve_resize();
     SCOPED_CALL(test_format,
                 (ints,
                  ""

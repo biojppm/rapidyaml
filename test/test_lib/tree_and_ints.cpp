@@ -97,7 +97,7 @@ void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams 
         return;
     }
     RYML_EXPECT_ERROR(check_success([&]{
-        ints.resolve(opts, params);
+        ints.resolve_resize(opts, params);
     }));
     if(!testing::Test::HasFailure())
     {
@@ -131,7 +131,7 @@ void test_resolve_err_ints(IntBufs &ints, ResolveOptions const& opts, ResolvePar
     SCOPED_TRACE("test_resolve_err_ints");
     bool failed = false;
     RYML_EXPECT_ERROR(check_error_basic([&]{
-        ints.resolve(opts, params);
+        ints.resolve_resize(opts, params);
         // if we reach this, it's a failure
         failed = true;
     }));
