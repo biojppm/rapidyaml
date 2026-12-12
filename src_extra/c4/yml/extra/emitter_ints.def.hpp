@@ -450,6 +450,10 @@ evt_size EmitterInts<Writer>::visit_doc_(evt_size pos, bool begin_expl)
             write_ref_(getstr_(pos));
             pos += 3;
         }
+        else if(evt & ievt::RREF)
+        {
+            pos = rref_start_(pos);
+        }
         else if(detail::hasall(evt, ievt::EDOC))
         {
             if(was_flow_container)
@@ -470,6 +474,8 @@ evt_size EmitterInts<Writer>::visit_doc_(evt_size pos, bool begin_expl)
         {
             pos += ievt::nextstep(evt); // LCOV_EXCL_LINE
         }
+        if(rref_active_())
+            pos = rref_check_skip_zeroes_(pos);
     }
     return pos;
 }

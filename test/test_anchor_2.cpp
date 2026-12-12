@@ -365,7 +365,7 @@ tpl: &anchor
  )";
     TreeAndInts ti(to_csubstr(unresolved));
     Tree const& tree = ti.tree;
-    extra::ievt::evtbuf evt = ti.ints.evts;
+    extra::ievt::cevtbuf const& evt = ti.ints.evts;
     //print_tree(tree);
     EXPECT_FALSE(tree["variables"]["<<"].is_val_ref());
     EXPECT_TRUE(tree["variables"]["<<"].is_key_quoted());
@@ -375,17 +375,21 @@ tpl: &anchor
     EXPECT_EQ(tree[7].key(), "<<");
     EXPECT_TRUE(tree[7].is_val_ref());
     EXPECT_FALSE(tree[7].is_key_quoted());
+    //
     SCOPED_CALL(test_resolve, (ti));
     EXPECT_EQ(tree["variables"]["<<"][0].val(), "biomes/abstract/carving/carving_land.yml:carving.sampler.variables");
     EXPECT_EQ(ti.ints.getstr(23), "biomes/abstract/carving/carving_land.yml:carving.sampler.variables");
     EXPECT_EQ(tree["<<"].val(), "not a reference");
+    ASSERT_TRUE(evt.ptr[49] & extra::ievt::WSTR);
     EXPECT_EQ(ti.ints.getstr(49), "not a reference");
     EXPECT_EQ(tree["it"].val(), "works");
-    EXPECT_EQ(evt.ptr[69], extra::ievt::RREF); // NOLINT
-    EXPECT_EQ(evt.ptr[70], 59);
-    EXPECT_EQ(evt.ptr[71], 65);
-    EXPECT_EQ(ti.ints.getstr(59), "it");
-    EXPECT_EQ(ti.ints.getstr(62), "works");
+    ASSERT_TRUE(evt.ptr[56] & extra::ievt::WSTR);
+    EXPECT_EQ(ti.ints.getstr(56), "it");
+    ASSERT_TRUE(evt.ptr[56] & extra::ievt::WSTR);
+    EXPECT_EQ(ti.ints.getstr(59), "works");
+    ASSERT_TRUE(evt.ptr[63] & extra::ievt::RREF);
+    EXPECT_EQ(evt.ptr[63 + 1], 56);
+    EXPECT_EQ(evt.ptr[63 + 2], 62);
 }
 
 
@@ -707,34 +711,34 @@ a5: &a5
                         "    c0: &c0 v0\n"
                         "a1: &a1\n"
                         "  ref:\n"
-                        "    b0: &b0\n"
-                        "      c0: &c0 v0\n"
+                        "    b0:\n"
+                        "      c0: v0\n"
                         "a2: &a2\n"
                         "  ref:\n"
                         "    ref:\n"
-                        "      b0: &b0\n"
-                        "        c0: &c0 v0\n"
+                        "      b0:\n"
+                        "        c0: v0\n"
                         "a3: &a3\n"
                         "  ref:\n"
                         "    ref:\n"
                         "      ref:\n"
-                        "        b0: &b0\n"
-                        "          c0: &c0 v0\n"
+                        "        b0:\n"
+                        "          c0: v0\n"
                         "a4: &a4\n"
                         "  ref:\n"
                         "    ref:\n"
                         "      ref:\n"
                         "        ref:\n"
-                        "          b0: &b0\n"
-                        "            c0: &c0 v0\n"
+                        "          b0:\n"
+                        "            c0: v0\n"
                         "a5: &a5\n"
                         "  ref:\n"
                         "    ref:\n"
                         "      ref:\n"
                         "        ref:\n"
                         "          ref:\n"
-                        "            b0: &b0\n"
-                        "              c0: &c0 v0\n"
+                        "            b0:\n"
+                        "              c0: v0\n"
                         "");
     }
 }

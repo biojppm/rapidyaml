@@ -697,7 +697,7 @@ void test_events_ints_invariants(csubstr parsed_yaml,
             iter_children(evts, evts_sz, evtpos, [&](evt_size, evt_bits child_evt){
                 if(child_evt & (~ievt::VAL_))
                 {
-                    EXPECT_NE(child_evt & (ievt::SEQ_|ievt::MAP_|ievt::SCLR|ievt::TAG_|ievt::ANCH|ievt::ALIA), 0);
+                    EXPECT_NE(child_evt & (ievt::SEQ_|ievt::MAP_|ievt::SCLR|ievt::TAG_|ievt::ANCH|ievt::ALIA|ievt::RREF), 0);
                 }
             });
         }

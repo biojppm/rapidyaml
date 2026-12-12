@@ -78,7 +78,7 @@ private:
 
 private:
 
-    evtbuf  out;                   // output buffer
+    evtbuf  dst;                   // output buffer
     AnchorMap m_anchor_map;        // anchor lookup helper
     Keymaps   m_keymaps;           // stacked maps of known keys
     vec<evt_size> m_parents;       // parents in a call stack: needed to detect cyclic refs
@@ -107,6 +107,7 @@ private:
     void resolve_();
     void send_stream_();
     C4_NODISCARD evt_size send_range_(evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask);
+    C4_NODISCARD evt_size send_range_repeat_(evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask);
     void send_range_from_alia_(evt_size posref, evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask);
     void reset_(ConstBuffers const& evts_, evtbuf evts_out_, ResolveOptions const& opts_, ResolveParams const& params);
     void reset_siblings_range_(evt_size beg, evt_size end);
@@ -135,14 +136,17 @@ private:
     void add_anchor_(evt_size pos);
     C4_NODISCARD evt_size send_alia_resolved_(evt_size pos);
     C4_NODISCARD evt_size send_anchor_elm_(evt_size pos, evt_bits mask, evt_bits mask_descend);
+    C4_NODISCARD bool has_anchors_(evt_size beg, evt_size end) const noexcept;
     void send_anchor_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags);
+    void send_anchor_maybe_reuse_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags, Range_ rng);
     void send_anchor_rng_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags);
     void send_anchor_rng_firsttime_(AnchorData const* ad, evt_size refpos, evt_bits mask, evt_bits mask_descend, anchor_flags flags);
     C4_NODISCARD AnchorData * lookup_anchor_(evt_size pos) const;
     void check_sz_(evt_size extra) const;
     C4_NODISCARD evt_size count_extra_(evt_size beg, evt_size end) const noexcept;
     C4_NODISCARD evt_size extend_left_to_anchtag_(evt_size pos, evt_bits mask_anchtag) const;
-    AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
+    AnchorData const* find_anchor_data_(evt_size pos, csubstr anchor) const;
+    bool is_vanilla_anchor_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos, csubstr key) const;
     bool is_any_merge_elm_alia_missing_(evt_size pos) const;
@@ -150,7 +154,7 @@ private:
     void send_merge_ref_repeat_(evt_size pos);
     void add_merge_elm_to_known_keys_(KnownKeys *keymap, evt_size beg, evt_size end, key_status status);
     void add_merge_elm_to_known_keys_(KnownKeys *keymap, evt_size alia, key_status status);
-    bool grow_out_(evt_size extra);
+    bool grow_dst_(evt_size extra);
 
     /** @endcond */
 

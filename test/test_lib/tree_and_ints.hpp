@@ -15,13 +15,15 @@ struct TreeAndInts
     Tree    tree;
     IntBufs ints;
     txtbuf  src_ints;
-    TreeAndInts(csubstr src, ParserOptions const& opts={});
-    void parse(csubstr src, ParserOptions const& opts={});
-    TreeAndInts() noexcept : tree(), ints(), src_ints() {}
+    int flags;
+    TreeAndInts(csubstr src, ParserOptions const& opts={}, int flags=0);
+    void parse(csubstr src, ParserOptions const& opts={}, int flags=0);
+    TreeAndInts() noexcept : tree(), ints(), src_ints(), flags() {}
     TreeAndInts(TreeAndInts &&that) noexcept
         : tree(std::move(that.tree))
         , ints(std::move(that.ints))
         , src_ints(std::move(that.src_ints))
+        , flags(that.flags)
     {
         ints.src = src_ints;
     }
