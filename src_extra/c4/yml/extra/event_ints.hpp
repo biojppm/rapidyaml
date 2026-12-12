@@ -369,6 +369,25 @@ struct RYML_EXPORT evtbuf
 };
 
 
+struct RYML_EXPORT ConstBuffers
+{
+    cevtbuf evts;
+    csubstr src;
+    csubstr arena;
+    ConstBuffers() noexcept : evts(), src(), arena() {}
+    C4_HOT C4_ALWAYS_INLINE csubstr getstr(evt_size pos) const RYML_NOEXCEPT
+    {
+        RYML_ASSERT_BASIC_(pos + 2 < evts.len);
+        RYML_ASSERT_BASIC_(evts.ptr[pos] & ievt::WSTR);
+        csubstr region = !(evts.ptr[pos] & ievt::AREN) ? src : arena;
+        RYML_ASSERT_BASIC_(static_cast<size_t>(evts.ptr[pos + 1]) <= region.len);
+        RYML_ASSERT_BASIC_(static_cast<size_t>(evts.ptr[pos + 1] + evts.ptr[pos + 2]) <= region.len);
+        region.str += evts.ptr[pos + 1];
+        region.len = static_cast<size_t>(evts.ptr[pos + 2]);
+        return region;
+    }
+};
+
 struct RYML_EXPORT Buffers
 {
     evtbuf evts;
@@ -386,16 +405,9 @@ struct RYML_EXPORT Buffers
         region.len = static_cast<size_t>(evts.ptr[pos + 2]);
         return region;
     }
-    C4_HOT C4_ALWAYS_INLINE csubstr getstr(evt_bits const *evt, evt_size pos) const RYML_NOEXCEPT
-    {
-        RYML_ASSERT_BASIC_(evt[pos] & ievt::WSTR);
-        csubstr region = !(evt[pos] & ievt::AREN) ? src : arena;
-        RYML_ASSERT_BASIC_(static_cast<size_t>(evt[pos + 1]) <= region.len);
-        RYML_ASSERT_BASIC_(static_cast<size_t>(evt[pos + 1] + evt[pos + 2]) <= region.len);
-        region.str += evt[pos + 1];
-        region.len = static_cast<size_t>(evt[pos + 2]);
-        return region;
-    }
+
+    // auto convert to ConstBuffers
+    C4_ALWAYS_INLINE operator ConstBuffers const& () const noexcept { return reinterpret_cast<ConstBuffers const&>(*this); } // NOLINT
 };
 
 

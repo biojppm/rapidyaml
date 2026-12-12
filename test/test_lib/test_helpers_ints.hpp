@@ -110,6 +110,7 @@ C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
 struct TestBuffers : public ievt::Buffers
 {
     Callbacks callbacks;
+    Buffers unresolved;
     bool owned;
 
 public:
@@ -122,17 +123,22 @@ public:
                 evts = detail::destroy(evts, callbacks);
             if(arena.str)
                 arena = yml::detail::destroy(arena, callbacks);
+            if(unresolved.evts.ptr)
+                unresolved.evts = detail::destroy(unresolved.evts, callbacks);
+            if(unresolved.arena.str)
+                unresolved.arena = yml::detail::destroy(unresolved.arena, callbacks);
         }
         evts = {};
         src = {};
         arena = {};
+        unresolved = {};
         owned = false;
     }
     ~TestBuffers() noexcept
     {
         destroy();
     }
-    TestBuffers() noexcept : ievt::Buffers(), callbacks(get_callbacks()), owned(false) {}
+    TestBuffers() noexcept : ievt::Buffers(), callbacks(get_callbacks()), unresolved(), owned(false) {}
     TestBuffers(TestBuffers &&that) noexcept { mv_(&that); }
     TestBuffers(TestBuffers const&) = delete;
     TestBuffers& operator= (TestBuffers &&that) noexcept { if(&that != this) { destroy(); mv_(&that); } return *this; }
@@ -141,6 +147,7 @@ public:
     void mv_(TestBuffers* that) noexcept
     {
         this->ievt::Buffers::operator=(*that);
+        unresolved = that->unresolved;
         callbacks = that->callbacks;
         owned = that->owned;
         that->owned = false;
@@ -153,6 +160,7 @@ public:
         src = that.src;
         evts = detail::resize(evts, that.evts.len, that.callbacks);
         arena = yml::detail::resize(arena, that.arena.len, that.callbacks);
+        unresolved = that.unresolved;
         callbacks = that.callbacks;
         owned = true;
     }
@@ -222,10 +230,33 @@ public:
 
 public:
 
+    void prepare_resolve_()
+    {
+        unresolved.Buffers::operator=(*this);
+        evts = {};
+    }
+    void resolve_resize(ResolveOptions const& opts={}, ResolveParams const& params={})
+    {
+        prepare_resolve_();
+        ievt::ReferenceResolver res;
+        res.resolve_resize(unresolved, &evts, opts, params);
+    }
+    void resolve_noresize(ResolveOptions const& opts={}, ResolveParams const& params={})
+    {
+        prepare_resolve_();
+        ievt::ReferenceResolver res;
+        evt_size sz1 = res.resolve_noresize(unresolved, evts, opts, params);
+        evts = detail::resize(evts, sz1, callbacks);
+        evt_size sz2 = res.resolve_noresize_retry(evts);
+        EXPECT_EQ(sz1, sz2);
+    }
+    template<bool resize_buffers>
     void resolve(ResolveOptions const& opts={}, ResolveParams const& params={})
     {
-        ievt::ReferenceResolver res;
-        res.resolve_resize(this, opts, params);
+        if(resize_buffers)
+            resolve_resize(opts, params);
+        else
+            resolve_noresize(opts, params);
     }
 
 public:

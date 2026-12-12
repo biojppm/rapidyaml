@@ -113,6 +113,54 @@ C4_ALWAYS_INLINE KnownKeys::count_type getpos(KnownKeys::Entry const& kk) noexce
 }
 
 
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+struct Keymaps
+{
+    Keymaps();
+    ~Keymaps() noexcept;
+    Keymaps(Keymaps &&) = default;
+    Keymaps(Keymaps const&) = delete;
+    Keymaps& operator=(Keymaps &&) = default;
+    Keymaps& operator=(Keymaps const&) = delete;
+
+public:
+
+    KnownKeys& push(Callbacks const& cb)
+    {
+        if C4_LIKELY (m_num_actv < m_num_cted)
+            return m_ptr[m_num_actv++];
+        grow_(cb);
+        RYML_ASSERT_BASIC_CB_(cb, m_num_actv < m_num_cted);
+        return m_ptr[m_num_actv++];
+    }
+    void pop(KnownKeys const& kk)
+    {
+        RYML_ASSERT_BASIC_CB_(kk.m_known_keys.m_arr.m_callbacks, m_num_actv > 0);
+        RYML_ASSERT_BASIC_CB_(kk.m_known_keys.m_arr.m_callbacks, m_num_actv <= m_num_cted);
+        RYML_ASSERT_BASIC_CB_(kk.m_known_keys.m_arr.m_callbacks, &kk == &m_ptr[m_num_actv - 1]);
+        --m_num_actv; (void)kk;
+    }
+    void clear()
+    {
+        m_num_actv = 0;
+    }
+
+private:
+
+    void grow_(Callbacks const& cb);
+    void destroy_();
+
+public:
+
+    KnownKeys *m_ptr;
+    int        m_num_actv; ///< number of active objects
+    int        m_num_cted; ///< number of constructed objects
+    int        m_cap;      ///< buffer size
+};
+
 } // namespace detail
 } // namespace yml
 } // namespace c4

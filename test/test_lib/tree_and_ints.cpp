@@ -13,16 +13,21 @@
 namespace c4 {
 namespace yml {
 
-TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts)
+TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts, int flags_)
     : tree()
     , ints()
     , src_ints()
+    , flags(flags_)
 {
-    parse(src, opts);
+    parse(src, opts, flags);
 }
-void TreeAndInts::parse(csubstr src, ParserOptions const& opts)
+void TreeAndInts::parse(csubstr src, ParserOptions const& opts, int flags_)
 {
-    parse_in_arena(src, &tree, opts);
+    flags = flags_;
+    if(!(flags & HAS_CONTAINER_KEYS))
+    {
+        parse_in_arena(src, &tree, opts);
+    }
     src_ints.assign(src.str, src.len);
     parse_ints(src_ints, &ints, opts);
 }
@@ -97,7 +102,7 @@ void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams 
         return;
     }
     RYML_EXPECT_ERROR(check_success([&]{
-        ints.resolve(opts, params);
+        ints.resolve_resize(opts, params);
     }));
     if(!testing::Test::HasFailure())
     {
@@ -109,7 +114,8 @@ void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams 
 }
 void test_resolve(TreeAndInts &ti, ResolveOptions const& opts, ResolveParams const& params)
 {
-    test_resolve_tree(ti.tree, opts, params);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_resolve_tree(ti.tree, opts, params);
     test_resolve_ints(ti.ints, opts, params);
 }
 
@@ -131,7 +137,7 @@ void test_resolve_err_ints(IntBufs &ints, ResolveOptions const& opts, ResolvePar
     SCOPED_TRACE("test_resolve_err_ints");
     bool failed = false;
     RYML_EXPECT_ERROR(check_error_basic([&]{
-        ints.resolve(opts, params);
+        ints.resolve_resize(opts, params);
         // if we reach this, it's a failure
         failed = true;
     }));
@@ -140,7 +146,8 @@ void test_resolve_err_ints(IntBufs &ints, ResolveOptions const& opts, ResolvePar
 }
 void test_resolve_err(TreeAndInts &ti, ResolveOptions const& opts, ResolveParams const& params)
 {
-    test_resolve_err_tree(ti.tree, opts, params);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_resolve_err_tree(ti.tree, opts, params);
     test_resolve_err_ints(ti.ints, opts, params);
 }
 
@@ -211,11 +218,17 @@ void test_emit_yaml(ConstNodeRef n, IntBufsCR ints, extra::ievt::evt_size pos, E
 }
 void test_emit_yaml(TreeAndInts const& ti, std::string const& expected, EmitOptions const& opts)
 {
-    test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    else
+        test_emit_yaml_ints(ti.ints, 0, expected, opts);
 }
 void test_emit_yaml(TreeAndInts const& ti, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    else
+        test_emit_yaml_ints(ti.ints, 0, expected, opts);
 }
 
 
@@ -278,11 +291,17 @@ void test_emit_json(ConstNodeRef n, IntBufsCR ints, extra::ievt::evt_size pos, E
 }
 void test_emit_json(TreeAndInts const& ti, std::string const& expected, EmitOptions const& opts)
 {
-    test_emit_json(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_json(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    else
+        test_emit_json_ints(ti.ints, 0, expected, opts);
 }
 void test_emit_json(TreeAndInts const& ti, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_json(ti.tree.rootref(), ti.ints, 0, opts, expected);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_json(ti.tree.rootref(), ti.ints, 0, opts, expected);
+    else
+        test_emit_json_ints(ti.ints, 0, expected, opts);
 }
 
 
@@ -360,7 +379,10 @@ void test_emit_error_json(NodeRef n, IntBufsCR ints, EmitOptions const& opts)
 }
 void test_emit_error_json(TreeAndInts & ti, EmitOptions const& opts)
 {
-    test_emit_error_json(ti.tree.rootref(), ti.ints, 0, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_error_json(ti.tree.rootref(), ti.ints, 0, opts);
+    else
+        test_emit_error_json_ints(ti.ints, 0, opts);
 }
 
 

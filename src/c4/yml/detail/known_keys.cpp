@@ -245,6 +245,57 @@ auto KnownKeys::first_bad_key() const noexcept
     return nullptr;
 }
 
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+Keymaps::Keymaps()
+    : m_ptr()
+    , m_num_actv()
+    , m_num_cted()
+    , m_cap()
+{
+}
+
+Keymaps::~Keymaps() noexcept
+{
+    destroy_();
+}
+
+void Keymaps::grow_(Callbacks const& cb)
+{
+    C4_SUPPRESS_WARNING_GCC_CLANG_WITH_PUSH("-Wold-style-cast")
+    if C4_LIKELY (m_num_cted < m_cap)
+    {
+        new ((void*)&m_ptr[m_num_cted++]) KnownKeys(cb); // NOLINT
+        return;
+    }
+    int next = (m_cap * 3) / 2; // don't grow too quick
+    next = next > 4 ? next : 4;
+    KnownKeys *tmp = RYML_CB_ALLOC_HINT_(cb, KnownKeys, (size_t)(next), m_ptr);
+    if(m_ptr)
+    {
+        for(int i = 0; i < m_num_cted; ++i)
+            new (&tmp[i]) KnownKeys(std::move(m_ptr[i]));
+        RYML_CB_FREE_(cb, m_ptr, KnownKeys, (size_t)m_cap);
+    }
+    m_ptr = tmp;
+    m_cap = next;
+    new ((void*)&m_ptr[m_num_cted++]) KnownKeys(cb); // NOLINT
+    C4_SUPPRESS_WARNING_GCC_CLANG_POP
+}
+
+void Keymaps::destroy_()
+{
+    for(int i = 0; i < m_num_cted; ++i)
+        m_ptr[i].~KnownKeys();
+    m_ptr = nullptr;
+    m_num_actv = 0;
+    m_num_cted = 0;
+    m_cap = 0;
+}
+
 } // namespace detail
 } // namespace yml
 } // namespace c4

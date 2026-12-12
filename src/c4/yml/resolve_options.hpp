@@ -38,6 +38,7 @@ private:
         MERGE_ALWAYS = 1u << 8u,
         ERR_ON_REPEATED_KEYS_ORIGINAL = 1u << 9u|MERGE_ALWAYS,
         ERR_ON_REPEATED_KEYS_MERGEDIN = 1u << 10u,
+        IEVT_FULL_COPY = 1u << 11u,
         DEFAULT_FLAGS = CLEAR_ANCHORS|PRIORITY_ORIGINAL,
     } Flags_e;
 
@@ -98,7 +99,7 @@ public:
      *
      */
 
-    ResolveOptions& clear_anchors(bool clear) noexcept { set_flag_(clear, CLEAR_ANCHORS); return *this; }
+    ResolveOptions& clear_anchors(bool enabled) noexcept { set_flag_(enabled, CLEAR_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool clear_anchors() const noexcept { return (m_flags & CLEAR_ANCHORS) != 0; }
 
     /** @} */
@@ -118,7 +119,7 @@ public:
      *
      */
 
-    ResolveOptions& keep_repeated_keys(bool clear) noexcept { set_flag_(clear, KEEP_REPEATED_KEYS); return *this; }
+    ResolveOptions& keep_repeated_keys(bool enabled) noexcept { set_flag_(enabled, KEEP_REPEATED_KEYS); return *this; }
     C4_ALWAYS_INLINE bool keep_repeated_keys() const noexcept { return (m_flags & KEEP_REPEATED_KEYS) != 0; }
 
     /** @} */
@@ -134,10 +135,10 @@ public:
      *
      */
 
-    ResolveOptions& err_on_repeated_keys_original(bool clear) noexcept { set_flag_(clear, ERR_ON_REPEATED_KEYS_ORIGINAL); return *this; }
+    ResolveOptions& err_on_repeated_keys_original(bool enabled) noexcept { set_flag_(enabled, ERR_ON_REPEATED_KEYS_ORIGINAL); return *this; }
     C4_ALWAYS_INLINE bool err_on_repeated_keys_original() const noexcept { return (m_flags & ERR_ON_REPEATED_KEYS_ORIGINAL) == ERR_ON_REPEATED_KEYS_ORIGINAL; }
 
-    ResolveOptions& err_on_repeated_keys_mergedin(bool clear) noexcept { set_flag_(clear, ERR_ON_REPEATED_KEYS_MERGEDIN); return *this; }
+    ResolveOptions& err_on_repeated_keys_mergedin(bool enabled) noexcept { set_flag_(enabled, ERR_ON_REPEATED_KEYS_MERGEDIN); return *this; }
     C4_ALWAYS_INLINE bool err_on_repeated_keys_mergedin() const noexcept { return (m_flags & ERR_ON_REPEATED_KEYS_MERGEDIN) != 0; }
 
     /** @} */
@@ -160,7 +161,7 @@ public:
      *
      */
 
-    ResolveOptions& merge_always(bool clear) noexcept { set_flag_(clear, MERGE_ALWAYS); return *this; }
+    ResolveOptions& merge_always(bool enabled) noexcept { set_flag_(enabled, MERGE_ALWAYS); return *this; }
     C4_ALWAYS_INLINE bool merge_always() const noexcept { return (m_flags & MERGE_ALWAYS) != 0; }
 
     /** @} */
@@ -227,7 +228,7 @@ public:
      *
      */
 
-    ResolveOptions& whole_scope(bool clear) noexcept { set_flag_(clear, WHOLE_SCOPE); return *this; }
+    ResolveOptions& whole_scope(bool enabled) noexcept { set_flag_(enabled, WHOLE_SCOPE); return *this; }
     C4_ALWAYS_INLINE bool whole_scope() const noexcept { return (m_flags & WHOLE_SCOPE) != 0; }
 
     /** @} */
@@ -244,7 +245,7 @@ public:
      *
      */
 
-    ResolveOptions& ignore_missing_anchors(bool clear) noexcept { set_flag_(clear, IGNORE_MISSING_ANCHORS); return *this; }
+    ResolveOptions& ignore_missing_anchors(bool enabled) noexcept { set_flag_(enabled, IGNORE_MISSING_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool ignore_missing_anchors() const noexcept { return (m_flags & IGNORE_MISSING_ANCHORS) != 0; }
 
     /** @} */
@@ -253,16 +254,36 @@ public:
 
     /** @name extension: accept_multiple_anchors
      *
-     * Controls whether multiple anchors are accepted. When set to
-     * true, no error is reported when multiple anchors are found, and
-     * ryml will pick the closest anchor. Defaults to false.
+     * Controls whether multiple anchors with the same name are
+     * accepted. When set to true, no error is reported when multiple
+     * anchors are found, and ryml will pick the closest anchor
+     * (according to the whole_scope setting). Defaults to false.
      *
      * @{
      *
      */
 
-    ResolveOptions& accept_multiple_anchors(bool clear) noexcept { set_flag_(clear, ACCEPT_MULTIPLE_ANCHORS); return *this; }
+    ResolveOptions& accept_multiple_anchors(bool enabled) noexcept { set_flag_(enabled, ACCEPT_MULTIPLE_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool accept_multiple_anchors() const noexcept { return (m_flags & ACCEPT_MULTIPLE_ANCHORS) != 0; }
+
+    /** @} */
+
+public:
+
+    /** @name ievt: always do a full copy of aliased elements
+     *
+     * Sets the integer event @ref extra::ievt::IntsReferenceResolver
+     * to always copy aliased elements to the destination buffer,
+     * instead of using @ref extra::ievt::RREF elements pointing
+     * elsewhere in the destination buffer. Defaults to false, meaning
+     * to employ @ref extra::ievt::RREF elements whenever possible.
+     *
+     * @{
+     *
+     */
+
+    ResolveOptions& ievt_full_copy(bool clear) noexcept { set_flag_(clear, IEVT_FULL_COPY); return *this; }
+    C4_ALWAYS_INLINE bool ievt_full_copy() const noexcept { return (m_flags & IEVT_FULL_COPY) != 0; }
 
     /** @} */
 

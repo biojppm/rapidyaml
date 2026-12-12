@@ -128,9 +128,13 @@ id_type ReferenceResolver::insert_merge_node_(id_type dst_map, id_type ref_node,
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, anchor, m_tree, ref_node); // this must have been checked before
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(anchor->node), m_tree, anchor->node);
     check_size_limit_(anchor->node);
-    id_type last_inserted = m_tree->duplicate_children(anchor->node, dst_map, after);
+    for(id_type ch = m_tree->first_child(anchor->node); ch != NONE; ch = m_tree->next_sibling(ch))
+    {
+        after = m_tree->duplicate(ch, dst_map, after);
+        remove_anchors_tree_only_(after);
+    }
     grow_branch_size_mem_();
-    return last_inserted;
+    return after;
     C4_SUPPRESS_WARNING_POP
 }
 
@@ -536,7 +540,7 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !m_tree->is_ancestor(ref_node, anchor.node), m_tree, anchor.node);
         check_size_limit_(anchor.node);
         const type_bits next = (m_tree->type(ref_node).m_bits & ~(VAL_STYLE|CONTAINER_STYLE|VAL|VALREF))
-            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP));
+            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP|VALTAG));
         m_tree->duplicate_contents(anchor.node, ref_node);
         m_tree->_p(ref_node)->m_type = next;
         grow_branch_size_mem_();
@@ -551,8 +555,12 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         static_assert((KEY_STYLE << 1u) == (VAL_STYLE), "bad flags");
         m_tree->_p(ref_node)->m_val.scalar = m_tree->key(anchor.node);
         m_tree->_add_flags(ref_node, VAL | (existing_style_flags << 1u));
+        if(aty.has_key_tag())
+            m_tree->set_val_tag(ref_node, m_tree->key_tag(anchor.node));
     }
     m_tree->_rem_flags(ref_node, VALREF);
+    for(id_type ch = m_tree->first_child(ref_node); ch != NONE; ch = m_tree->next_sibling(ch))
+        remove_anchors_tree_only_(ch);
 }
 
 void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anchor) // NOLINT(*-member-function-const)
@@ -569,6 +577,8 @@ void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anch
             static_assert((VAL_STYLE >> 1u) == (KEY_STYLE), "bad flags");
             m_tree->_add_flags(ref_node, KEY | (existing_style_flags >> 1u));
             m_tree->_p(ref_node)->m_key.scalar = m_tree->val(anchor.node);
+            if(aty.has_val_tag())
+                m_tree->set_key_tag(ref_node, m_tree->val_tag(anchor.node));
         }
         else
         {
@@ -578,6 +588,8 @@ void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anch
             // keys cannot be containers, so don't inherit container flags
             const type_bits existing_style_flags = KEY_STYLE & aty.m_bits;
             m_tree->_add_flags(ref_node, KEY | existing_style_flags);
+            if(aty.has_key_tag())
+                m_tree->set_key_tag(ref_node, m_tree->key_tag(anchor.node));
         }
         m_tree->_rem_flags(ref_node, KEYREF);
     }
