@@ -187,8 +187,8 @@ void TestCaseNode::compare(yml::ConstNodeRef const& actual, bool ignore_quote) c
     }
     else
     {
-        // the type() method masks the type, and thus tag flags are omitted on its return value
-        RYML_COMPARE_NODE_TYPE(actual.get()->m_type, this->type, ==, EQ);
+        const auto *refnode = this;
+        RYML_COMPARE_NODE_TYPE(actual.get()->m_type, refnode->type, ==, EQ);
     }
 
     EXPECT_EQ(actual.num_children(), children.size());

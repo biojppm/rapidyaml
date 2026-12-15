@@ -55,13 +55,13 @@ inline void destroy_ints(extra::ievt::Buffers *ints)
     ints->src = {};
     ints->arena = {};
 }
-inline size_t emit_ints(EmitType_e is_yaml, extra::ievt::Buffers const& ints, substr buf, bool error_on_excess)
+inline size_t emit_ints(EmitType_e is_yaml, extra::ievt::ConstBuffers const& ints, substr buf, bool error_on_excess)
 {
     extra::ievt::EmitterInts<WriterBuf> em(EmitOptions{}, buf);
     em.emit_as(is_yaml, ints.evts.ptr, ints.evts.len, 0, ints.src, ints.arena);
     return em.get_result(error_on_excess).len;
 }
-inline void emit_ints(EmitType_e is_yaml, extra::ievt::Buffers const& ints, std::string *dst)
+inline void emit_ints(EmitType_e is_yaml, extra::ievt::ConstBuffers const& ints, std::string *dst)
 {
     dst->resize(ints.src.len);
     size_t sz = emit_ints(is_yaml, ints, to_substr(*dst), /*err_on_excess*/false);
@@ -81,14 +81,16 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
     _if_dbg(dbg_printf_("in[{}]: [{}]~~~\n{}\n~~~\n", case_number, src.len, src); fflush(NULL));
     C4_UNUSED(case_number);
     set_callbacks(create_custom_callbacks());
+    namespace xievt = extra::ievt;
     HandlerInts<resize_buffers> handler{};
     ParserInts<resize_buffers> parser(&handler);
-    extra::ievt::ReferenceResolver resolver;
-    extra::ievt::Buffers ints{};
+    xievt::ReferenceResolver resolver;
+    xievt::Buffers parsed{};
+    xievt::evtbuf resolved{};
     std::string srcbuf;
     std::string emitted;
-    init_src(&ints, &srcbuf, src);
-    auto doemit = [&]{
+    init_src(&parsed, &srcbuf, src);
+    auto doemit = [&](xievt::ConstBuffers const& ints){
         emit_ints(is_yaml, ints, &emitted);
         _if_dbg(dbg_printf_("emitted[{}]: [{}]~~~\n{}\n~~~\n", case_number, emitted.size(), to_csubstr(emitted)); fflush(NULL));
         C4_DONT_OPTIMIZE(emitted);
@@ -96,43 +98,61 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
     int status = 0;
     C4_IF_EXCEPTIONS_(try, if(setjmp(jmp_env) == 0))
     {
-        handler.reset(ints); // start with empty buffers
+        handler.reset(parsed); // start with empty buffers
+        fn_parse(parser, parsed.src);
         if C4_IF_CONSTEXPR (resize_buffers)
         {
-            fn_parse(parser, ints.src);
             ASSERT_FUZZ(handler.fits_buffers());
-            handler.get_buffers(&ints, /*transfer_ownership*/true);
-            dbg_prints_(ints);
-            doemit();
-            resolver.resolve_resize(&ints);
-            dbg_prints_(ints);
-            doemit();
+            handler.get_buffers(&parsed, /*transfer_ownership*/true);
         }
         else
         {
-            fn_parse(parser, ints.src);
             if(!handler.fits_buffers())
             {
-                init_src(&ints, &srcbuf, src);
-                resize_bufs(&ints, handler);
-                handler.reset(ints);
-                fn_parse(parser, ints.src);
+                resize_bufs(&parsed, handler);
+                init_src(&parsed, &srcbuf, src);
+                handler.reset(parsed);
+                fn_parse(parser, parsed.src);
                 ASSERT_FUZZ(handler.fits_buffers());
+                parsed.evts.len = handler.required_size_events();
+                ASSERT_FUZZ(parsed.evts.len <= parsed.evts.cap);
             }
-            dbg_prints_(ints);
-            doemit();
-            //resolver.resolve_noresize(&ints);
-            //dbg_prints_(ints);
-            //doemit();
-            //emit_ints(is_yaml, ints, &emitted);
         }
+        dbg_prints_(parsed);
+        doemit(parsed);
+        // now resolve
+        if C4_IF_CONSTEXPR (resize_buffers)
+        {
+            xievt::evt_size sz = resolver.resolve_resize(parsed, &resolved);
+            ASSERT_FUZZ(sz == resolved.len);
+        }
+        else
+        {
+            xievt::evt_size sz = resolver.resolve_noresize(parsed, resolved);
+            xievt::evt_size req = resolver.required_capacity_dst();
+            if(sz && sz < req)
+            {
+                resolved = xievt::detail::resize(resolved, req, get_callbacks());
+                xievt::evt_size szretry = resolver.resolve_noresize_retry(resolved);
+                ASSERT_FUZZ(sz == szretry);
+                ASSERT_FUZZ(req == resolver.required_capacity_dst());
+                ASSERT_FUZZ(szretry < req);
+            }
+            resolved.len = sz;
+        }
+        xievt::Buffers rbufs{resolved, parsed.src, parsed.arena};
+        dbg_prints_(rbufs);
+        doemit(rbufs);
+        if(resolved.ptr == parsed.evts.ptr)
+            resolved = {};
     }
     C4_IF_EXCEPTIONS_(catch(std::exception const&), else)  // if an exception leaks from here, it is likely because of a greedy noexcept
     {
         _if_dbg(fprintf(stdout, "err\n"); fflush(NULL));
         status = 1;
     }
-    destroy_ints(&ints);
+    destroy_ints(&parsed);
+    destroy_ints(&resolved);
     return status;
 }
 } // namespace detail

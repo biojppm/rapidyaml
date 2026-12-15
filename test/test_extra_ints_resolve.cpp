@@ -12,6 +12,40 @@ namespace extra {
 
 namespace {
 
+
+#define test_ints_emit_with_zeros(...) SCOPED_CALL(test_ints_resolve_with_zeros_, (__VA_ARGS__))
+C4_NO_INLINE
+void test_ints_emit_with_zeros_(ievt::TestBuffers const& buf,
+                                std::string const& expected_yaml,
+                                std::string const& expected_json)
+{
+    std::vector<ievt::evt_bits> evts;
+    ievt::evt_size maxzeros = 25;
+    evts.reserve((size_t)(buf.evts.len * maxzeros));// NOLINT
+    std::string actual_yaml;
+    std::string actual_json;
+    ievt::TestBuffers with_zeros;
+    for(ievt::evt_size nz = 1; nz < maxzeros; nz += 5)
+    {
+        RYML_TRACE_FMT("nz={}", nz);
+        with_zeros.interpolate_zeros(buf, nz, &evts);
+        // test the emitted yaml/json
+        with_zeros.emitrs_yaml(&actual_yaml);
+        EXPECT_EQ(expected_yaml, actual_yaml);
+        if(!expected_json.empty())
+        {
+            with_zeros.emitrs_json(&actual_json);
+            EXPECT_EQ(expected_json, actual_json);
+        }
+        if(testing::Test::HasFailure())
+        {
+            with_zeros.print();
+            return;
+        }
+    }
+}
+
+
 #define test_ints_resolve(...) SCOPED_CALL(test_ints_resolve_, (__VA_ARGS__))
 C4_NO_INLINE
 void test_ints_resolve_(std::string & src,
@@ -55,9 +89,9 @@ void test_ints_resolve_(std::string & src,
             SCOPED_CALL(actual.test_compare, (expected));
         if(testing::Test::HasFailure())
         {
-            printf("--------------\nexpected:");
+            printf("--------------\nexpected:\n");
             expected.print();
-            printf("--------------\nactual:");
+            printf("--------------\nactual:\n");
             actual.print();
             return;
         }
@@ -102,11 +136,12 @@ void test_ints_resolve_(std::string & src,
                 return;
             }
         }
+        test_ints_emit_with_zeros_(actual, emitted_yaml, emitted_json);
     }
     if(expect_resolve_error)
     {
         RYML_EXPECT_ERROR(check_error_basic([&]{
-            actual.resolve();
+            actual.resolve_resize();
         }));
     }
     else
@@ -124,7 +159,7 @@ void test_ints_resolve_(std::string & src,
         if(exp)
             expected = mkevts(actual, evts_resolved);
         RYML_EXPECT_ERROR(check_success([&]{
-            actual.resolve();
+            actual.resolve_resize();
         }));
         if(exp)
             SCOPED_CALL(expected.test_invariants, ());
@@ -135,10 +170,10 @@ void test_ints_resolve_(std::string & src,
         {
             if(exp)
             {
-                printf("--------------\nexpected:");
+                printf("--------------\nexpected:\n");
                 expected.print();
             }
-            printf("--------------\nactual:");
+            printf("--------------\nactual:\n");
             actual.print();
             return;
         }
@@ -163,6 +198,7 @@ void test_ints_resolve_(std::string & src,
                 EXPECT_EQ(expect_resolved_emitted, actual_resolved_emitted);
             }
         }
+        test_ints_emit_with_zeros_(actual, resolved_yaml, resolved_json);
         if(testing::Test::HasFailure())
         {
             actual.print();
@@ -220,7 +256,7 @@ TEST(ints_resolve, empty)
     ievt::TestBuffers ints;
     ASSERT_EQ(ints.evts.ptr, nullptr);
     ASSERT_EQ(ints.evts.len, 0);
-    ints.resolve();
+    ints.resolve_resize();
     ASSERT_EQ(ints.evts.ptr, nullptr);
     ASSERT_EQ(ints.evts.len, 0);
 }
@@ -278,6 +314,73 @@ TEST(ints_resolve, 0_err_missing_anchor)
     test_ints_resolve(src, src, json, evts_expected);
 }
 
+TEST(ints_resolve, resize_keymaps)
+{
+    // nest merges enough to cause a keymap resize
+    using namespace ievt;
+    std::string src = ""
+        "map: &m\n"
+        "  a: 0\n"
+        "  b: 1\n"
+        "  c: d\n"
+        "0:\n"
+        "  a: a0\n"
+        "  <<: *m\n"
+        "  1:\n"
+        "    a: a1\n"
+        "    <<: *m\n"
+        "    2:\n"
+        "      a: a2\n"
+        "      <<: *m\n"
+        "      3:\n"
+        "        a: a3\n"
+        "        <<: *m\n"
+        "        4:\n"
+        "          a: a4\n"
+        "          <<: *m\n"
+        "          5:\n"
+        "            a: a5\n"
+        "            <<: *m\n"
+        "            5:\n"
+        "              a: a6\n"
+        "              <<: *m\n"
+        "";
+    std::string resolved = ""
+        "map:\n"
+        "  a: 0\n"
+        "  b: 1\n"
+        "  c: d\n"
+        "0:\n"
+        "  a: a0\n"
+        "  b: 1\n"
+        "  c: d\n"
+        "  1:\n"
+        "    a: a1\n"
+        "    b: 1\n"
+        "    c: d\n"
+        "    2:\n"
+        "      a: a2\n"
+        "      b: 1\n"
+        "      c: d\n"
+        "      3:\n"
+        "        a: a3\n"
+        "        b: 1\n"
+        "        c: d\n"
+        "        4:\n"
+        "          a: a4\n"
+        "          b: 1\n"
+        "          c: d\n"
+        "          5:\n"
+        "            a: a5\n"
+        "            b: 1\n"
+        "            c: d\n"
+        "            5:\n"
+        "              a: a6\n"
+        "              b: 1\n"
+        "              c: d\n"
+        "";
+    test_ints_resolve_(src, src, "", resolved, "");
+}
 
 TEST(ints_resolve, 0_billion_laughs)
 {
@@ -336,45 +439,59 @@ TEST(ints_resolve, 0_billion_laughs)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 0,2, /*l0*/
-        /*[4][6]*/       PEX2, 0,0, /*l0*/
-        /*[5][9]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[6][10]*/         VAL_|SCLR|PLAI, 9,1, /*x*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 11,1, /*x*/
-        /*[8][16]*/       ESEQ|PEX2,
-        /*[9][17]*/       KEY_|SCLR|PLAI, 14,2, /*l1*/
-        /*[10][20]*/       PEX2, 0,0, /*l1*/
-        /*[11][23]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[12][24]*/         RREF, 9,17, /*l0*/
-        /*[13][27]*/         RREF|PEX2, 9,17, /*l0*/
-        /*[14][30]*/       ESEQ|PEX2,
-        /*[15][31]*/       KEY_|SCLR|PLAI, 32,2, /*l2*/
-        /*[16][34]*/       PEX2, 0,0, /*l2*/
-        /*[17][37]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[18][38]*/         RREF, 23,31, /*l1*/
-        /*[19][41]*/         RREF|PEX2, 23,31, /*l1*/
-        /*[20][44]*/       ESEQ|PEX2,
-        /*[21][45]*/     EMAP,
-        /*[22][46]*/   EDOC,
-        /*[23][47]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 0,2,/*l0*/
+        /*[4][6]*/       VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[5][7]*/         VAL_|SCLR|PLAI, 9,1,/*x*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 11,1,/*x*/
+        /*[7][13]*/       ESEQ|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 14,2,/*l1*/
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[10][18]*/         VAL_|BSEQ|FLOW|FSL_,
+        /*[11][19]*/           RREF,7,13,
+        /*[12][22]*/         ESEQ|PEX2,
+        /*[13][23]*/         VAL_|BSEQ|FLOW|FSL_,
+        /*[14][24]*/           RREF,7,13,
+        /*[15][27]*/         ESEQ|PEX2,
+        /*[16][28]*/       ESEQ,
+        /*[17][29]*/       KEY_|SCLR|PLAI, 32,2,/*l2*/
+        /*[18][32]*/       VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[19][33]*/         VAL_|BSEQ|FLOW|FSL_,
+        /*[20][34]*/           RREF,18,28,
+        /*[21][37]*/         ESEQ|PEX2,
+        /*[22][38]*/         VAL_|BSEQ|FLOW|FSL_,
+        /*[23][39]*/           RREF,18,28,
+        /*[24][42]*/         ESEQ|PEX2,
+        /*[25][43]*/       ESEQ,
+        /*[26][44]*/     EMAP,
+        /*[27][45]*/   EDOC,
+        /*[28][46]*/ ESTR,
     };
     const evt_size pos[] = {
         0,1,2,3,6,9,10,13,16,17,20,23,24,27,30,31,34,37,38,41,44,45,46,47,
     };
     const evt_size pos_resolved[] = {
-        0,1,2,3,6,7,8,9,10,13,16,17,20,21,22,23,/*rref@24*/
-                      9,10,13,16,/*rref@27*/
-                      9,10,13,16,
-                      30,31,34,35,36,37,/*rref@38*/
-                      23,/*rref@24*/
-                      9,10,13,16,/*rref@27*/
-                      9,10,13,16,
-                      30,
-                      23,/*rref@24*/
-                      9,10,13,16,/*rref@27*/
-                      9,10,13,16,
-                      30,
-                      44,45,46,47,};
+        0, 1, 2, 3, 6, 7, 10, 13, 14, 17, 18,
+          //rref@19: RREF,7,13,
+          7,10,
+        22,23,
+          //rref@24: RREF,7,13,
+          7,10,
+        27,28,29,32,33,
+          //rref@34 RREF,18,28,
+          18,
+            7,10,//rref@19: RREF,7,13,
+          22,23,
+            7,10,//rref@24: RREF,7,13,
+          27,
+        37,38,
+          //rref@39 RREF,18,28,
+          18,
+            7,10,//rref@19: RREF,7,13,
+          22,23,
+            7,10,//rref@24: RREF,7,13,
+          27,
+        42,43,44,45,46,
+    };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos, pos_resolved);
 }
 
@@ -397,18 +514,17 @@ TEST(ints_resolve, 1_to_scalar_seq_block)
         ESTR,
     };
     const evt_bits evts_resolved[] = {
-        BSTR,
-        BDOC,
-        VAL_|BSEQ,
-        0, 0, 0,
-        VAL_|SCLR|PLAI,  7, 3,
-        VAL_|SCLR|PLAI|PEX2,  7, 3, // this was resolved
-        ESEQ|PEX2,
-        EDOC,
-        ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ,
+        /*[3][3]*/       VAL_|SCLR|PLAI, 7,3,/*foo*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 7,3,/*foo*/
+        /*[5][9]*/     ESEQ|PEX2,
+        /*[6][10]*/   EDOC,
+        /*[7][11]*/ ESTR,
     };
     const evt_size pos[] = {0,1,2,3,6,9,12,13,14};
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,9,12,13,14};
+    const evt_size pos_resolved[] = {0,1,2,3,6,9,10,11};
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos, pos_resolved);
 }
 
@@ -431,18 +547,17 @@ TEST(ints_resolve, 1_to_scalar_seq_flow_ml)
         /*14*/ESTR,
     };
     const evt_bits evts_resolved[] = {
-        /*0*/BSTR,
-        /*1*/BDOC,
-        /*2*/VAL_|BSEQ|FLOW|FML1,
-        /*3*/0, 0, 0,
-        /*6*/VAL_|SCLR|PLAI,  9, 3,
-        /*9*/VAL_|SCLR|PLAI|PEX2,  9, 3, // this was resolved
-        /*12*/ESEQ|PEX2,
-        /*13*/EDOC,
-        /*14*/ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ|FLOW|FML1,
+        /*[3][3]*/       VAL_|SCLR|PLAI, 9,3,/*foo*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 9,3,/*foo*/
+        /*[5][9]*/     ESEQ|PEX2,
+        /*[6][10]*/   EDOC,
+        /*[7][11]*/ ESTR,
     };
     const evt_size pos[] = {0,1,2,3,6,9,12,13,14};
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,9,12,13,14};
+    const evt_size pos_resolved[] = {0,1,2,3,6,9,10,11};
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos, pos_resolved);
 }
 
@@ -465,18 +580,17 @@ TEST(ints_resolve, 1_to_scalar_seq_flow_sl)
         ESTR,
     };
     const evt_bits evts_resolved[] = {
-        BSTR,
-        BDOC,
-        VAL_|BSEQ|FLOW|FSL_,
-        0, 0, 0,
-        VAL_|SCLR|PLAI,  6, 3,
-        VAL_|SCLR|PLAI|PEX2,  6, 3, // this was resolved
-        ESEQ|PEX2,
-        EDOC,
-        ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ|FLOW|FSL_,
+        /*[3][3]*/       VAL_|SCLR|PLAI, 6,3,/*foo*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 6,3,/*foo*/
+        /*[5][9]*/     ESEQ|PEX2,
+        /*[6][10]*/   EDOC,
+        /*[7][11]*/ ESTR,
     };
     const evt_size pos[] = {0,1,2,3,6,9,12,13,14};
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,9,12,13,14};
+    const evt_size pos_resolved[] = {0,1,2,3,6,9,10,11};
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos, pos_resolved);
 }
 
@@ -505,23 +619,23 @@ TEST(ints_resolve, 2_to_container_seq_blck)
     };
     const evt_size pos[] = {0,1,2,3,6,7,10,13,16,19,20,23,24,25};
     const evt_bits evts_resolved[] = {
-        /* 0*/BSTR,
-        /* 1*/BDOC,
-        /* 2*/VAL_|BSEQ,
-        /* 3*/0, 0, 0,
-        /* 6*/VAL_|BSEQ|FLOW|FSL_,
-        /* 7*/VAL_|SCLR|PLAI,       8, 1,
-        /*10*/VAL_|SCLR|PLAI|PEX2, 10, 1,
-        /*13*/VAL_|SCLR|PLAI|PEX2, 12, 1,
-        /*16*/VAL_|SCLR|PLAI|PEX2, 14, 1,
-        /*19*/ESEQ|PEX2,
-        /*20*/RREF,            6,20, // this was resolved
-        /*23*/ESEQ|PEX2,
-        /*24*/EDOC,
-        /*25*/ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ,
+        /*[3][3]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[4][4]*/         VAL_|SCLR|PLAI, 8,1,/*0*/
+        /*[5][7]*/         VAL_|SCLR|PLAI|PEX2, 10,1,/*1*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 12,1,/*2*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 14,1,/*3*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         RREF,4,16,
+        /*[11][21]*/       ESEQ|PEX2,
+        /*[12][22]*/     ESEQ,
+        /*[13][23]*/   EDOC,
+        /*[14][24]*/ ESTR,
     };
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,7,10,13,16,19,6,7,10,13,16,19,23,24,25};
-    test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos, pos_resolved);
+    test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved, pos);
 }
 
 TEST(ints_resolve, 2_to_container_seq_flow_ml)
@@ -548,24 +662,24 @@ TEST(ints_resolve, 2_to_container_seq_flow_ml)
         /*25*/ESTR,
     };
     const evt_bits evts_resolved[] = {
-        /* 0*/BSTR,
-        /* 1*/BDOC,
-        /* 2*/VAL_|BSEQ|FLOW|FML1,
-        /* 3*/0, 0, 0,
-        /* 6*/VAL_|BSEQ|FLOW|FSL_,
-        /* 7*/VAL_|SCLR|PLAI,       8, 1,
-        /*10*/VAL_|SCLR|PLAI|PEX2, 10, 1,
-        /*13*/VAL_|SCLR|PLAI|PEX2, 12, 1,
-        /*16*/VAL_|SCLR|PLAI|PEX2, 14, 1,
-        /*19*/ESEQ|PEX2,
-        /*20*/RREF,            6,20, // this was resolved
-        /*23*/ESEQ|PEX2,
-        /*24*/EDOC,
-        /*25*/ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ|FLOW|FML1,
+        /*[3][3]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[4][4]*/         VAL_|SCLR|PLAI, 8,1,/*0*/
+        /*[5][7]*/         VAL_|SCLR|PLAI|PEX2, 10,1,/*1*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 12,1,/*2*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 14,1,/*3*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         RREF,4,16,
+        /*[11][21]*/       ESEQ|PEX2,
+        /*[12][22]*/     ESEQ,
+        /*[13][23]*/   EDOC,
+        /*[14][24]*/ ESTR,
     };
     const evt_size pos[] = {0,1,2,3,6,7,10,13,16,19,20,23,24,25};
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,7,10,13,16,19,6,7,10,13,16,19,23,24,25};
-    test_ints_resolve(src, emitted, json, resolved, resolved, evts_expected, evts_resolved, pos, pos_resolved);
+    test_ints_resolve(src, emitted, json, resolved, resolved, evts_expected, evts_resolved, pos);
 }
 
 TEST(ints_resolve, 2_to_container_seq_flow_sl)
@@ -592,24 +706,24 @@ TEST(ints_resolve, 2_to_container_seq_flow_sl)
         /*25*/ESTR,
     };
     const evt_bits evts_resolved[] = {
-        /* 0*/BSTR,
-        /* 1*/BDOC,
-        /* 2*/VAL_|BSEQ|FLOW|FSL_,
-        /* 3*/0, 0, 0,
-        /* 6*/VAL_|BSEQ|FLOW|FSL_,
-        /* 7*/VAL_|SCLR|PLAI,       8, 1,
-        /*10*/VAL_|SCLR|PLAI|PEX2, 10, 1,
-        /*13*/VAL_|SCLR|PLAI|PEX2, 12, 1,
-        /*16*/VAL_|SCLR|PLAI|PEX2, 14, 1,
-        /*19*/ESEQ|PEX2,
-        /*20*/RREF,            6,20, // this was resolved
-        /*23*/ESEQ|PEX2,
-        /*24*/EDOC,
-        /*25*/ESTR,
+        /*[0][0]*/ BSTR,
+        /*[1][1]*/   BDOC,
+        /*[2][2]*/     VAL_|BSEQ|FLOW|FSL_,
+        /*[3][3]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[4][4]*/         VAL_|SCLR|PLAI, 8,1,/*0*/
+        /*[5][7]*/         VAL_|SCLR|PLAI|PEX2, 10,1,/*1*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 12,1,/*2*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 14,1,/*3*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         RREF,4,16,
+        /*[11][21]*/       ESEQ|PEX2,
+        /*[12][22]*/     ESEQ,
+        /*[13][23]*/   EDOC,
+        /*[14][24]*/ ESTR,
     };
     const evt_size pos[] = {0,1,2,3,6,7,10,13,16,19,20,23,24,25};
-    const evt_size pos_resolved[] = {0,1,2,3,4,5,6,7,10,13,16,19,6,7,10,13,16,19,23,24,25};
-    test_ints_resolve(src, emitted, json, resolved, resolved, evts_expected, evts_resolved, pos, pos_resolved);
+    test_ints_resolve(src, emitted, json, resolved, resolved, evts_expected, evts_resolved, pos);
 }
 
 
@@ -688,39 +802,41 @@ TEST(ints_resolve, 3_key_vs_seq)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
-        /*[3][3]*/       0,0,0,
-        /*[6][6]*/       KEY_|SCLR|PLAI, 11,3,/*key*/
-        /*[7][9]*/       PEX2,0,0,
-        /*[10][12]*/       VAL_|SCLR|PLAI, 27,3,/*val*/
-        /*[11][15]*/       PEX2,0,0,
-        /*[14][18]*/       KEY_|BSEQ|FLOW|FSL_,
-        /*[15][19]*/         VAL_|SCLR|PLAI, 40,1,/*a*/
-        /*[16][22]*/         VAL_|SCLR|PLAI|PEX2, 43,1,/*b*/
-        /*[17][25]*/       ESEQ|PEX2,
-        /*[18][26]*/       0,0,0,
-        /*[21][29]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[22][30]*/         VAL_|SCLR|PLAI, 56,1,/*c*/
-        /*[23][33]*/         VAL_|SCLR|PLAI|PEX2, 59,1,/*d*/
-        /*[24][36]*/       ESEQ|PEX2,
-        /*[25][37]*/       0,0,0,
-        /*[28][40]*/       KEY_|BMAP|FLOW|FSL_,
-        /*[29][41]*/         KEY_|SCLR|PLAI, 71,1,/*e*/
-        /*[30][44]*/         VAL_|SCLR|PLAI|PEX2, 74,1,/*f*/
-        /*[31][47]*/       EMAP|PEX2,
-        /*[32][48]*/       0,0,0,
-        /*[35][51]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[36][52]*/         KEY_|SCLR|PLAI, 87,1,/*g*/
-        /*[37][55]*/         VAL_|SCLR|PLAI|PEX2, 90,1,/*h*/
-        /*[38][58]*/       EMAP|PEX2,
-        /*[39][59]*/       KEY_|SCLR|PLAI, 27,3,/*val*/
-        /*[40][62]*/       VAL_|SCLR|PLAI|PEX2, 11,3,/*key*/
-        /*[41][65]*/       RREF|PEX2,29,37,
-        /*[42][68]*/       RREF|PEX2,18,26,
-        /*[43][71]*/       RREF|PEX2,51,59,
-        /*[44][74]*/       RREF|PEX2,40,48,
-        /*[45][77]*/     EMAP|PEX2,
-        /*[46][78]*/   EDOC,
-        /*[47][79]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 11,3,/*key*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 27,3,/*val*/
+        /*[5][9]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[6][10]*/         VAL_|SCLR|PLAI, 40,1,/*a*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 43,1,/*b*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         VAL_|SCLR|PLAI, 56,1,/*c*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 59,1,/*d*/
+        /*[12][24]*/       ESEQ|PEX2,
+        /*[13][25]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[14][26]*/         KEY_|SCLR|PLAI, 71,1,/*e*/
+        /*[15][29]*/         VAL_|SCLR|PLAI|PEX2, 74,1,/*f*/
+        /*[16][32]*/       EMAP|PEX2,
+        /*[17][33]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[18][34]*/         KEY_|SCLR|PLAI, 87,1,/*g*/
+        /*[19][37]*/         VAL_|SCLR|PLAI|PEX2, 90,1,/*h*/
+        /*[20][40]*/       EMAP|PEX2,
+        /*[21][41]*/       KEY_|SCLR|PLAI, 27,3,/*val*/
+        /*[22][44]*/       VAL_|SCLR|PLAI|PEX2, 11,3,/*key*/
+        /*[23][47]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[24][48]*/         RREF,18,24,
+        /*[25][51]*/       ESEQ|PEX2,
+        /*[26][52]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[27][53]*/         RREF,10,16,
+        /*[28][56]*/       ESEQ|PEX2,
+        /*[29][57]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[30][58]*/         RREF,34,40,
+        /*[31][61]*/       EMAP|PEX2,
+        /*[32][62]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[33][63]*/         RREF,26,32,
+        /*[34][66]*/       EMAP|PEX2,
+        /*[35][67]*/     EMAP,
+        /*[36][68]*/   EDOC,
+        /*[37][69]*/ ESTR,
     };
     test_ints_resolve(src, emitted, {}, resolved, {}, evts_expected, evts_resolved);
 }
@@ -800,39 +916,41 @@ TEST(ints_resolve, 3_key_vs_seq_flow_ml)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FML1,
-        /*[3][3]*/       0,0,0,
-        /*[6][6]*/       KEY_|SCLR|PLAI, 15,3,/*key*/
-        /*[7][9]*/       PEX2,0,0,
-        /*[10][12]*/       VAL_|SCLR|PLAI, 31,3,/*val*/
-        /*[11][15]*/       PEX2,0,0,
-        /*[14][18]*/       KEY_|BSEQ|FLOW|FSL_,
-        /*[15][19]*/         VAL_|SCLR|PLAI, 47,1,/*a*/
-        /*[16][22]*/         VAL_|SCLR|PLAI|PEX2, 50,1,/*b*/
-        /*[17][25]*/       ESEQ|PEX2,
-        /*[18][26]*/       0,0,0,
-        /*[21][29]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[22][30]*/         VAL_|SCLR|PLAI, 63,1,/*c*/
-        /*[23][33]*/         VAL_|SCLR|PLAI|PEX2, 66,1,/*d*/
-        /*[24][36]*/       ESEQ|PEX2,
-        /*[25][37]*/       0,0,0,
-        /*[28][40]*/       KEY_|BMAP|FLOW|FSL_,
-        /*[29][41]*/         KEY_|SCLR|PLAI, 81,1,/*e*/
-        /*[30][44]*/         VAL_|SCLR|PLAI|PEX2, 84,1,/*f*/
-        /*[31][47]*/       EMAP|PEX2,
-        /*[32][48]*/       0,0,0,
-        /*[35][51]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[36][52]*/         KEY_|SCLR|PLAI, 97,1,/*g*/
-        /*[37][55]*/         VAL_|SCLR|PLAI|PEX2, 100,1,/*h*/
-        /*[38][58]*/       EMAP|PEX2,
-        /*[39][59]*/       KEY_|SCLR|PLAI, 31,3,/*val*/
-        /*[40][62]*/       VAL_|SCLR|PLAI|PEX2, 15,3,/*key*/
-        /*[41][65]*/       RREF|PEX2,29,37,
-        /*[42][68]*/       RREF|PEX2,18,26,
-        /*[43][71]*/       RREF|PEX2,51,59,
-        /*[44][74]*/       RREF|PEX2,40,48,
-        /*[45][77]*/     EMAP|PEX2,
-        /*[46][78]*/   EDOC,
-        /*[47][79]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 15,3,/*key*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 31,3,/*val*/
+        /*[5][9]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[6][10]*/         VAL_|SCLR|PLAI, 47,1,/*a*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 50,1,/*b*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         VAL_|SCLR|PLAI, 63,1,/*c*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 66,1,/*d*/
+        /*[12][24]*/       ESEQ|PEX2,
+        /*[13][25]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[14][26]*/         KEY_|SCLR|PLAI, 81,1,/*e*/
+        /*[15][29]*/         VAL_|SCLR|PLAI|PEX2, 84,1,/*f*/
+        /*[16][32]*/       EMAP|PEX2,
+        /*[17][33]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[18][34]*/         KEY_|SCLR|PLAI, 97,1,/*g*/
+        /*[19][37]*/         VAL_|SCLR|PLAI|PEX2, 100,1,/*h*/
+        /*[20][40]*/       EMAP|PEX2,
+        /*[21][41]*/       KEY_|SCLR|PLAI, 31,3,/*val*/
+        /*[22][44]*/       VAL_|SCLR|PLAI|PEX2, 15,3,/*key*/
+        /*[23][47]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[24][48]*/         RREF,18,24,
+        /*[25][51]*/       ESEQ|PEX2,
+        /*[26][52]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[27][53]*/         RREF,10,16,
+        /*[28][56]*/       ESEQ|PEX2,
+        /*[29][57]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[30][58]*/         RREF,34,40,
+        /*[31][61]*/       EMAP|PEX2,
+        /*[32][62]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[33][63]*/         RREF,26,32,
+        /*[34][66]*/       EMAP|PEX2,
+        /*[35][67]*/     EMAP,
+        /*[36][68]*/   EDOC,
+        /*[37][69]*/ ESTR,
     };
     test_ints_resolve(src, emitted, {}, resolved, {}, evts_expected, evts_resolved);
 }
@@ -912,39 +1030,41 @@ TEST(ints_resolve, 3_key_vs_seq_flow_sl)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FSL_,
-        /*[3][3]*/       0,0,0,
-        /*[6][6]*/       KEY_|SCLR|PLAI, 15,3,/*key*/
-        /*[7][9]*/       PEX2,0,0,
-        /*[10][12]*/       VAL_|SCLR|PLAI, 31,3,/*val*/
-        /*[11][15]*/       PEX2,0,0,
-        /*[14][18]*/       KEY_|BSEQ|FLOW|FSL_,
-        /*[15][19]*/         VAL_|SCLR|PLAI, 47,1,/*a*/
-        /*[16][22]*/         VAL_|SCLR|PLAI|PEX2, 50,1,/*b*/
-        /*[17][25]*/       ESEQ|PEX2,
-        /*[18][26]*/       0,0,0,
-        /*[21][29]*/       VAL_|BSEQ|FLOW|FSL_,
-        /*[22][30]*/         VAL_|SCLR|PLAI, 63,1,/*c*/
-        /*[23][33]*/         VAL_|SCLR|PLAI|PEX2, 66,1,/*d*/
-        /*[24][36]*/       ESEQ|PEX2,
-        /*[25][37]*/       0,0,0,
-        /*[28][40]*/       KEY_|BMAP|FLOW|FSL_,
-        /*[29][41]*/         KEY_|SCLR|PLAI, 81,1,/*e*/
-        /*[30][44]*/         VAL_|SCLR|PLAI|PEX2, 84,1,/*f*/
-        /*[31][47]*/       EMAP|PEX2,
-        /*[32][48]*/       0,0,0,
-        /*[35][51]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[36][52]*/         KEY_|SCLR|PLAI, 97,1,/*g*/
-        /*[37][55]*/         VAL_|SCLR|PLAI|PEX2, 100,1,/*h*/
-        /*[38][58]*/       EMAP|PEX2,
-        /*[39][59]*/       KEY_|SCLR|PLAI, 31,3,/*val*/
-        /*[40][62]*/       VAL_|SCLR|PLAI|PEX2, 15,3,/*key*/
-        /*[41][65]*/       RREF|PEX2,29,37,
-        /*[42][68]*/       RREF|PEX2,18,26,
-        /*[43][71]*/       RREF|PEX2,51,59,
-        /*[44][74]*/       RREF|PEX2,40,48,
-        /*[45][77]*/     EMAP|PEX2,
-        /*[46][78]*/   EDOC,
-        /*[47][79]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 15,3,/*key*/
+        /*[4][6]*/       VAL_|SCLR|PLAI|PEX2, 31,3,/*val*/
+        /*[5][9]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[6][10]*/         VAL_|SCLR|PLAI, 47,1,/*a*/
+        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 50,1,/*b*/
+        /*[8][16]*/       ESEQ|PEX2,
+        /*[9][17]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[10][18]*/         VAL_|SCLR|PLAI, 63,1,/*c*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 66,1,/*d*/
+        /*[12][24]*/       ESEQ|PEX2,
+        /*[13][25]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[14][26]*/         KEY_|SCLR|PLAI, 81,1,/*e*/
+        /*[15][29]*/         VAL_|SCLR|PLAI|PEX2, 84,1,/*f*/
+        /*[16][32]*/       EMAP|PEX2,
+        /*[17][33]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[18][34]*/         KEY_|SCLR|PLAI, 97,1,/*g*/
+        /*[19][37]*/         VAL_|SCLR|PLAI|PEX2, 100,1,/*h*/
+        /*[20][40]*/       EMAP|PEX2,
+        /*[21][41]*/       KEY_|SCLR|PLAI, 31,3,/*val*/
+        /*[22][44]*/       VAL_|SCLR|PLAI|PEX2, 15,3,/*key*/
+        /*[23][47]*/       KEY_|BSEQ|FLOW|FSL_|PEX2,
+        /*[24][48]*/         RREF,18,24,
+        /*[25][51]*/       ESEQ|PEX2,
+        /*[26][52]*/       VAL_|BSEQ|FLOW|FSL_,
+        /*[27][53]*/         RREF,10,16,
+        /*[28][56]*/       ESEQ|PEX2,
+        /*[29][57]*/       KEY_|BMAP|FLOW|FSL_,
+        /*[30][58]*/         RREF,34,40,
+        /*[31][61]*/       EMAP|PEX2,
+        /*[32][62]*/       VAL_|BMAP|FLOW|FSL_,
+        /*[33][63]*/         RREF,26,32,
+        /*[34][66]*/       EMAP|PEX2,
+        /*[35][67]*/     EMAP,
+        /*[36][68]*/   EDOC,
+        /*[37][69]*/ ESTR,
     };
     test_ints_resolve(src, emitted, {}, resolved, {}, evts_expected, evts_resolved);
 }
@@ -1019,22 +1139,20 @@ TEST(ints_resolve, 4_inherit_block)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 14,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 20,4, /*val0*/
-        /*[8][16]*/         KEY_|SCLR|PLAI|PEX2, 27,4, /*key1*/
-        /*[9][19]*/         VAL_|SCLR|PLAI|PEX2, 33,4, /*val1*/
-        /*[10][22]*/       EMAP|PEX2,
-        /*[11][23]*/       KEY_|SCLR|PLAI, 38,7, /*inherit*/
-        /*[12][26]*/       VAL_|BMAP|PEX2,
-        /*[13][27]*/         0,0,0, /*<<*/
-        /*[14][30]*/         RREF, 10,22, /*map0*/
-        /*[15][33]*/       EMAP|PEX2,
-        /*[16][34]*/     EMAP,
-        /*[17][35]*/   EDOC,
-        /*[18][36]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 27,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 33,4,/*val1*/
+        /*[9][19]*/       EMAP|PEX2,
+        /*[10][20]*/       KEY_|SCLR|PLAI, 38,7,/*inherit*/
+        /*[11][23]*/       VAL_|BMAP|PEX2,
+        /*[12][24]*/         RREF,7,19,
+        /*[13][27]*/       EMAP|PEX2,
+        /*[14][28]*/     EMAP,
+        /*[15][29]*/   EDOC,
+        /*[16][30]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1113,22 +1231,20 @@ TEST(ints_resolve, 4_inherit_flow_ml)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FML1,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP|FLOW|FML1,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 22,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 28,4, /*val0*/
-        /*[8][16]*/         KEY_|SCLR|PLAI|PEX2, 38,4, /*key1*/
-        /*[9][19]*/         VAL_|SCLR|PLAI|PEX2, 44,4, /*val1*/
-        /*[10][22]*/       EMAP|PEX2,
-        /*[11][23]*/       KEY_|SCLR|PLAI, 56,7, /*inherit*/
-        /*[12][26]*/       VAL_|BMAP|FLOW|FML1|PEX2,
-        /*[13][27]*/         0,0,0, /*<<*/
-        /*[14][30]*/         RREF, 10,22, /*map0*/
-        /*[15][33]*/       EMAP|PEX2,
-        /*[16][34]*/     EMAP,
-        /*[17][35]*/   EDOC,
-        /*[18][36]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 22,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 28,4,/*val0*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 38,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 44,4,/*val1*/
+        /*[9][19]*/       EMAP|PEX2,
+        /*[10][20]*/       KEY_|SCLR|PLAI, 56,7,/*inherit*/
+        /*[11][23]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[12][24]*/         RREF,7,19,
+        /*[13][27]*/       EMAP|PEX2,
+        /*[14][28]*/     EMAP,
+        /*[15][29]*/   EDOC,
+        /*[16][30]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1199,22 +1315,20 @@ TEST(ints_resolve, 4_inherit_flow_sl)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FSL_,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 22,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 28,4, /*val0*/
-        /*[8][16]*/         KEY_|SCLR|PLAI|PEX2, 38,4, /*key1*/
-        /*[9][19]*/         VAL_|SCLR|PLAI|PEX2, 44,4, /*val1*/
-        /*[10][22]*/       EMAP|PEX2,
-        /*[11][23]*/       KEY_|SCLR|PLAI, 56,7, /*inherit*/
-        /*[12][26]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[13][27]*/         0,0,0, /*<<*/
-        /*[14][30]*/         RREF, 10,22, /*map0*/
-        /*[15][33]*/       EMAP|PEX2,
-        /*[16][34]*/     EMAP,
-        /*[17][35]*/   EDOC,
-        /*[18][36]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 22,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 28,4,/*val0*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 38,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 44,4,/*val1*/
+        /*[9][19]*/       EMAP|PEX2,
+        /*[10][20]*/       KEY_|SCLR|PLAI, 56,7,/*inherit*/
+        /*[11][23]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[12][24]*/         RREF,7,19,
+        /*[13][27]*/       EMAP|PEX2,
+        /*[14][28]*/     EMAP,
+        /*[15][29]*/   EDOC,
+        /*[16][30]*/ ESTR,
     };
     test_ints_resolve(src, emitted, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1319,36 +1433,30 @@ TEST(ints_resolve, 5_inherit_seq_block)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 14,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 20,4, /*val0*/
-        /*[8][16]*/       EMAP|PEX2,
-        /*[9][17]*/       KEY_|SCLR|PLAI, 25,4, /*map1*/
-        /*[10][20]*/       PEX2, 0,0, /*map1*/
-        /*[11][23]*/       VAL_|BMAP,
-        /*[12][24]*/         KEY_|SCLR|PLAI, 39,4, /*key1*/
-        /*[13][27]*/         VAL_|SCLR|PLAI|PEX2, 45,4, /*val1*/
-        /*[14][30]*/       EMAP|PEX2,
-        /*[15][31]*/       KEY_|SCLR|PLAI, 50,4, /*map2*/
-        /*[16][34]*/       PEX2, 0,0, /*map2*/
-        /*[17][37]*/       VAL_|BMAP,
-        /*[18][38]*/         KEY_|SCLR|PLAI, 64,4, /*key2*/
-        /*[19][41]*/         VAL_|SCLR|PLAI|PEX2, 70,4, /*val2*/
-        /*[20][44]*/       EMAP|PEX2,
-        /*[21][45]*/       KEY_|SCLR|PLAI, 75,7, /*inherit*/
-        /*[22][48]*/       VAL_|BMAP|PEX2,
-        /*[23][49]*/         0, 0,0, /*<<*/
-        /*[24][52]*/         0,
-        /*[25][53]*/         RREF, 10,16, /*map0*/
-        /*[26][56]*/         RREF|PEX2, 24,30, /*map1*/
-        /*[27][59]*/         RREF|PEX2, 38,44, /*map2*/
-        /*[28][62]*/         PEX2,
-        /*[29][63]*/       EMAP,
-        /*[30][64]*/     EMAP,
-        /*[31][65]*/   EDOC,
-        /*[32][66]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
+        /*[7][13]*/       EMAP|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 25,4,/*map1*/
+        /*[9][17]*/       VAL_|BMAP|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 39,4,/*key1*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 45,4,/*val1*/
+        /*[12][24]*/       EMAP|PEX2,
+        /*[13][25]*/       KEY_|SCLR|PLAI, 50,4,/*map2*/
+        /*[14][28]*/       VAL_|BMAP|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 64,4,/*key2*/
+        /*[16][32]*/         VAL_|SCLR|PLAI|PEX2, 70,4,/*val2*/
+        /*[17][35]*/       EMAP|PEX2,
+        /*[18][36]*/       KEY_|SCLR|PLAI, 75,7,/*inherit*/
+        /*[19][39]*/       VAL_|BMAP|PEX2,
+        /*[20][40]*/         RREF,7,13,
+        /*[21][43]*/         RREF|PEX2,18,24,
+        /*[22][46]*/         RREF|PEX2,29,35,
+        /*[23][49]*/       EMAP|PEX2,
+        /*[24][50]*/     EMAP,
+        /*[25][51]*/   EDOC,
+        /*[26][52]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1463,36 +1571,30 @@ TEST(ints_resolve, 5_inherit_seq_flowml)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FML1,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP|FLOW|FML1,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 22,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 28,4, /*val0*/
-        /*[8][16]*/       EMAP|PEX2,
-        /*[9][17]*/       KEY_|SCLR|PLAI, 40,4, /*map1*/
-        /*[10][20]*/       PEX2, 0,0, /*map1*/
-        /*[11][23]*/       VAL_|BMAP|FLOW|FML1,
-        /*[12][24]*/         KEY_|SCLR|PLAI, 58,4, /*key1*/
-        /*[13][27]*/         VAL_|SCLR|PLAI|PEX2, 64,4, /*val1*/
-        /*[14][30]*/       EMAP|PEX2,
-        /*[15][31]*/       KEY_|SCLR|PLAI, 76,4, /*map2*/
-        /*[16][34]*/       PEX2, 0,0, /*map2*/
-        /*[17][37]*/       VAL_|BMAP|FLOW|FML1,
-        /*[18][38]*/         KEY_|SCLR|PLAI, 94,4, /*key2*/
-        /*[19][41]*/         VAL_|SCLR|PLAI|PEX2, 100,4, /*val2*/
-        /*[20][44]*/       EMAP|PEX2,
-        /*[21][45]*/       KEY_|SCLR|PLAI, 112,7, /*inherit*/
-        /*[22][48]*/       VAL_|BMAP|FLOW|FML1|PEX2,
-        /*[23][49]*/         0, 0,0, /*<<*/
-        /*[24][52]*/         0,
-        /*[25][53]*/         RREF, 10,16, /*map0*/
-        /*[26][56]*/         RREF|PEX2, 24,30, /*map1*/
-        /*[27][59]*/         RREF|PEX2, 38,44, /*map2*/
-        /*[28][62]*/         PEX2,
-        /*[29][63]*/       EMAP,
-        /*[30][64]*/     EMAP,
-        /*[31][65]*/   EDOC,
-        /*[32][66]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 22,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 28,4,/*val0*/
+        /*[7][13]*/       EMAP|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 40,4,/*map1*/
+        /*[9][17]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 58,4,/*key1*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 64,4,/*val1*/
+        /*[12][24]*/       EMAP|PEX2,
+        /*[13][25]*/       KEY_|SCLR|PLAI, 76,4,/*map2*/
+        /*[14][28]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 94,4,/*key2*/
+        /*[16][32]*/         VAL_|SCLR|PLAI|PEX2, 100,4,/*val2*/
+        /*[17][35]*/       EMAP|PEX2,
+        /*[18][36]*/       KEY_|SCLR|PLAI, 112,7,/*inherit*/
+        /*[19][39]*/       VAL_|BMAP|FLOW|FML1|PEX2,
+        /*[20][40]*/         RREF,7,13,
+        /*[21][43]*/         RREF|PEX2,18,24,
+        /*[22][46]*/         RREF|PEX2,29,35,
+        /*[23][49]*/       EMAP|PEX2,
+        /*[24][50]*/     EMAP,
+        /*[25][51]*/   EDOC,
+        /*[26][52]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1587,36 +1689,30 @@ TEST(ints_resolve, 5_inherit_seq_flowsl)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP|FLOW|FSL_,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 22,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 28,4, /*val0*/
-        /*[8][16]*/       EMAP|PEX2,
-        /*[9][17]*/       KEY_|SCLR|PLAI, 40,4, /*map1*/
-        /*[10][20]*/       PEX2, 0,0, /*map1*/
-        /*[11][23]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[12][24]*/         KEY_|SCLR|PLAI, 58,4, /*key1*/
-        /*[13][27]*/         VAL_|SCLR|PLAI|PEX2, 64,4, /*val1*/
-        /*[14][30]*/       EMAP|PEX2,
-        /*[15][31]*/       KEY_|SCLR|PLAI, 76,4, /*map2*/
-        /*[16][34]*/       PEX2, 0,0, /*map2*/
-        /*[17][37]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[18][38]*/         KEY_|SCLR|PLAI, 94,4, /*key2*/
-        /*[19][41]*/         VAL_|SCLR|PLAI|PEX2, 100,4, /*val2*/
-        /*[20][44]*/       EMAP|PEX2,
-        /*[21][45]*/       KEY_|SCLR|PLAI, 112,7, /*inherit*/
-        /*[22][48]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[23][49]*/         0, 0,0, /*<<*/
-        /*[24][52]*/         0,
-        /*[25][53]*/         RREF, 10,16, /*map0*/
-        /*[26][56]*/         RREF|PEX2, 24,30, /*map1*/
-        /*[27][59]*/         RREF|PEX2, 38,44, /*map2*/
-        /*[28][62]*/         PEX2,
-        /*[29][63]*/       EMAP,
-        /*[30][64]*/     EMAP,
-        /*[31][65]*/   EDOC,
-        /*[32][66]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 4,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 22,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 28,4,/*val0*/
+        /*[7][13]*/       EMAP|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 40,4,/*map1*/
+        /*[9][17]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 58,4,/*key1*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 64,4,/*val1*/
+        /*[12][24]*/       EMAP|PEX2,
+        /*[13][25]*/       KEY_|SCLR|PLAI, 76,4,/*map2*/
+        /*[14][28]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 94,4,/*key2*/
+        /*[16][32]*/         VAL_|SCLR|PLAI|PEX2, 100,4,/*val2*/
+        /*[17][35]*/       EMAP|PEX2,
+        /*[18][36]*/       KEY_|SCLR|PLAI, 112,7,/*inherit*/
+        /*[19][39]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[20][40]*/         RREF,7,13,
+        /*[21][43]*/         RREF|PEX2,18,24,
+        /*[22][46]*/         RREF|PEX2,29,35,
+        /*[23][49]*/       EMAP|PEX2,
+        /*[24][50]*/     EMAP,
+        /*[25][51]*/   EDOC,
+        /*[26][52]*/ ESTR,
     };
     test_ints_resolve(src, emitted, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1725,38 +1821,32 @@ TEST(ints_resolve, 6_inherit_seq_with_more_members)
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
-        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4, /*map0*/
-        /*[4][6]*/       PEX2, 0,0, /*map0*/
-        /*[5][9]*/       VAL_|BMAP,
-        /*[6][10]*/         KEY_|SCLR|PLAI, 14,4, /*key0*/
-        /*[7][13]*/         VAL_|SCLR|PLAI|PEX2, 20,4, /*val0*/
-        /*[8][16]*/       EMAP|PEX2,
-        /*[9][17]*/       KEY_|SCLR|PLAI, 25,4, /*map1*/
-        /*[10][20]*/       PEX2, 0,0, /*map1*/
-        /*[11][23]*/       VAL_|BMAP,
-        /*[12][24]*/         KEY_|SCLR|PLAI, 39,4, /*key1*/
-        /*[13][27]*/         VAL_|SCLR|PLAI|PEX2, 45,4, /*val1*/
-        /*[14][30]*/       EMAP|PEX2,
-        /*[15][31]*/       KEY_|SCLR|PLAI, 50,4, /*map2*/
-        /*[16][34]*/       PEX2, 0,0, /*map2*/
-        /*[17][37]*/       VAL_|BMAP,
-        /*[18][38]*/         KEY_|SCLR|PLAI, 64,4, /*key2*/
-        /*[19][41]*/         VAL_|SCLR|PLAI|PEX2, 70,4, /*val2*/
-        /*[20][44]*/       EMAP|PEX2,
-        /*[21][45]*/       KEY_|SCLR|PLAI, 75,7, /*inherit*/
-        /*[22][48]*/       VAL_|BMAP|PEX2,
-        /*[23][49]*/         0, 0,0, /*<<*/
-        /*[24][52]*/         0,
-        /*[25][53]*/         RREF, 10,16, /*map0*/
-        /*[26][56]*/         RREF|PEX2, 24,30, /*map1*/
-        /*[27][59]*/         RREF|PEX2, 38,44, /*map2*/
-        /*[28][62]*/         PEX2,
-        /*[29][63]*/       EMAP,
-        /*[30][64]*/       KEY_|SCLR|PLAI, 110,7, /*another*/
-        /*[31][67]*/       VAL_|SCLR|PLAI|PEX2, 119,6, /*member*/
-        /*[32][70]*/     EMAP|PEX2,
-        /*[33][71]*/   EDOC,
-        /*[34][72]*/ ESTR,
+        /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
+        /*[7][13]*/       EMAP|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 25,4,/*map1*/
+        /*[9][17]*/       VAL_|BMAP|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 39,4,/*key1*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 45,4,/*val1*/
+        /*[12][24]*/       EMAP|PEX2,
+        /*[13][25]*/       KEY_|SCLR|PLAI, 50,4,/*map2*/
+        /*[14][28]*/       VAL_|BMAP|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 64,4,/*key2*/
+        /*[16][32]*/         VAL_|SCLR|PLAI|PEX2, 70,4,/*val2*/
+        /*[17][35]*/       EMAP|PEX2,
+        /*[18][36]*/       KEY_|SCLR|PLAI, 75,7,/*inherit*/
+        /*[19][39]*/       VAL_|BMAP|PEX2,
+        /*[20][40]*/         RREF,7,13,
+        /*[21][43]*/         RREF|PEX2,18,24,
+        /*[22][46]*/         RREF|PEX2,29,35,
+        /*[23][49]*/       EMAP|PEX2,
+        /*[24][50]*/       KEY_|SCLR|PLAI, 110,7,/*another*/
+        /*[25][53]*/       VAL_|SCLR|PLAI|PEX2, 119,6,/*member*/
+        /*[26][56]*/     EMAP|PEX2,
+        /*[27][57]*/   EDOC,
+        /*[28][58]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1834,24 +1924,20 @@ TEST(ints_resolve, 7_inherit_seq_merge_0_empty)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[8][10]*/       EMAP,
-        /*[9][11]*/       KEY_|SCLR|PLAI, 15,4,/*map1*/
-        /*[10][14]*/       PEX2,0,0,
-        /*[13][17]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[14][18]*/       EMAP,
-        /*[15][19]*/       KEY_|SCLR|PLAI, 30,4,/*map2*/
-        /*[16][22]*/       PEX2,0,0,
-        /*[19][25]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[20][26]*/       EMAP,
-        /*[21][27]*/       KEY_|SCLR|PLAI, 45,7,/*inherit*/
-        /*[22][30]*/       VAL_|BMAP|PEX2,
-        /*[23][31]*/         0,0,0,0,0,0,0,0,0,0,0,0,0,0,
-        /*[37][45]*/       EMAP,
-        /*[38][46]*/     EMAP,
-        /*[39][47]*/   EDOC,
-        /*[40][48]*/ ESTR,
+        /*[4][6]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[5][7]*/       EMAP,
+        /*[6][8]*/       KEY_|SCLR|PLAI, 15,4,/*map1*/
+        /*[7][11]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[8][12]*/       EMAP,
+        /*[9][13]*/       KEY_|SCLR|PLAI, 30,4,/*map2*/
+        /*[10][16]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[11][17]*/       EMAP,
+        /*[12][18]*/       KEY_|SCLR|PLAI, 45,7,/*inherit*/
+        /*[13][21]*/       VAL_|BMAP|PEX2,
+        /*[14][22]*/       EMAP,
+        /*[15][23]*/     EMAP,
+        /*[16][24]*/   EDOC,
+        /*[17][25]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -1975,51 +2061,44 @@ TEST(ints_resolve, 7_inherit_seq_merge)
         /*[40][90]*/ ESTR,
     };
     const evt_bits evts_resolved[] = {
-
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
-        /*[10][16]*/       EMAP|PEX2,
-        /*[11][17]*/       KEY_|SCLR|PLAI, 25,4,/*map1*/
-        /*[12][20]*/       PEX2,0,0,
-        /*[15][23]*/       VAL_|BMAP,
-        /*[16][24]*/         KEY_|SCLR|PLAI, 39,4,/*key0*/
-        /*[17][27]*/         VAL_|SCLR|PLAI|PEX2, 45,5,/*val01*/
-        /*[18][30]*/         KEY_|SCLR|PLAI|PEX2, 53,4,/*key1*/
-        /*[19][33]*/         VAL_|SCLR|PLAI|PEX2, 59,4,/*val1*/
-        /*[20][36]*/       EMAP|PEX2,
-        /*[21][37]*/       KEY_|SCLR|PLAI, 64,4,/*map2*/
-        /*[22][40]*/       PEX2,0,0,
-        /*[25][43]*/       VAL_|BMAP,
-        /*[26][44]*/         KEY_|SCLR|PLAI, 78,4,/*key0*/
-        /*[27][47]*/         VAL_|SCLR|PLAI|PEX2, 84,5,/*val02*/
-        /*[28][50]*/         KEY_|SCLR|PLAI|PEX2, 92,4,/*key1*/
-        /*[29][53]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val12*/
-        /*[30][56]*/         KEY_|SCLR|PLAI|PEX2, 106,4,/*key2*/
-        /*[31][59]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*val2*/
-        /*[32][62]*/       EMAP|PEX2,
-        /*[33][63]*/       KEY_|SCLR|PLAI, 117,7,/*inherit*/
-        /*[34][66]*/       VAL_|BMAP|PEX2,
-        /*[35][67]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[36][70]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
-        /*[37][73]*/         RREF|PEX2,91,103,
-        /*[38][76]*/         PEX2,0,0,0,0,
-        /*[43][81]*/       EMAP,
-        /*[44][82]*/       KEY_|SCLR|PLAI, 152,7,/*another*/
-        /*[45][85]*/       VAL_|SCLR|PLAI|PEX2, 161,6,/*member*/
-        /*[46][88]*/     EMAP|PEX2,
-        /*[47][89]*/   EDOC,
-        /*[48][90]*/ ESTR,
-        /*[49][91]*/ KEY_|SCLR|PLAI, 53,4,/*key1*/
-        /*[50][94]*/ VAL_|SCLR|PLAI|PEX2, 59,4,/*val1*/
-        /*[51][97]*/ KEY_|SCLR|PLAI|PEX2, 106,4,/*key2*/
-        /*[52][100]*/ VAL_|SCLR|PLAI|PEX2, 112,4,/*val2*/
-        /*[53][103]*/ PEX2,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
+        /*[7][13]*/       EMAP|PEX2,
+        /*[8][14]*/       KEY_|SCLR|PLAI, 25,4,/*map1*/
+        /*[9][17]*/       VAL_|BMAP|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 39,4,/*key0*/
+        /*[11][21]*/         VAL_|SCLR|PLAI|PEX2, 45,5,/*val01*/
+        /*[12][24]*/         KEY_|SCLR|PLAI|PEX2, 53,4,/*key1*/
+        /*[13][27]*/         VAL_|SCLR|PLAI|PEX2, 59,4,/*val1*/
+        /*[14][30]*/       EMAP|PEX2,
+        /*[15][31]*/       KEY_|SCLR|PLAI, 64,4,/*map2*/
+        /*[16][34]*/       VAL_|BMAP|PEX2,
+        /*[17][35]*/         KEY_|SCLR|PLAI, 78,4,/*key0*/
+        /*[18][38]*/         VAL_|SCLR|PLAI|PEX2, 84,5,/*val02*/
+        /*[19][41]*/         KEY_|SCLR|PLAI|PEX2, 92,4,/*key1*/
+        /*[20][44]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val12*/
+        /*[21][47]*/         KEY_|SCLR|PLAI|PEX2, 106,4,/*key2*/
+        /*[22][50]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*val2*/
+        /*[23][53]*/       EMAP|PEX2,
+        /*[24][54]*/       KEY_|SCLR|PLAI, 117,7,/*inherit*/
+        /*[25][57]*/       VAL_|BMAP|PEX2,
+        /*[26][58]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[27][61]*/         VAL_|SCLR|PLAI|PEX2, 20,4,/*val0*/
+        /*[28][64]*/         KEY_|SCLR|PLAI|PEX2, 53,4,/*key1*/
+        /*[29][67]*/         VAL_|SCLR|PLAI|PEX2, 59,4,/*val1*/
+        /*[30][70]*/         KEY_|SCLR|PLAI|PEX2, 106,4,/*key2*/
+        /*[31][73]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*val2*/
+        /*[32][76]*/       EMAP|PEX2,
+        /*[33][77]*/       KEY_|SCLR|PLAI, 152,7,/*another*/
+        /*[34][80]*/       VAL_|SCLR|PLAI|PEX2, 161,6,/*member*/
+        /*[35][83]*/     EMAP|PEX2,
+        /*[36][84]*/   EDOC,
+        /*[37][85]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -2104,42 +2183,36 @@ TEST(ints_resolve, 8_inherit_seq_merge)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2,0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[21][39]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
-        /*[22][42]*/       EMAP|PEX2,
-        /*[23][43]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
-        /*[24][46]*/       PEX2,0,0,
-        /*[27][49]*/       VAL_|BMAP,
-        /*[28][50]*/         KEY_|SCLR|PLAI, 94,4,/*key2*/
-        /*[29][53]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val22*/
-        /*[30][56]*/       EMAP|PEX2,
-        /*[31][57]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
-        /*[32][60]*/       VAL_|BMAP|PEX2,
-        /*[33][61]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[34][64]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[35][67]*/         RREF|PEX2,79,91,
-        /*[36][70]*/         PEX2,0,0,0,0,
-        /*[41][75]*/       EMAP,
-        /*[42][76]*/     EMAP,
-        /*[43][77]*/   EDOC,
-        /*[44][78]*/ ESTR,
-        /*[45][79]*/ KEY_|SCLR|PLAI, 28,4,/*key1*/
-        /*[46][82]*/ VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[47][85]*/ KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[48][88]*/ VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[49][91]*/ PEX2,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[15][33]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
+        /*[16][36]*/       EMAP|PEX2,
+        /*[17][37]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
+        /*[18][40]*/       VAL_|BMAP|PEX2,
+        /*[19][41]*/         KEY_|SCLR|PLAI, 94,4,/*key2*/
+        /*[20][44]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val22*/
+        /*[21][47]*/       EMAP|PEX2,
+        /*[22][48]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
+        /*[23][51]*/       VAL_|BMAP|PEX2,
+        /*[24][52]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[25][55]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[26][58]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[27][61]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[28][64]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[29][67]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[30][70]*/       EMAP|PEX2,
+        /*[31][71]*/     EMAP,
+        /*[32][72]*/   EDOC,
+        /*[33][73]*/ ESTR,
 
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
@@ -2251,49 +2324,43 @@ TEST(ints_resolve, 9_inherit_merge_0_no_need_to_move_elements)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2,0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[21][39]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
-        /*[22][42]*/       EMAP|PEX2,
-        /*[23][43]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
-        /*[24][46]*/       PEX2,0,0,
-        /*[27][49]*/       VAL_|BMAP,
-        /*[28][50]*/         KEY_|SCLR|PLAI, 94,4,/*key1*/
-        /*[29][53]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val12*/
-        /*[30][56]*/       EMAP|PEX2,
-        /*[31][57]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
-        /*[32][60]*/       VAL_|BMAP|PEX2,
-        /*[33][61]*/         0,0,0,
-        /*[36][64]*/         RREF, 36,42,
-        /*[37][67]*/         KEY_|SCLR|PLAI|PEX2, 129,4,/*seq0*/
-        /*[38][70]*/         VAL_|BSEQ|PEX2,
-        /*[39][71]*/           VAL_|SCLR|PLAI, 141,6,/*sval00*/
-        /*[40][74]*/           PEX2,0,0,
-        /*[43][77]*/           VAL_|SCLR|PLAI, 162,6,/*sval01*/
-        /*[44][80]*/         ESEQ|PEX2,
-        /*[45][81]*/         KEY_|SCLR|PLAI, 171,4,/*seq1*/
-        /*[46][84]*/         VAL_|BSEQ|PEX2,
-        /*[47][85]*/           VAL_|SCLR|PLAI, 183,6,/*sval10*/
-        /*[48][88]*/           PEX2,0,0,
-        /*[51][91]*/           VAL_|SCLR|PLAI, 204,6,/*sval11*/
-        /*[52][94]*/         ESEQ|PEX2,
-        /*[53][95]*/         KEY_|SCLR|PLAI, 162,6,/*sval01*/
-        /*[54][98]*/         VAL_|SCLR|PLAI|PEX2, 204,6,/*sval11*/
-        /*[55][101]*/       EMAP|PEX2,
-        /*[56][102]*/     EMAP,
-        /*[57][103]*/   EDOC,
-        /*[58][104]*/ ESTR,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[15][33]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
+        /*[16][36]*/       EMAP|PEX2,
+        /*[17][37]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
+        /*[18][40]*/       VAL_|BMAP|PEX2,
+        /*[19][41]*/         KEY_|SCLR|PLAI, 94,4,/*key1*/
+        /*[20][44]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val12*/
+        /*[21][47]*/       EMAP|PEX2,
+        /*[22][48]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
+        /*[23][51]*/       VAL_|BMAP|PEX2,
+        /*[24][52]*/         RREF,30,36,
+        /*[25][55]*/         KEY_|SCLR|PLAI|PEX2, 129,4,/*seq0*/
+        /*[26][58]*/         VAL_|BSEQ|PEX2,
+        /*[27][59]*/           VAL_|SCLR|PLAI, 141,6,/*sval00*/
+        /*[28][62]*/           VAL_|SCLR|PLAI|PEX2, 162,6,/*sval01*/
+        /*[29][65]*/         ESEQ|PEX2,
+        /*[30][66]*/         KEY_|SCLR|PLAI, 171,4,/*seq1*/
+        /*[31][69]*/         VAL_|BSEQ|PEX2,
+        /*[32][70]*/           VAL_|SCLR|PLAI, 183,6,/*sval10*/
+        /*[33][73]*/           VAL_|SCLR|PLAI|PEX2, 204,6,/*sval11*/
+        /*[34][76]*/         ESEQ|PEX2,
+        /*[35][77]*/         KEY_|SCLR|PLAI, 162,6,/*sval01*/
+        /*[36][80]*/         VAL_|SCLR|PLAI|PEX2, 204,6,/*sval11*/
+        /*[37][83]*/       EMAP|PEX2,
+        /*[38][84]*/     EMAP,
+        /*[39][85]*/   EDOC,
+        /*[40][86]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -2425,71 +2492,63 @@ TEST(ints_resolve, 9_inherit_merge_0_no_need_to_move_elements_seqs)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[10][14]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
-        /*[11][17]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
-        /*[12][20]*/         ESEQ|PEX2,
-        /*[13][21]*/         KEY_|SCLR|PLAI, 36,4,/*key1*/
-        /*[14][24]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[15][25]*/           VAL_|SCLR|PLAI, 43,5,/*val10*/
-        /*[16][28]*/           VAL_|SCLR|PLAI|PEX2, 49,5,/*val10*/
-        /*[17][31]*/         ESEQ|PEX2,
-        /*[18][32]*/         KEY_|SCLR|PLAI, 58,4,/*key2*/
-        /*[19][35]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[20][36]*/           VAL_|SCLR|PLAI, 65,5,/*val20*/
-        /*[21][39]*/           VAL_|SCLR|PLAI|PEX2, 71,5,/*val20*/
-        /*[22][42]*/         ESEQ|PEX2,
-        /*[23][43]*/       EMAP,
-        /*[24][44]*/       KEY_|SCLR|PLAI, 78,4,/*map1*/
-        /*[25][47]*/       PEX2,0,0,
-        /*[28][50]*/       VAL_|BMAP,
-        /*[29][51]*/         KEY_|SCLR|PLAI, 92,4,/*key1*/
-        /*[30][54]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val11*/
-        /*[31][57]*/       EMAP|PEX2,
-        /*[32][58]*/       KEY_|SCLR|PLAI, 104,4,/*map2*/
-        /*[33][61]*/       PEX2,0,0,
-        /*[36][64]*/       VAL_|BMAP,
-        /*[37][65]*/         KEY_|SCLR|PLAI, 118,4,/*key2*/
-        /*[38][68]*/         VAL_|SCLR|PLAI|PEX2, 124,5,/*val12*/
-        /*[39][71]*/       EMAP|PEX2,
-        /*[40][72]*/       KEY_|SCLR|PLAI, 130,7,/*inherit*/
-        /*[41][75]*/       VAL_|BMAP|PEX2,
-        /*[42][76]*/         KEY_|SCLR|PLAI, 92,4,/*key1*/
-        /*[43][79]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val11*/
-        /*[44][82]*/         KEY_|SCLR|PLAI|PEX2, 153,4,/*seq0*/
-        /*[45][85]*/         VAL_|BSEQ|PEX2,
-        /*[46][86]*/           VAL_|SCLR|PLAI, 165,6,/*sval00*/
-        /*[47][89]*/           PEX2,0,0,
-        /*[50][92]*/           VAL_|SCLR|PLAI, 186,6,/*sval01*/
-        /*[51][95]*/         ESEQ|PEX2,
-        /*[52][96]*/         KEY_|SCLR|PLAI, 195,4,/*seq1*/
-        /*[53][99]*/         VAL_|BSEQ|PEX2,
-        /*[54][100]*/           VAL_|SCLR|PLAI, 207,6,/*sval10*/
-        /*[55][103]*/           PEX2,0,0,
-        /*[58][106]*/           VAL_|SCLR|PLAI, 228,6,/*sval11*/
-        /*[59][109]*/         ESEQ|PEX2,
-        /*[60][110]*/         KEY_|SCLR|PLAI, 186,6,/*sval01*/
-        /*[61][113]*/         VAL_|SCLR|PLAI|PEX2, 228,6,/*sval11*/
-        /*[62][116]*/         RREF|PEX2,126,148,
-        /*[63][119]*/         PEX2,0,0,
-        /*[66][122]*/       EMAP,
-        /*[67][123]*/     EMAP,
-        /*[68][124]*/   EDOC,
-        /*[69][125]*/ ESTR,
-        /*[70][126]*/ KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[71][129]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[72][130]*/   VAL_|SCLR|PLAI, 21,5,/*val00*/
-        /*[73][133]*/   VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
-        /*[74][136]*/ ESEQ|PEX2,
-        /*[75][137]*/ KEY_|SCLR|PLAI, 58,4,/*key2*/
-        /*[76][140]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[77][141]*/   VAL_|SCLR|PLAI, 65,5,/*val20*/
-        /*[78][144]*/   VAL_|SCLR|PLAI|PEX2, 71,5,/*val20*/
-        /*[79][147]*/ ESEQ|PEX2,
-        /*[80][148]*/ 0,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[7][11]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
+        /*[8][14]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
+        /*[9][17]*/         ESEQ|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 36,4,/*key1*/
+        /*[11][21]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[12][22]*/           VAL_|SCLR|PLAI, 43,5,/*val10*/
+        /*[13][25]*/           VAL_|SCLR|PLAI|PEX2, 49,5,/*val10*/
+        /*[14][28]*/         ESEQ|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 58,4,/*key2*/
+        /*[16][32]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[17][33]*/           VAL_|SCLR|PLAI, 65,5,/*val20*/
+        /*[18][36]*/           VAL_|SCLR|PLAI|PEX2, 71,5,/*val20*/
+        /*[19][39]*/         ESEQ|PEX2,
+        /*[20][40]*/       EMAP,
+        /*[21][41]*/       KEY_|SCLR|PLAI, 78,4,/*map1*/
+        /*[22][44]*/       VAL_|BMAP|PEX2,
+        /*[23][45]*/         KEY_|SCLR|PLAI, 92,4,/*key1*/
+        /*[24][48]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val11*/
+        /*[25][51]*/       EMAP|PEX2,
+        /*[26][52]*/       KEY_|SCLR|PLAI, 104,4,/*map2*/
+        /*[27][55]*/       VAL_|BMAP|PEX2,
+        /*[28][56]*/         KEY_|SCLR|PLAI, 118,4,/*key2*/
+        /*[29][59]*/         VAL_|SCLR|PLAI|PEX2, 124,5,/*val12*/
+        /*[30][62]*/       EMAP|PEX2,
+        /*[31][63]*/       KEY_|SCLR|PLAI, 130,7,/*inherit*/
+        /*[32][66]*/       VAL_|BMAP|PEX2,
+        /*[33][67]*/         KEY_|SCLR|PLAI, 92,4,/*key1*/
+        /*[34][70]*/         VAL_|SCLR|PLAI|PEX2, 98,5,/*val11*/
+        /*[35][73]*/         KEY_|SCLR|PLAI|PEX2, 153,4,/*seq0*/
+        /*[36][76]*/         VAL_|BSEQ|PEX2,
+        /*[37][77]*/           VAL_|SCLR|PLAI, 165,6,/*sval00*/
+        /*[38][80]*/           VAL_|SCLR|PLAI|PEX2, 186,6,/*sval01*/
+        /*[39][83]*/         ESEQ|PEX2,
+        /*[40][84]*/         KEY_|SCLR|PLAI, 195,4,/*seq1*/
+        /*[41][87]*/         VAL_|BSEQ|PEX2,
+        /*[42][88]*/           VAL_|SCLR|PLAI, 207,6,/*sval10*/
+        /*[43][91]*/           VAL_|SCLR|PLAI|PEX2, 228,6,/*sval11*/
+        /*[44][94]*/         ESEQ|PEX2,
+        /*[45][95]*/         KEY_|SCLR|PLAI, 186,6,/*sval01*/
+        /*[46][98]*/         VAL_|SCLR|PLAI|PEX2, 228,6,/*sval11*/
+        /*[47][101]*/         KEY_|SCLR|PLAI|PEX2, 14,4,/*key0*/
+        /*[48][104]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[49][105]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
+        /*[50][108]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
+        /*[51][111]*/         ESEQ|PEX2,
+        /*[52][112]*/         KEY_|SCLR|PLAI, 58,4,/*key2*/
+        /*[53][115]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[54][116]*/           VAL_|SCLR|PLAI, 65,5,/*val20*/
+        /*[55][119]*/           VAL_|SCLR|PLAI|PEX2, 71,5,/*val20*/
+        /*[56][122]*/         ESEQ|PEX2,
+        /*[57][123]*/       EMAP,
+        /*[58][124]*/     EMAP,
+        /*[59][125]*/   EDOC,
+        /*[60][126]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -2630,71 +2689,63 @@ TEST(ints_resolve, 9_inherit_merge_0_no_need_to_move_elements_maps)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[10][14]*/           KEY_|SCLR|PLAI, 21,5,/*key00*/
-        /*[11][17]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
-        /*[12][20]*/         EMAP|PEX2,
-        /*[13][21]*/         KEY_|SCLR|PLAI, 37,4,/*key1*/
-        /*[14][24]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[15][25]*/           KEY_|SCLR|PLAI, 44,5,/*key10*/
-        /*[16][28]*/           VAL_|SCLR|PLAI|PEX2, 51,5,/*val10*/
-        /*[17][31]*/         EMAP|PEX2,
-        /*[18][32]*/         KEY_|SCLR|PLAI, 60,4,/*key2*/
-        /*[19][35]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[20][36]*/           KEY_|SCLR|PLAI, 67,5,/*val20*/
-        /*[21][39]*/           VAL_|SCLR|PLAI|PEX2, 74,5,/*val20*/
-        /*[22][42]*/         EMAP|PEX2,
-        /*[23][43]*/       EMAP,
-        /*[24][44]*/       KEY_|SCLR|PLAI, 81,4,/*map1*/
-        /*[25][47]*/       PEX2,0,0,
-        /*[28][50]*/       VAL_|BMAP,
-        /*[29][51]*/         KEY_|SCLR|PLAI, 95,4,/*key1*/
-        /*[30][54]*/         VAL_|SCLR|PLAI|PEX2, 101,5,/*val11*/
-        /*[31][57]*/       EMAP|PEX2,
-        /*[32][58]*/       KEY_|SCLR|PLAI, 107,4,/*map2*/
-        /*[33][61]*/       PEX2,0,0,
-        /*[36][64]*/       VAL_|BMAP,
-        /*[37][65]*/         KEY_|SCLR|PLAI, 121,4,/*key2*/
-        /*[38][68]*/         VAL_|SCLR|PLAI|PEX2, 127,5,/*val12*/
-        /*[39][71]*/       EMAP|PEX2,
-        /*[40][72]*/       KEY_|SCLR|PLAI, 133,7,/*inherit*/
-        /*[41][75]*/       VAL_|BMAP|PEX2,
-        /*[42][76]*/         KEY_|SCLR|PLAI, 95,4,/*key1*/
-        /*[43][79]*/         VAL_|SCLR|PLAI|PEX2, 101,5,/*val11*/
-        /*[44][82]*/         KEY_|SCLR|PLAI|PEX2, 156,4,/*seq0*/
-        /*[45][85]*/         VAL_|BSEQ|PEX2,
-        /*[46][86]*/           VAL_|SCLR|PLAI, 168,6,/*sval00*/
-        /*[47][89]*/           PEX2,0,0,
-        /*[50][92]*/           VAL_|SCLR|PLAI, 189,6,/*sval01*/
-        /*[51][95]*/         ESEQ|PEX2,
-        /*[52][96]*/         KEY_|SCLR|PLAI, 198,4,/*seq1*/
-        /*[53][99]*/         VAL_|BSEQ|PEX2,
-        /*[54][100]*/           VAL_|SCLR|PLAI, 210,6,/*sval10*/
-        /*[55][103]*/           PEX2,0,0,
-        /*[58][106]*/           VAL_|SCLR|PLAI, 231,6,/*sval11*/
-        /*[59][109]*/         ESEQ|PEX2,
-        /*[60][110]*/         KEY_|SCLR|PLAI, 189,6,/*sval01*/
-        /*[61][113]*/         VAL_|SCLR|PLAI|PEX2, 231,6,/*sval11*/
-        /*[62][116]*/         RREF|PEX2,126,148,
-        /*[63][119]*/         PEX2,0,0,
-        /*[66][122]*/       EMAP,
-        /*[67][123]*/     EMAP,
-        /*[68][124]*/   EDOC,
-        /*[69][125]*/ ESTR,
-        /*[70][126]*/ KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[71][129]*/ VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[72][130]*/   KEY_|SCLR|PLAI, 21,5,/*key00*/
-        /*[73][133]*/   VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
-        /*[74][136]*/ EMAP|PEX2,
-        /*[75][137]*/ KEY_|SCLR|PLAI, 60,4,/*key2*/
-        /*[76][140]*/ VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[77][141]*/   KEY_|SCLR|PLAI, 67,5,/*val20*/
-        /*[78][144]*/   VAL_|SCLR|PLAI|PEX2, 74,5,/*val20*/
-        /*[79][147]*/ EMAP|PEX2,
-        /*[80][148]*/ 0,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[7][11]*/           KEY_|SCLR|PLAI, 21,5,/*key00*/
+        /*[8][14]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
+        /*[9][17]*/         EMAP|PEX2,
+        /*[10][18]*/         KEY_|SCLR|PLAI, 37,4,/*key1*/
+        /*[11][21]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[12][22]*/           KEY_|SCLR|PLAI, 44,5,/*key10*/
+        /*[13][25]*/           VAL_|SCLR|PLAI|PEX2, 51,5,/*val10*/
+        /*[14][28]*/         EMAP|PEX2,
+        /*[15][29]*/         KEY_|SCLR|PLAI, 60,4,/*key2*/
+        /*[16][32]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[17][33]*/           KEY_|SCLR|PLAI, 67,5,/*val20*/
+        /*[18][36]*/           VAL_|SCLR|PLAI|PEX2, 74,5,/*val20*/
+        /*[19][39]*/         EMAP|PEX2,
+        /*[20][40]*/       EMAP,
+        /*[21][41]*/       KEY_|SCLR|PLAI, 81,4,/*map1*/
+        /*[22][44]*/       VAL_|BMAP|PEX2,
+        /*[23][45]*/         KEY_|SCLR|PLAI, 95,4,/*key1*/
+        /*[24][48]*/         VAL_|SCLR|PLAI|PEX2, 101,5,/*val11*/
+        /*[25][51]*/       EMAP|PEX2,
+        /*[26][52]*/       KEY_|SCLR|PLAI, 107,4,/*map2*/
+        /*[27][55]*/       VAL_|BMAP|PEX2,
+        /*[28][56]*/         KEY_|SCLR|PLAI, 121,4,/*key2*/
+        /*[29][59]*/         VAL_|SCLR|PLAI|PEX2, 127,5,/*val12*/
+        /*[30][62]*/       EMAP|PEX2,
+        /*[31][63]*/       KEY_|SCLR|PLAI, 133,7,/*inherit*/
+        /*[32][66]*/       VAL_|BMAP|PEX2,
+        /*[33][67]*/         KEY_|SCLR|PLAI, 95,4,/*key1*/
+        /*[34][70]*/         VAL_|SCLR|PLAI|PEX2, 101,5,/*val11*/
+        /*[35][73]*/         KEY_|SCLR|PLAI|PEX2, 156,4,/*seq0*/
+        /*[36][76]*/         VAL_|BSEQ|PEX2,
+        /*[37][77]*/           VAL_|SCLR|PLAI, 168,6,/*sval00*/
+        /*[38][80]*/           VAL_|SCLR|PLAI|PEX2, 189,6,/*sval01*/
+        /*[39][83]*/         ESEQ|PEX2,
+        /*[40][84]*/         KEY_|SCLR|PLAI, 198,4,/*seq1*/
+        /*[41][87]*/         VAL_|BSEQ|PEX2,
+        /*[42][88]*/           VAL_|SCLR|PLAI, 210,6,/*sval10*/
+        /*[43][91]*/           VAL_|SCLR|PLAI|PEX2, 231,6,/*sval11*/
+        /*[44][94]*/         ESEQ|PEX2,
+        /*[45][95]*/         KEY_|SCLR|PLAI, 189,6,/*sval01*/
+        /*[46][98]*/         VAL_|SCLR|PLAI|PEX2, 231,6,/*sval11*/
+        /*[47][101]*/         KEY_|SCLR|PLAI|PEX2, 14,4,/*key0*/
+        /*[48][104]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[49][105]*/           KEY_|SCLR|PLAI, 21,5,/*key00*/
+        /*[50][108]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
+        /*[51][111]*/         EMAP|PEX2,
+        /*[52][112]*/         KEY_|SCLR|PLAI, 60,4,/*key2*/
+        /*[53][115]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[54][116]*/           KEY_|SCLR|PLAI, 67,5,/*val20*/
+        /*[55][119]*/           VAL_|SCLR|PLAI|PEX2, 74,5,/*val20*/
+        /*[56][122]*/         EMAP|PEX2,
+        /*[57][123]*/       EMAP,
+        /*[58][124]*/     EMAP,
+        /*[59][125]*/   EDOC,
+        /*[60][126]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -2748,7 +2799,7 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back)
         "    \"key1\": \"val11\",\n"
         "    \"seq0\": [\n      \"sval00\",\n      \"sval01\"\n    ],\n"
         "    \"seq1\": [\n      \"sval10\",\n      \"sval11\"\n    ],\n"
-        "    \"sval01\": \"sval11\",\n" // FIXME trailing comma
+        "    \"sval01\": \"sval11\"\n"
         "  }\n"
         "}\n"
         "";
@@ -2809,50 +2860,44 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2, 0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2, 0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[21][39]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
-        /*[22][42]*/       EMAP|PEX2,
-        /*[23][43]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
-        /*[24][46]*/       PEX2, 0,0,
-        /*[27][49]*/       VAL_|BMAP,
-        /*[28][50]*/         KEY_|SCLR|PLAI, 94,4,/*key1*/
-        /*[29][53]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val12*/
-        /*[30][56]*/       EMAP|PEX2,
-        /*[31][57]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
-        /*[32][60]*/       VAL_|BMAP|PEX2,
-        /*[33][61]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[34][64]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
-        /*[35][67]*/         KEY_|SCLR|PLAI|PEX2, 137,4,/*seq0*/
-        /*[36][70]*/         VAL_|BSEQ|PEX2,
-        /*[37][71]*/           VAL_|SCLR|PLAI, 149,6,/*sval00*/
-        /*[38][74]*/           PEX2, 0,0,
-        /*[41][77]*/           VAL_|SCLR|PLAI, 170,6,/*sval01*/
-        /*[42][80]*/         ESEQ|PEX2,
-        /*[43][81]*/         KEY_|SCLR|PLAI, 179,4,/*seq1*/
-        /*[44][84]*/         VAL_|BSEQ|PEX2,
-        /*[45][85]*/           VAL_|SCLR|PLAI, 191,6,/*sval10*/
-        /*[46][88]*/           PEX2, 0,0,
-        /*[49][91]*/           VAL_|SCLR|PLAI, 212,6,/*sval11*/
-        /*[50][94]*/         ESEQ|PEX2,
-        /*[51][95]*/         KEY_|SCLR|PLAI, 170,6,/*sval01*/
-        /*[52][98]*/         VAL_|SCLR|PLAI|PEX2, 212,6,/*sval11*/
-        /*[53][101]*/        PEX2,0,0,0,0,
-        /*[62][106]*/       EMAP,
-        /*[63][107]*/     EMAP,
-        /*[64][108]*/   EDOC,
-        /*[65][109]*/ ESTR,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[15][33]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
+        /*[16][36]*/       EMAP|PEX2,
+        /*[17][37]*/       KEY_|SCLR|PLAI, 80,4,/*map2*/
+        /*[18][40]*/       VAL_|BMAP|PEX2,
+        /*[19][41]*/         KEY_|SCLR|PLAI, 94,4,/*key1*/
+        /*[20][44]*/         VAL_|SCLR|PLAI|PEX2, 100,5,/*val12*/
+        /*[21][47]*/       EMAP|PEX2,
+        /*[22][48]*/       KEY_|SCLR|PLAI, 106,7,/*inherit*/
+        /*[23][51]*/       VAL_|BMAP|PEX2,
+        /*[24][52]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[25][55]*/         VAL_|SCLR|PLAI|PEX2, 74,5,/*val11*/
+        /*[26][58]*/         KEY_|SCLR|PLAI|PEX2, 137,4,/*seq0*/
+        /*[27][61]*/         VAL_|BSEQ|PEX2,
+        /*[28][62]*/           VAL_|SCLR|PLAI, 149,6,/*sval00*/
+        /*[29][65]*/           VAL_|SCLR|PLAI|PEX2, 170,6,/*sval01*/
+        /*[30][68]*/         ESEQ|PEX2,
+        /*[31][69]*/         KEY_|SCLR|PLAI, 179,4,/*seq1*/
+        /*[32][72]*/         VAL_|BSEQ|PEX2,
+        /*[33][73]*/           VAL_|SCLR|PLAI, 191,6,/*sval10*/
+        /*[34][76]*/           VAL_|SCLR|PLAI|PEX2, 212,6,/*sval11*/
+        /*[35][79]*/         ESEQ|PEX2,
+        /*[36][80]*/         KEY_|SCLR|PLAI, 170,6,/*sval01*/
+        /*[37][83]*/         VAL_|SCLR|PLAI|PEX2, 212,6,/*sval11*/
+        /*[38][86]*/       EMAP|PEX2,
+        /*[39][87]*/     EMAP,
+        /*[40][88]*/   EDOC,
+        /*[41][89]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -2906,7 +2951,7 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back_seqs)
         "    \"key1\": [\"sub11\",\"val11\"],\n"
         "    \"seq0\": [\n      \"sval00\",\n      \"sval01\"\n    ],\n"
         "    \"seq1\": [\n      \"sval10\",\n      \"sval11\"\n    ],\n"
-        "    \"sval01\": \"sval11\",\n"
+        "    \"sval01\": \"sval11\"\n"
         "  }\n"
         "}\n"
         "";
@@ -2980,63 +3025,56 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back_seqs)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2,0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[21][39]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[22][40]*/           VAL_|SCLR|PLAI, 75,5,/*sub11*/
-        /*[23][43]*/           VAL_|SCLR|PLAI|PEX2, 81,5,/*val11*/
-        /*[24][46]*/         ESEQ|PEX2,
-        /*[25][47]*/       EMAP,
-        /*[26][48]*/       KEY_|SCLR|PLAI, 88,4,/*map2*/
-        /*[27][51]*/       PEX2,0,0,
-        /*[30][54]*/       VAL_|BMAP,
-        /*[31][55]*/         KEY_|SCLR|PLAI, 102,4,/*key1*/
-        /*[32][58]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[33][59]*/           VAL_|SCLR|PLAI, 109,5,/*sub12*/
-        /*[34][62]*/           VAL_|SCLR|PLAI|PEX2, 115,5,/*val12*/
-        /*[35][65]*/         ESEQ|PEX2,
-        /*[36][66]*/       EMAP,
-        /*[37][67]*/       KEY_|SCLR|PLAI, 122,4,/*map3*/
-        /*[38][70]*/       PEX2,0,0,
-        /*[41][73]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[42][74]*/       EMAP,
-        /*[43][75]*/       KEY_|SCLR|PLAI, 137,7,/*inherit*/
-        /*[44][78]*/       VAL_|BMAP|PEX2,
-        /*[45][79]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[46][82]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[47][83]*/           VAL_|SCLR|PLAI, 75,5,/*sub11*/
-        /*[48][86]*/           VAL_|SCLR|PLAI|PEX2, 81,5,/*val11*/
-        /*[49][89]*/         ESEQ|PEX2,
-        /*[50][90]*/         KEY_|SCLR|PLAI, 174,4,/*seq0*/
-        /*[51][93]*/         VAL_|BSEQ|PEX2,
-        /*[52][94]*/           VAL_|SCLR|PLAI, 186,6,/*sval00*/
-        /*[53][97]*/           PEX2,0,0,
-        /*[56][100]*/           VAL_|SCLR|PLAI, 207,6,/*sval01*/
-        /*[57][103]*/         ESEQ|PEX2,
-        /*[58][104]*/         KEY_|SCLR|PLAI, 216,4,/*seq1*/
-        /*[59][107]*/         VAL_|BSEQ|PEX2,
-        /*[60][108]*/           VAL_|SCLR|PLAI, 228,6,/*sval10*/
-        /*[61][111]*/           PEX2,0,0,
-        /*[64][114]*/           VAL_|SCLR|PLAI, 249,6,/*sval11*/
-        /*[65][117]*/         ESEQ|PEX2,
-        /*[66][118]*/         KEY_|SCLR|PLAI, 207,6,/*sval01*/
-        /*[67][121]*/         VAL_|SCLR|PLAI|PEX2, 249,6,/*sval11*/
-        /*[68][124]*/         PEX2,0,0,
-        /*[71][127]*/       EMAP,
-        /*[72][128]*/     EMAP,
-        /*[73][129]*/   EDOC,
-        /*[74][130]*/ ESTR,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[15][33]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[16][34]*/           VAL_|SCLR|PLAI, 75,5,/*sub11*/
+        /*[17][37]*/           VAL_|SCLR|PLAI|PEX2, 81,5,/*val11*/
+        /*[18][40]*/         ESEQ|PEX2,
+        /*[19][41]*/       EMAP,
+        /*[20][42]*/       KEY_|SCLR|PLAI, 88,4,/*map2*/
+        /*[21][45]*/       VAL_|BMAP|PEX2,
+        /*[22][46]*/         KEY_|SCLR|PLAI, 102,4,/*key1*/
+        /*[23][49]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[24][50]*/           VAL_|SCLR|PLAI, 109,5,/*sub12*/
+        /*[25][53]*/           VAL_|SCLR|PLAI|PEX2, 115,5,/*val12*/
+        /*[26][56]*/         ESEQ|PEX2,
+        /*[27][57]*/       EMAP,
+        /*[28][58]*/       KEY_|SCLR|PLAI, 122,4,/*map3*/
+        /*[29][61]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[30][62]*/       EMAP,
+        /*[31][63]*/       KEY_|SCLR|PLAI, 137,7,/*inherit*/
+        /*[32][66]*/       VAL_|BMAP|PEX2,
+        /*[33][67]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[34][70]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[35][71]*/           VAL_|SCLR|PLAI, 75,5,/*sub11*/
+        /*[36][74]*/           VAL_|SCLR|PLAI|PEX2, 81,5,/*val11*/
+        /*[37][77]*/         ESEQ|PEX2,
+        /*[38][78]*/         KEY_|SCLR|PLAI, 174,4,/*seq0*/
+        /*[39][81]*/         VAL_|BSEQ|PEX2,
+        /*[40][82]*/           VAL_|SCLR|PLAI, 186,6,/*sval00*/
+        /*[41][85]*/           VAL_|SCLR|PLAI|PEX2, 207,6,/*sval01*/
+        /*[42][88]*/         ESEQ|PEX2,
+        /*[43][89]*/         KEY_|SCLR|PLAI, 216,4,/*seq1*/
+        /*[44][92]*/         VAL_|BSEQ|PEX2,
+        /*[45][93]*/           VAL_|SCLR|PLAI, 228,6,/*sval10*/
+        /*[46][96]*/           VAL_|SCLR|PLAI|PEX2, 249,6,/*sval11*/
+        /*[47][99]*/         ESEQ|PEX2,
+        /*[48][100]*/         KEY_|SCLR|PLAI, 207,6,/*sval01*/
+        /*[49][103]*/         VAL_|SCLR|PLAI|PEX2, 249,6,/*sval11*/
+        /*[50][106]*/       EMAP|PEX2,
+        /*[51][107]*/     EMAP,
+        /*[52][108]*/   EDOC,
+        /*[53][109]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -3090,7 +3128,7 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back_maps)
         "    \"key1\": {\"sub11\": \"val11\"},\n"
         "    \"seq0\": [\n      \"sval00\",\n      \"sval01\"\n    ],\n"
         "    \"seq1\": [\n      \"sval10\",\n      \"sval11\"\n    ],\n"
-        "    \"sval01\": \"sval11\",\n"
+        "    \"sval01\": \"sval11\"\n"
         "  }\n"
         "}\n"
         "";
@@ -3158,68 +3196,60 @@ TEST(ints_resolve, 10_inherit_merge_1_move_elements_back_maps)
         /*[60][130]*/ ESTR,
     };
     const evt_bits evts_resolved[] = {
-
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2,0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[21][39]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[22][40]*/           KEY_|SCLR|PLAI, 75,5,/*sub11*/
-        /*[23][43]*/           VAL_|SCLR|PLAI|PEX2, 82,5,/*val11*/
-        /*[24][46]*/         EMAP|PEX2,
-        /*[25][47]*/       EMAP,
-        /*[26][48]*/       KEY_|SCLR|PLAI, 89,4,/*map2*/
-        /*[27][51]*/       PEX2,0,0,
-        /*[30][54]*/       VAL_|BMAP,
-        /*[31][55]*/         KEY_|SCLR|PLAI, 103,4,/*key1*/
-        /*[32][58]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[33][59]*/           KEY_|SCLR|PLAI, 110,5,/*sub11*/
-        /*[34][62]*/           VAL_|SCLR|PLAI|PEX2, 117,5,/*val12*/
-        /*[35][65]*/         EMAP|PEX2,
-        /*[36][66]*/       EMAP,
-        /*[37][67]*/       KEY_|SCLR|PLAI, 124,4,/*map3*/
-        /*[38][70]*/       PEX2,0,0,
-        /*[41][73]*/       VAL_|BMAP|FLOW|FSL_,
-        /*[42][74]*/       EMAP,
-        /*[43][75]*/       KEY_|SCLR|PLAI, 139,7,/*inherit*/
-        /*[44][78]*/       VAL_|BMAP|PEX2,
-        /*[45][79]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
-        /*[46][82]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[47][83]*/           KEY_|SCLR|PLAI, 75,5,/*sub11*/
-        /*[48][86]*/           VAL_|SCLR|PLAI|PEX2, 82,5,/*val11*/
-        /*[49][89]*/         EMAP|PEX2,
-        /*[50][90]*/         KEY_|SCLR|PLAI, 176,4,/*seq0*/
-        /*[51][93]*/         VAL_|BSEQ|PEX2,
-        /*[52][94]*/           VAL_|SCLR|PLAI, 188,6,/*sval00*/
-        /*[53][97]*/           PEX2,0,0,
-        /*[56][100]*/           VAL_|SCLR|PLAI, 209,6,/*sval01*/
-        /*[57][103]*/         ESEQ|PEX2,
-        /*[58][104]*/         KEY_|SCLR|PLAI, 218,4,/*seq1*/
-        /*[59][107]*/         VAL_|BSEQ|PEX2,
-        /*[60][108]*/           VAL_|SCLR|PLAI, 230,6,/*sval10*/
-        /*[61][111]*/           PEX2,0,0,
-        /*[64][114]*/           VAL_|SCLR|PLAI, 251,6,/*sval11*/
-        /*[65][117]*/         ESEQ|PEX2,
-        /*[66][118]*/         KEY_|SCLR|PLAI, 209,6,/*sval01*/
-        /*[67][121]*/         VAL_|SCLR|PLAI|PEX2, 251,6,/*sval11*/
-        /*[68][124]*/         PEX2,0,0,
-        /*[71][127]*/       EMAP,
-        /*[72][128]*/     EMAP,
-        /*[73][129]*/   EDOC,
-        /*[74][130]*/ ESTR,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[15][33]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[16][34]*/           KEY_|SCLR|PLAI, 75,5,/*sub11*/
+        /*[17][37]*/           VAL_|SCLR|PLAI|PEX2, 82,5,/*val11*/
+        /*[18][40]*/         EMAP|PEX2,
+        /*[19][41]*/       EMAP,
+        /*[20][42]*/       KEY_|SCLR|PLAI, 89,4,/*map2*/
+        /*[21][45]*/       VAL_|BMAP|PEX2,
+        /*[22][46]*/         KEY_|SCLR|PLAI, 103,4,/*key1*/
+        /*[23][49]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[24][50]*/           KEY_|SCLR|PLAI, 110,5,/*sub11*/
+        /*[25][53]*/           VAL_|SCLR|PLAI|PEX2, 117,5,/*val12*/
+        /*[26][56]*/         EMAP|PEX2,
+        /*[27][57]*/       EMAP,
+        /*[28][58]*/       KEY_|SCLR|PLAI, 124,4,/*map3*/
+        /*[29][61]*/       VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[30][62]*/       EMAP,
+        /*[31][63]*/       KEY_|SCLR|PLAI, 139,7,/*inherit*/
+        /*[32][66]*/       VAL_|BMAP|PEX2,
+        /*[33][67]*/         KEY_|SCLR|PLAI, 68,4,/*key1*/
+        /*[34][70]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[35][71]*/           KEY_|SCLR|PLAI, 75,5,/*sub11*/
+        /*[36][74]*/           VAL_|SCLR|PLAI|PEX2, 82,5,/*val11*/
+        /*[37][77]*/         EMAP|PEX2,
+        /*[38][78]*/         KEY_|SCLR|PLAI, 176,4,/*seq0*/
+        /*[39][81]*/         VAL_|BSEQ|PEX2,
+        /*[40][82]*/           VAL_|SCLR|PLAI, 188,6,/*sval00*/
+        /*[41][85]*/           VAL_|SCLR|PLAI|PEX2, 209,6,/*sval01*/
+        /*[42][88]*/         ESEQ|PEX2,
+        /*[43][89]*/         KEY_|SCLR|PLAI, 218,4,/*seq1*/
+        /*[44][92]*/         VAL_|BSEQ|PEX2,
+        /*[45][93]*/           VAL_|SCLR|PLAI, 230,6,/*sval10*/
+        /*[46][96]*/           VAL_|SCLR|PLAI|PEX2, 251,6,/*sval11*/
+        /*[47][99]*/         ESEQ|PEX2,
+        /*[48][100]*/         KEY_|SCLR|PLAI, 209,6,/*sval01*/
+        /*[49][103]*/         VAL_|SCLR|PLAI|PEX2, 251,6,/*sval11*/
+        /*[50][106]*/       EMAP|PEX2,
+        /*[51][107]*/     EMAP,
+        /*[52][108]*/   EDOC,
+        /*[53][109]*/ ESTR,
 
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
@@ -3353,70 +3383,62 @@ TEST(ints_resolve, 11_inherit_merge_2_have_to_move_forward)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[10][16]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[11][19]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[12][22]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[13][25]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[14][28]*/       EMAP|PEX2,
-        /*[15][29]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
-        /*[16][32]*/       PEX2,0,0,
-        /*[19][35]*/       VAL_|BMAP,
-        /*[20][36]*/         KEY_|SCLR|PLAI, 68,5,/*key11*/
-        /*[21][39]*/         VAL_|SCLR|PLAI|PEX2, 75,5,/*val11*/
-        /*[22][42]*/         KEY_|SCLR|PLAI|PEX2, 83,4,/*key1*/
-        /*[23][45]*/         VAL_|SCLR|PLAI|PEX2, 89,5,/*val11*/
-        /*[24][48]*/         KEY_|SCLR|PLAI|PEX2, 97,5,/*key12*/
-        /*[25][51]*/         VAL_|SCLR|PLAI|PEX2, 104,5,/*val12*/
-        /*[26][54]*/       EMAP|PEX2,
-        /*[27][55]*/       KEY_|SCLR|PLAI, 110,4,/*map2*/
-        /*[28][58]*/       PEX2,0,0,
-        /*[31][61]*/       VAL_|BMAP,
-        /*[32][62]*/         KEY_|SCLR|PLAI, 124,4,/*key2*/
-        /*[33][65]*/         VAL_|SCLR|PLAI|PEX2, 130,5,/*val22*/
-        /*[34][68]*/         KEY_|SCLR|PLAI|PEX2, 138,4,/*key1*/
-        /*[35][71]*/         VAL_|SCLR|PLAI|PEX2, 144,5,/*val21*/
-        /*[36][74]*/         KEY_|SCLR|PLAI|PEX2, 152,5,/*key22*/
-        /*[37][77]*/         VAL_|SCLR|PLAI|PEX2, 159,5,/*val22*/
-        /*[38][80]*/       EMAP|PEX2,
-        /*[39][81]*/       KEY_|SCLR|PLAI, 165,7,/*inherit*/
-        /*[40][84]*/       VAL_|BMAP|PEX2,
-        /*[41][85]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[42][88]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
-        /*[43][91]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
-        /*[44][94]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
-        /*[45][97]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
-        /*[46][100]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
-        /*[47][103]*/         KEY_|SCLR|PLAI|PEX2, 68,5,/*key11*/
-        /*[48][106]*/         VAL_|SCLR|PLAI|PEX2, 75,5,/*val11*/
-        /*[49][109]*/         KEY_|SCLR|PLAI|PEX2, 97,5,/*key12*/
-        /*[50][112]*/         VAL_|SCLR|PLAI|PEX2, 104,5,/*val12*/
-        /*[51][115]*/         KEY_|SCLR|PLAI|PEX2, 152,5,/*key22*/
-        /*[52][118]*/         VAL_|SCLR|PLAI|PEX2, 159,5,/*val22*/
-        /*[53][121]*/         RREF|PEX2,137,171,
-        /*[54][124]*/         PEX2,0,0,0,0,0,0,0,0,
-        /*[63][133]*/       EMAP,
-        /*[64][134]*/     EMAP,
-        /*[65][135]*/   EDOC,
-        /*[66][136]*/ ESTR,
-        /*[67][137]*/ KEY_|SCLR|PLAI, 202,4,/*seq0*/
-        /*[68][140]*/ VAL_|BSEQ|PEX2,
-        /*[69][141]*/   VAL_|SCLR|PLAI, 214,6,/*sval00*/
-        /*[70][144]*/   PEX2,0,0,
-        /*[73][147]*/   VAL_|SCLR|PLAI, 235,6,/*sval01*/
-        /*[74][150]*/ ESEQ|PEX2,
-        /*[75][151]*/ KEY_|SCLR|PLAI, 244,4,/*seq1*/
-        /*[76][154]*/ VAL_|BSEQ|PEX2,
-        /*[77][155]*/   VAL_|SCLR|PLAI, 256,6,/*sval10*/
-        /*[78][158]*/   PEX2,0,0,
-        /*[81][161]*/   VAL_|SCLR|PLAI, 277,6,/*sval11*/
-        /*[82][164]*/ ESEQ|PEX2,
-        /*[83][165]*/ KEY_|SCLR|PLAI, 235,6,/*sval01*/
-        /*[84][168]*/ VAL_|SCLR|PLAI|PEX2, 277,6,/*sval11*/
-        /*[85][171]*/ PEX2,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[7][13]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[8][16]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[9][19]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[10][22]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[11][25]*/       EMAP|PEX2,
+        /*[12][26]*/       KEY_|SCLR|PLAI, 54,4,/*map1*/
+        /*[13][29]*/       VAL_|BMAP|PEX2,
+        /*[14][30]*/         KEY_|SCLR|PLAI, 68,5,/*key11*/
+        /*[15][33]*/         VAL_|SCLR|PLAI|PEX2, 75,5,/*val11*/
+        /*[16][36]*/         KEY_|SCLR|PLAI|PEX2, 83,4,/*key1*/
+        /*[17][39]*/         VAL_|SCLR|PLAI|PEX2, 89,5,/*val11*/
+        /*[18][42]*/         KEY_|SCLR|PLAI|PEX2, 97,5,/*key12*/
+        /*[19][45]*/         VAL_|SCLR|PLAI|PEX2, 104,5,/*val12*/
+        /*[20][48]*/       EMAP|PEX2,
+        /*[21][49]*/       KEY_|SCLR|PLAI, 110,4,/*map2*/
+        /*[22][52]*/       VAL_|BMAP|PEX2,
+        /*[23][53]*/         KEY_|SCLR|PLAI, 124,4,/*key2*/
+        /*[24][56]*/         VAL_|SCLR|PLAI|PEX2, 130,5,/*val22*/
+        /*[25][59]*/         KEY_|SCLR|PLAI|PEX2, 138,4,/*key1*/
+        /*[26][62]*/         VAL_|SCLR|PLAI|PEX2, 144,5,/*val21*/
+        /*[27][65]*/         KEY_|SCLR|PLAI|PEX2, 152,5,/*key22*/
+        /*[28][68]*/         VAL_|SCLR|PLAI|PEX2, 159,5,/*val22*/
+        /*[29][71]*/       EMAP|PEX2,
+        /*[30][72]*/       KEY_|SCLR|PLAI, 165,7,/*inherit*/
+        /*[31][75]*/       VAL_|BMAP|PEX2,
+        /*[32][76]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[33][79]*/         VAL_|SCLR|PLAI|PEX2, 20,5,/*val00*/
+        /*[34][82]*/         KEY_|SCLR|PLAI|PEX2, 28,4,/*key1*/
+        /*[35][85]*/         VAL_|SCLR|PLAI|PEX2, 34,5,/*val10*/
+        /*[36][88]*/         KEY_|SCLR|PLAI|PEX2, 42,4,/*key2*/
+        /*[37][91]*/         VAL_|SCLR|PLAI|PEX2, 48,5,/*val20*/
+        /*[38][94]*/         KEY_|SCLR|PLAI|PEX2, 68,5,/*key11*/
+        /*[39][97]*/         VAL_|SCLR|PLAI|PEX2, 75,5,/*val11*/
+        /*[40][100]*/         KEY_|SCLR|PLAI|PEX2, 97,5,/*key12*/
+        /*[41][103]*/         VAL_|SCLR|PLAI|PEX2, 104,5,/*val12*/
+        /*[42][106]*/         KEY_|SCLR|PLAI|PEX2, 152,5,/*key22*/
+        /*[43][109]*/         VAL_|SCLR|PLAI|PEX2, 159,5,/*val22*/
+        /*[44][112]*/         KEY_|SCLR|PLAI|PEX2, 202,4,/*seq0*/
+        /*[45][115]*/         VAL_|BSEQ|PEX2,
+        /*[46][116]*/           VAL_|SCLR|PLAI, 214,6,/*sval00*/
+        /*[47][119]*/           VAL_|SCLR|PLAI|PEX2, 235,6,/*sval01*/
+        /*[48][122]*/         ESEQ|PEX2,
+        /*[49][123]*/         KEY_|SCLR|PLAI, 244,4,/*seq1*/
+        /*[50][126]*/         VAL_|BSEQ|PEX2,
+        /*[51][127]*/           VAL_|SCLR|PLAI, 256,6,/*sval10*/
+        /*[52][130]*/           VAL_|SCLR|PLAI|PEX2, 277,6,/*sval11*/
+        /*[53][133]*/         ESEQ|PEX2,
+        /*[54][134]*/         KEY_|SCLR|PLAI, 235,6,/*sval01*/
+        /*[55][137]*/         VAL_|SCLR|PLAI|PEX2, 277,6,/*sval11*/
+        /*[56][140]*/       EMAP|PEX2,
+        /*[57][141]*/     EMAP,
+        /*[58][142]*/   EDOC,
+        /*[59][143]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -3614,135 +3636,127 @@ TEST(ints_resolve, 11_inherit_merge_2_have_to_move_forward_seqs)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[10][14]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
-        /*[11][17]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
-        /*[12][20]*/           VAL_|SCLR|PLAI|PEX2, 33,5,/*val00*/
-        /*[13][23]*/           VAL_|SCLR|PLAI|PEX2, 39,5,/*val00*/
-        /*[14][26]*/         ESEQ|PEX2,
-        /*[15][27]*/         KEY_|SCLR|PLAI, 48,4,/*key1*/
-        /*[16][30]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[17][31]*/           VAL_|SCLR|PLAI, 55,5,/*val10*/
-        /*[18][34]*/           VAL_|SCLR|PLAI|PEX2, 61,5,/*val10*/
-        /*[19][37]*/           VAL_|SCLR|PLAI|PEX2, 67,5,/*val10*/
-        /*[20][40]*/         ESEQ|PEX2,
-        /*[21][41]*/         KEY_|SCLR|PLAI, 76,4,/*key2*/
-        /*[22][44]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[23][45]*/           VAL_|SCLR|PLAI, 83,5,/*val20*/
-        /*[24][48]*/           VAL_|SCLR|PLAI|PEX2, 89,5,/*val20*/
-        /*[25][51]*/           VAL_|SCLR|PLAI|PEX2, 95,5,/*val20*/
-        /*[26][54]*/         ESEQ|PEX2,
-        /*[27][55]*/       EMAP,
-        /*[28][56]*/       KEY_|SCLR|PLAI, 102,4,/*map1*/
-        /*[29][59]*/       PEX2,0,0,
-        /*[32][62]*/       VAL_|BMAP,
-        /*[33][63]*/         KEY_|SCLR|PLAI, 116,5,/*key11*/
-        /*[34][66]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[35][67]*/           VAL_|SCLR|PLAI, 124,5,/*val11*/
-        /*[36][70]*/           VAL_|SCLR|PLAI|PEX2, 130,5,/*val11*/
-        /*[37][73]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
-        /*[38][76]*/           VAL_|SCLR|PLAI|PEX2, 142,5,/*val11*/
-        /*[39][79]*/         ESEQ|PEX2,
-        /*[40][80]*/         KEY_|SCLR|PLAI, 151,4,/*key1*/
-        /*[41][83]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[42][84]*/           VAL_|SCLR|PLAI, 158,5,/*val11*/
-        /*[43][87]*/           VAL_|SCLR|PLAI|PEX2, 164,5,/*val11*/
-        /*[44][90]*/           VAL_|SCLR|PLAI|PEX2, 170,5,/*val11*/
-        /*[45][93]*/         ESEQ|PEX2,
-        /*[46][94]*/         KEY_|SCLR|PLAI, 179,5,/*key12*/
-        /*[47][97]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[48][98]*/           VAL_|SCLR|PLAI, 187,5,/*val12*/
-        /*[49][101]*/           VAL_|SCLR|PLAI|PEX2, 193,5,/*val12*/
-        /*[50][104]*/           VAL_|SCLR|PLAI|PEX2, 199,5,/*val12*/
-        /*[51][107]*/         ESEQ|PEX2,
-        /*[52][108]*/       EMAP,
-        /*[53][109]*/       KEY_|SCLR|PLAI, 206,4,/*map2*/
-        /*[54][112]*/       PEX2,0,0,
-        /*[57][115]*/       VAL_|BMAP,
-        /*[58][116]*/         KEY_|SCLR|PLAI, 220,4,/*key2*/
-        /*[59][119]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[60][120]*/           VAL_|SCLR|PLAI, 227,5,/*val22*/
-        /*[61][123]*/           VAL_|SCLR|PLAI|PEX2, 233,5,/*val22*/
-        /*[62][126]*/           VAL_|SCLR|PLAI|PEX2, 239,5,/*val22*/
-        /*[63][129]*/           VAL_|SCLR|PLAI|PEX2, 245,5,/*val22*/
-        /*[64][132]*/         ESEQ|PEX2,
-        /*[65][133]*/         KEY_|SCLR|PLAI, 254,4,/*key1*/
-        /*[66][136]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[67][137]*/           VAL_|SCLR|PLAI, 261,5,/*val21*/
-        /*[68][140]*/           VAL_|SCLR|PLAI|PEX2, 267,5,/*val21*/
-        /*[69][143]*/           VAL_|SCLR|PLAI|PEX2, 273,5,/*val21*/
-        /*[70][146]*/         ESEQ|PEX2,
-        /*[71][147]*/         KEY_|SCLR|PLAI, 282,5,/*key22*/
-        /*[72][150]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[73][151]*/           VAL_|SCLR|PLAI, 290,5,/*val22*/
-        /*[74][154]*/           VAL_|SCLR|PLAI|PEX2, 296,5,/*val22*/
-        /*[75][157]*/           VAL_|SCLR|PLAI|PEX2, 302,5,/*val22*/
-        /*[76][160]*/         ESEQ|PEX2,
-        /*[77][161]*/       EMAP,
-        /*[78][162]*/       KEY_|SCLR|PLAI, 309,7,/*inherit*/
-        /*[79][165]*/       VAL_|BMAP|PEX2,
-        /*[80][166]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[81][169]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[82][170]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
-        /*[83][173]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
-        /*[84][176]*/           VAL_|SCLR|PLAI|PEX2, 33,5,/*val00*/
-        /*[85][179]*/           VAL_|SCLR|PLAI|PEX2, 39,5,/*val00*/
-        /*[86][182]*/         ESEQ|PEX2,
-        /*[87][183]*/         KEY_|SCLR|PLAI, 48,4,/*key1*/
-        /*[88][186]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[89][187]*/           VAL_|SCLR|PLAI, 55,5,/*val10*/
-        /*[90][190]*/           VAL_|SCLR|PLAI|PEX2, 61,5,/*val10*/
-        /*[91][193]*/           VAL_|SCLR|PLAI|PEX2, 67,5,/*val10*/
-        /*[92][196]*/         ESEQ|PEX2,
-        /*[93][197]*/         RREF,218,311,
-        /*[94][200]*/         PEX2,0,0,0,0,0,0,0,0,0,0,0,0,0,
-        /*[108][214]*/       EMAP,
-        /*[109][215]*/     EMAP,
-        /*[110][216]*/   EDOC,
-        /*[111][217]*/ ESTR,
-        /*[112][218]*/ KEY_|SCLR|PLAI, 76,4,/*key2*/
-        /*[113][221]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[114][222]*/   VAL_|SCLR|PLAI, 83,5,/*val20*/
-        /*[115][225]*/   VAL_|SCLR|PLAI|PEX2, 89,5,/*val20*/
-        /*[116][228]*/   VAL_|SCLR|PLAI|PEX2, 95,5,/*val20*/
-        /*[117][231]*/ ESEQ|PEX2,
-        /*[118][232]*/ KEY_|SCLR|PLAI, 116,5,/*key11*/
-        /*[119][235]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[120][236]*/   VAL_|SCLR|PLAI, 124,5,/*val11*/
-        /*[121][239]*/   VAL_|SCLR|PLAI|PEX2, 130,5,/*val11*/
-        /*[122][242]*/   VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
-        /*[123][245]*/   VAL_|SCLR|PLAI|PEX2, 142,5,/*val11*/
-        /*[124][248]*/ ESEQ|PEX2,
-        /*[125][249]*/ KEY_|SCLR|PLAI, 179,5,/*key12*/
-        /*[126][252]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[127][253]*/   VAL_|SCLR|PLAI, 187,5,/*val12*/
-        /*[128][256]*/   VAL_|SCLR|PLAI|PEX2, 193,5,/*val12*/
-        /*[129][259]*/   VAL_|SCLR|PLAI|PEX2, 199,5,/*val12*/
-        /*[130][262]*/ ESEQ|PEX2,
-        /*[131][263]*/ KEY_|SCLR|PLAI, 282,5,/*key22*/
-        /*[132][266]*/ VAL_|BSEQ|FLOW|FSL_|PEX2,
-        /*[133][267]*/   VAL_|SCLR|PLAI, 290,5,/*val22*/
-        /*[134][270]*/   VAL_|SCLR|PLAI|PEX2, 296,5,/*val22*/
-        /*[135][273]*/   VAL_|SCLR|PLAI|PEX2, 302,5,/*val22*/
-        /*[136][276]*/ ESEQ|PEX2,
-        /*[137][277]*/ KEY_|SCLR|PLAI, 346,4,/*seq0*/
-        /*[138][280]*/ VAL_|BSEQ|PEX2,
-        /*[139][281]*/   VAL_|SCLR|PLAI, 358,6,/*sval00*/
-        /*[140][284]*/   PEX2,0,0,
-        /*[143][287]*/   VAL_|SCLR|PLAI, 379,6,/*sval01*/
-        /*[144][290]*/ ESEQ|PEX2,
-        /*[145][291]*/ KEY_|SCLR|PLAI, 388,4,/*seq1*/
-        /*[146][294]*/ VAL_|BSEQ|PEX2,
-        /*[147][295]*/   VAL_|SCLR|PLAI, 400,6,/*sval10*/
-        /*[148][298]*/   PEX2,0,0,
-        /*[151][301]*/   VAL_|SCLR|PLAI, 421,6,/*sval11*/
-        /*[152][304]*/ ESEQ|PEX2,
-        /*[153][305]*/ KEY_|SCLR|PLAI, 379,6,/*sval01*/
-        /*[154][308]*/ VAL_|SCLR|PLAI|PEX2, 421,6,/*sval11*/
-        /*[155][311]*/ PEX2,
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[7][11]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
+        /*[8][14]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
+        /*[9][17]*/           VAL_|SCLR|PLAI|PEX2, 33,5,/*val00*/
+        /*[10][20]*/           VAL_|SCLR|PLAI|PEX2, 39,5,/*val00*/
+        /*[11][23]*/         ESEQ|PEX2,
+        /*[12][24]*/         KEY_|SCLR|PLAI, 48,4,/*key1*/
+        /*[13][27]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[14][28]*/           VAL_|SCLR|PLAI, 55,5,/*val10*/
+        /*[15][31]*/           VAL_|SCLR|PLAI|PEX2, 61,5,/*val10*/
+        /*[16][34]*/           VAL_|SCLR|PLAI|PEX2, 67,5,/*val10*/
+        /*[17][37]*/         ESEQ|PEX2,
+        /*[18][38]*/         KEY_|SCLR|PLAI, 76,4,/*key2*/
+        /*[19][41]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[20][42]*/           VAL_|SCLR|PLAI, 83,5,/*val20*/
+        /*[21][45]*/           VAL_|SCLR|PLAI|PEX2, 89,5,/*val20*/
+        /*[22][48]*/           VAL_|SCLR|PLAI|PEX2, 95,5,/*val20*/
+        /*[23][51]*/         ESEQ|PEX2,
+        /*[24][52]*/       EMAP,
+        /*[25][53]*/       KEY_|SCLR|PLAI, 102,4,/*map1*/
+        /*[26][56]*/       VAL_|BMAP|PEX2,
+        /*[27][57]*/         KEY_|SCLR|PLAI, 116,5,/*key11*/
+        /*[28][60]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[29][61]*/           VAL_|SCLR|PLAI, 124,5,/*val11*/
+        /*[30][64]*/           VAL_|SCLR|PLAI|PEX2, 130,5,/*val11*/
+        /*[31][67]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
+        /*[32][70]*/           VAL_|SCLR|PLAI|PEX2, 142,5,/*val11*/
+        /*[33][73]*/         ESEQ|PEX2,
+        /*[34][74]*/         KEY_|SCLR|PLAI, 151,4,/*key1*/
+        /*[35][77]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[36][78]*/           VAL_|SCLR|PLAI, 158,5,/*val11*/
+        /*[37][81]*/           VAL_|SCLR|PLAI|PEX2, 164,5,/*val11*/
+        /*[38][84]*/           VAL_|SCLR|PLAI|PEX2, 170,5,/*val11*/
+        /*[39][87]*/         ESEQ|PEX2,
+        /*[40][88]*/         KEY_|SCLR|PLAI, 179,5,/*key12*/
+        /*[41][91]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[42][92]*/           VAL_|SCLR|PLAI, 187,5,/*val12*/
+        /*[43][95]*/           VAL_|SCLR|PLAI|PEX2, 193,5,/*val12*/
+        /*[44][98]*/           VAL_|SCLR|PLAI|PEX2, 199,5,/*val12*/
+        /*[45][101]*/         ESEQ|PEX2,
+        /*[46][102]*/       EMAP,
+        /*[47][103]*/       KEY_|SCLR|PLAI, 206,4,/*map2*/
+        /*[48][106]*/       VAL_|BMAP|PEX2,
+        /*[49][107]*/         KEY_|SCLR|PLAI, 220,4,/*key2*/
+        /*[50][110]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[51][111]*/           VAL_|SCLR|PLAI, 227,5,/*val22*/
+        /*[52][114]*/           VAL_|SCLR|PLAI|PEX2, 233,5,/*val22*/
+        /*[53][117]*/           VAL_|SCLR|PLAI|PEX2, 239,5,/*val22*/
+        /*[54][120]*/           VAL_|SCLR|PLAI|PEX2, 245,5,/*val22*/
+        /*[55][123]*/         ESEQ|PEX2,
+        /*[56][124]*/         KEY_|SCLR|PLAI, 254,4,/*key1*/
+        /*[57][127]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[58][128]*/           VAL_|SCLR|PLAI, 261,5,/*val21*/
+        /*[59][131]*/           VAL_|SCLR|PLAI|PEX2, 267,5,/*val21*/
+        /*[60][134]*/           VAL_|SCLR|PLAI|PEX2, 273,5,/*val21*/
+        /*[61][137]*/         ESEQ|PEX2,
+        /*[62][138]*/         KEY_|SCLR|PLAI, 282,5,/*key22*/
+        /*[63][141]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[64][142]*/           VAL_|SCLR|PLAI, 290,5,/*val22*/
+        /*[65][145]*/           VAL_|SCLR|PLAI|PEX2, 296,5,/*val22*/
+        /*[66][148]*/           VAL_|SCLR|PLAI|PEX2, 302,5,/*val22*/
+        /*[67][151]*/         ESEQ|PEX2,
+        /*[68][152]*/       EMAP,
+        /*[69][153]*/       KEY_|SCLR|PLAI, 309,7,/*inherit*/
+        /*[70][156]*/       VAL_|BMAP|PEX2,
+        /*[71][157]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[72][160]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[73][161]*/           VAL_|SCLR|PLAI, 21,5,/*val00*/
+        /*[74][164]*/           VAL_|SCLR|PLAI|PEX2, 27,5,/*val00*/
+        /*[75][167]*/           VAL_|SCLR|PLAI|PEX2, 33,5,/*val00*/
+        /*[76][170]*/           VAL_|SCLR|PLAI|PEX2, 39,5,/*val00*/
+        /*[77][173]*/         ESEQ|PEX2,
+        /*[78][174]*/         KEY_|SCLR|PLAI, 48,4,/*key1*/
+        /*[79][177]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[80][178]*/           VAL_|SCLR|PLAI, 55,5,/*val10*/
+        /*[81][181]*/           VAL_|SCLR|PLAI|PEX2, 61,5,/*val10*/
+        /*[82][184]*/           VAL_|SCLR|PLAI|PEX2, 67,5,/*val10*/
+        /*[83][187]*/         ESEQ|PEX2,
+        /*[84][188]*/         KEY_|SCLR|PLAI, 76,4,/*key2*/
+        /*[85][191]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[86][192]*/           VAL_|SCLR|PLAI, 83,5,/*val20*/
+        /*[87][195]*/           VAL_|SCLR|PLAI|PEX2, 89,5,/*val20*/
+        /*[88][198]*/           VAL_|SCLR|PLAI|PEX2, 95,5,/*val20*/
+        /*[89][201]*/         ESEQ|PEX2,
+        /*[90][202]*/         KEY_|SCLR|PLAI, 116,5,/*key11*/
+        /*[91][205]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[92][206]*/           VAL_|SCLR|PLAI, 124,5,/*val11*/
+        /*[93][209]*/           VAL_|SCLR|PLAI|PEX2, 130,5,/*val11*/
+        /*[94][212]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
+        /*[95][215]*/           VAL_|SCLR|PLAI|PEX2, 142,5,/*val11*/
+        /*[96][218]*/         ESEQ|PEX2,
+        /*[97][219]*/         KEY_|SCLR|PLAI, 179,5,/*key12*/
+        /*[98][222]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[99][223]*/           VAL_|SCLR|PLAI, 187,5,/*val12*/
+        /*[100][226]*/           VAL_|SCLR|PLAI|PEX2, 193,5,/*val12*/
+        /*[101][229]*/           VAL_|SCLR|PLAI|PEX2, 199,5,/*val12*/
+        /*[102][232]*/         ESEQ|PEX2,
+        /*[103][233]*/         KEY_|SCLR|PLAI, 282,5,/*key22*/
+        /*[104][236]*/         VAL_|BSEQ|FLOW|FSL_|PEX2,
+        /*[105][237]*/           VAL_|SCLR|PLAI, 290,5,/*val22*/
+        /*[106][240]*/           VAL_|SCLR|PLAI|PEX2, 296,5,/*val22*/
+        /*[107][243]*/           VAL_|SCLR|PLAI|PEX2, 302,5,/*val22*/
+        /*[108][246]*/         ESEQ|PEX2,
+        /*[109][247]*/         KEY_|SCLR|PLAI, 346,4,/*seq0*/
+        /*[110][250]*/         VAL_|BSEQ|PEX2,
+        /*[111][251]*/           VAL_|SCLR|PLAI, 358,6,/*sval00*/
+        /*[112][254]*/           VAL_|SCLR|PLAI|PEX2, 379,6,/*sval01*/
+        /*[113][257]*/         ESEQ|PEX2,
+        /*[114][258]*/         KEY_|SCLR|PLAI, 388,4,/*seq1*/
+        /*[115][261]*/         VAL_|BSEQ|PEX2,
+        /*[116][262]*/           VAL_|SCLR|PLAI, 400,6,/*sval10*/
+        /*[117][265]*/           VAL_|SCLR|PLAI|PEX2, 421,6,/*sval11*/
+        /*[118][268]*/         ESEQ|PEX2,
+        /*[119][269]*/         KEY_|SCLR|PLAI, 379,6,/*sval01*/
+        /*[120][272]*/         VAL_|SCLR|PLAI|PEX2, 421,6,/*sval11*/
+        /*[121][275]*/       EMAP|PEX2,
+        /*[122][276]*/     EMAP,
+        /*[123][277]*/   EDOC,
+        /*[124][278]*/ ESTR,
 
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
@@ -3931,131 +3945,121 @@ TEST(ints_resolve, 11_inherit_merge_2_have_to_move_forward_maps)
 
     };
     const evt_bits evts_resolved[] = {
-
         /*[0][0]*/ BSTR,
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BMAP,
         /*[3][3]*/       KEY_|SCLR|PLAI, 0,4,/*map0*/
-        /*[4][6]*/       PEX2,0,0,
-        /*[7][9]*/       VAL_|BMAP,
-        /*[8][10]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[9][13]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[10][14]*/           KEY_|SCLR|PLAI, 21,5,/*val00*/
-        /*[11][17]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
-        /*[12][20]*/           KEY_|SCLR|PLAI|PEX2, 34,5,/*val00*/
-        /*[13][23]*/           VAL_|SCLR|PLAI|PEX2, 41,5,/*val00*/
-        /*[14][26]*/         EMAP|PEX2,
-        /*[15][27]*/         KEY_|SCLR|PLAI, 50,4,/*key1*/
-        /*[16][30]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[17][31]*/           KEY_|SCLR|PLAI, 57,5,/*val10*/
-        /*[18][34]*/           VAL_|SCLR|PLAI|PEX2, 64,5,/*val10*/
-        /*[19][37]*/         EMAP|PEX2,
-        /*[20][38]*/         KEY_|SCLR|PLAI, 73,4,/*key2*/
-        /*[21][41]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[22][42]*/           KEY_|SCLR|PLAI, 80,5,/*val20*/
-        /*[23][45]*/           VAL_|SCLR|PLAI|PEX2, 87,5,/*val20*/
-        /*[24][48]*/         EMAP|PEX2,
-        /*[25][49]*/       EMAP,
-        /*[26][50]*/       KEY_|SCLR|PLAI, 94,4,/*map1*/
-        /*[27][53]*/       PEX2,0,0,
-        /*[30][56]*/       VAL_|BMAP,
-        /*[31][57]*/         KEY_|SCLR|PLAI, 108,5,/*key11*/
-        /*[32][60]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[33][61]*/           KEY_|SCLR|PLAI, 116,5,/*val11*/
-        /*[34][64]*/           VAL_|SCLR|PLAI|PEX2, 123,5,/*val11*/
-        /*[35][67]*/           KEY_|SCLR|PLAI|PEX2, 129,5,/*val11*/
-        /*[36][70]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
-        /*[37][73]*/         EMAP|PEX2,
-        /*[38][74]*/         KEY_|SCLR|PLAI, 145,4,/*key1*/
-        /*[39][77]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[40][78]*/           KEY_|SCLR|PLAI, 152,5,/*val11*/
-        /*[41][81]*/           VAL_|SCLR|PLAI|PEX2, 159,5,/*val11*/
-        /*[42][84]*/         EMAP|PEX2,
-        /*[43][85]*/         KEY_|SCLR|PLAI, 168,5,/*key12*/
-        /*[44][88]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[45][89]*/           KEY_|SCLR|PLAI, 176,5,/*val12*/
-        /*[46][92]*/           VAL_|SCLR|PLAI|PEX2, 183,5,/*val12*/
-        /*[47][95]*/         EMAP|PEX2,
-        /*[48][96]*/       EMAP,
-        /*[49][97]*/       KEY_|SCLR|PLAI, 190,4,/*map2*/
-        /*[50][100]*/       PEX2,0,0,
-        /*[53][103]*/       VAL_|BMAP,
-        /*[54][104]*/         KEY_|SCLR|PLAI, 204,4,/*key2*/
-        /*[55][107]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[56][108]*/           KEY_|SCLR|PLAI, 211,5,/*val22*/
-        /*[57][111]*/           VAL_|SCLR|PLAI|PEX2, 218,5,/*val22*/
-        /*[58][114]*/           KEY_|SCLR|PLAI|PEX2, 224,5,/*val22*/
-        /*[59][117]*/           VAL_|SCLR|PLAI|PEX2, 231,5,/*val22*/
-        /*[60][120]*/         EMAP|PEX2,
-        /*[61][121]*/         KEY_|SCLR|PLAI, 240,4,/*key1*/
-        /*[62][124]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[63][125]*/           KEY_|SCLR|PLAI, 247,5,/*val21*/
-        /*[64][128]*/           VAL_|SCLR|PLAI|PEX2, 254,5,/*val21*/
-        /*[65][131]*/         EMAP|PEX2,
-        /*[66][132]*/         KEY_|SCLR|PLAI, 263,5,/*key22*/
-        /*[67][135]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[68][136]*/           KEY_|SCLR|PLAI, 271,5,/*val22*/
-        /*[69][139]*/           VAL_|SCLR|PLAI|PEX2, 278,5,/*val22*/
-        /*[70][142]*/         EMAP|PEX2,
-        /*[71][143]*/       EMAP,
-        /*[72][144]*/       KEY_|SCLR|PLAI, 285,7,/*inherit*/
-        /*[73][147]*/       VAL_|BMAP|PEX2,
-        /*[74][148]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
-        /*[75][151]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[76][152]*/           KEY_|SCLR|PLAI, 21,5,/*val00*/
-        /*[77][155]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
-        /*[78][158]*/           KEY_|SCLR|PLAI|PEX2, 34,5,/*val00*/
-        /*[79][161]*/           VAL_|SCLR|PLAI|PEX2, 41,5,/*val00*/
-        /*[80][164]*/         EMAP|PEX2,
-        /*[81][165]*/         KEY_|SCLR|PLAI, 50,4,/*key1*/
-        /*[82][168]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[83][169]*/           KEY_|SCLR|PLAI, 57,5,/*val10*/
-        /*[84][172]*/           VAL_|SCLR|PLAI|PEX2, 64,5,/*val10*/
-        /*[85][175]*/         EMAP|PEX2,
-        /*[86][176]*/         KEY_|SCLR|PLAI, 73,4,/*key2*/
-        /*[87][179]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[88][180]*/           KEY_|SCLR|PLAI, 80,5,/*val20*/
-        /*[89][183]*/           VAL_|SCLR|PLAI|PEX2, 87,5,/*val20*/
-        /*[90][186]*/         EMAP|PEX2,
-        /*[91][187]*/         RREF,200,273,
-        /*[92][190]*/         PEX2,0,0,0,0,0,
-        /*[98][196]*/       EMAP,
-        /*[99][197]*/     EMAP,
-        /*[100][198]*/   EDOC,
-        /*[101][199]*/ ESTR,
-        /*[102][200]*/ KEY_|SCLR|PLAI, 108,5,/*key11*/
-        /*[103][203]*/ VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[104][204]*/   KEY_|SCLR|PLAI, 116,5,/*val11*/
-        /*[105][207]*/   VAL_|SCLR|PLAI|PEX2, 123,5,/*val11*/
-        /*[106][210]*/   KEY_|SCLR|PLAI|PEX2, 129,5,/*val11*/
-        /*[107][213]*/   VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
-        /*[108][216]*/ EMAP|PEX2,
-        /*[109][217]*/ KEY_|SCLR|PLAI, 168,5,/*key12*/
-        /*[110][220]*/ VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[111][221]*/   KEY_|SCLR|PLAI, 176,5,/*val12*/
-        /*[112][224]*/   VAL_|SCLR|PLAI|PEX2, 183,5,/*val12*/
-        /*[113][227]*/ EMAP|PEX2,
-        /*[114][228]*/ KEY_|SCLR|PLAI, 263,5,/*key22*/
-        /*[115][231]*/ VAL_|BMAP|FLOW|FSL_|PEX2,
-        /*[116][232]*/   KEY_|SCLR|PLAI, 271,5,/*val22*/
-        /*[117][235]*/   VAL_|SCLR|PLAI|PEX2, 278,5,/*val22*/
-        /*[118][238]*/ EMAP|PEX2,
-        /*[119][239]*/ KEY_|SCLR|PLAI, 322,4,/*seq0*/
-        /*[120][242]*/ VAL_|BSEQ|PEX2,
-        /*[121][243]*/   VAL_|SCLR|PLAI, 334,6,/*sval00*/
-        /*[122][246]*/   PEX2,0,0,
-        /*[125][249]*/   VAL_|SCLR|PLAI, 355,6,/*sval01*/
-        /*[126][252]*/ ESEQ|PEX2,
-        /*[127][253]*/ KEY_|SCLR|PLAI, 364,4,/*seq1*/
-        /*[128][256]*/ VAL_|BSEQ|PEX2,
-        /*[129][257]*/   VAL_|SCLR|PLAI, 376,6,/*sval10*/
-        /*[130][260]*/   PEX2,0,0,
-        /*[133][263]*/   VAL_|SCLR|PLAI, 397,6,/*sval11*/
-        /*[134][266]*/ ESEQ|PEX2,
-        /*[135][267]*/ KEY_|SCLR|PLAI, 355,6,/*sval01*/
-        /*[136][270]*/ VAL_|SCLR|PLAI|PEX2, 397,6,/*sval11*/
-        /*[137][273]*/ PEX2,
-
+        /*[4][6]*/       VAL_|BMAP|PEX2,
+        /*[5][7]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[6][10]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[7][11]*/           KEY_|SCLR|PLAI, 21,5,/*val00*/
+        /*[8][14]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
+        /*[9][17]*/           KEY_|SCLR|PLAI|PEX2, 34,5,/*val00*/
+        /*[10][20]*/           VAL_|SCLR|PLAI|PEX2, 41,5,/*val00*/
+        /*[11][23]*/         EMAP|PEX2,
+        /*[12][24]*/         KEY_|SCLR|PLAI, 50,4,/*key1*/
+        /*[13][27]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[14][28]*/           KEY_|SCLR|PLAI, 57,5,/*val10*/
+        /*[15][31]*/           VAL_|SCLR|PLAI|PEX2, 64,5,/*val10*/
+        /*[16][34]*/         EMAP|PEX2,
+        /*[17][35]*/         KEY_|SCLR|PLAI, 73,4,/*key2*/
+        /*[18][38]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[19][39]*/           KEY_|SCLR|PLAI, 80,5,/*val20*/
+        /*[20][42]*/           VAL_|SCLR|PLAI|PEX2, 87,5,/*val20*/
+        /*[21][45]*/         EMAP|PEX2,
+        /*[22][46]*/       EMAP,
+        /*[23][47]*/       KEY_|SCLR|PLAI, 94,4,/*map1*/
+        /*[24][50]*/       VAL_|BMAP|PEX2,
+        /*[25][51]*/         KEY_|SCLR|PLAI, 108,5,/*key11*/
+        /*[26][54]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[27][55]*/           KEY_|SCLR|PLAI, 116,5,/*val11*/
+        /*[28][58]*/           VAL_|SCLR|PLAI|PEX2, 123,5,/*val11*/
+        /*[29][61]*/           KEY_|SCLR|PLAI|PEX2, 129,5,/*val11*/
+        /*[30][64]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
+        /*[31][67]*/         EMAP|PEX2,
+        /*[32][68]*/         KEY_|SCLR|PLAI, 145,4,/*key1*/
+        /*[33][71]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[34][72]*/           KEY_|SCLR|PLAI, 152,5,/*val11*/
+        /*[35][75]*/           VAL_|SCLR|PLAI|PEX2, 159,5,/*val11*/
+        /*[36][78]*/         EMAP|PEX2,
+        /*[37][79]*/         KEY_|SCLR|PLAI, 168,5,/*key12*/
+        /*[38][82]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[39][83]*/           KEY_|SCLR|PLAI, 176,5,/*val12*/
+        /*[40][86]*/           VAL_|SCLR|PLAI|PEX2, 183,5,/*val12*/
+        /*[41][89]*/         EMAP|PEX2,
+        /*[42][90]*/       EMAP,
+        /*[43][91]*/       KEY_|SCLR|PLAI, 190,4,/*map2*/
+        /*[44][94]*/       VAL_|BMAP|PEX2,
+        /*[45][95]*/         KEY_|SCLR|PLAI, 204,4,/*key2*/
+        /*[46][98]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[47][99]*/           KEY_|SCLR|PLAI, 211,5,/*val22*/
+        /*[48][102]*/           VAL_|SCLR|PLAI|PEX2, 218,5,/*val22*/
+        /*[49][105]*/           KEY_|SCLR|PLAI|PEX2, 224,5,/*val22*/
+        /*[50][108]*/           VAL_|SCLR|PLAI|PEX2, 231,5,/*val22*/
+        /*[51][111]*/         EMAP|PEX2,
+        /*[52][112]*/         KEY_|SCLR|PLAI, 240,4,/*key1*/
+        /*[53][115]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[54][116]*/           KEY_|SCLR|PLAI, 247,5,/*val21*/
+        /*[55][119]*/           VAL_|SCLR|PLAI|PEX2, 254,5,/*val21*/
+        /*[56][122]*/         EMAP|PEX2,
+        /*[57][123]*/         KEY_|SCLR|PLAI, 263,5,/*key22*/
+        /*[58][126]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[59][127]*/           KEY_|SCLR|PLAI, 271,5,/*val22*/
+        /*[60][130]*/           VAL_|SCLR|PLAI|PEX2, 278,5,/*val22*/
+        /*[61][133]*/         EMAP|PEX2,
+        /*[62][134]*/       EMAP,
+        /*[63][135]*/       KEY_|SCLR|PLAI, 285,7,/*inherit*/
+        /*[64][138]*/       VAL_|BMAP|PEX2,
+        /*[65][139]*/         KEY_|SCLR|PLAI, 14,4,/*key0*/
+        /*[66][142]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[67][143]*/           KEY_|SCLR|PLAI, 21,5,/*val00*/
+        /*[68][146]*/           VAL_|SCLR|PLAI|PEX2, 28,5,/*val00*/
+        /*[69][149]*/           KEY_|SCLR|PLAI|PEX2, 34,5,/*val00*/
+        /*[70][152]*/           VAL_|SCLR|PLAI|PEX2, 41,5,/*val00*/
+        /*[71][155]*/         EMAP|PEX2,
+        /*[72][156]*/         KEY_|SCLR|PLAI, 50,4,/*key1*/
+        /*[73][159]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[74][160]*/           KEY_|SCLR|PLAI, 57,5,/*val10*/
+        /*[75][163]*/           VAL_|SCLR|PLAI|PEX2, 64,5,/*val10*/
+        /*[76][166]*/         EMAP|PEX2,
+        /*[77][167]*/         KEY_|SCLR|PLAI, 73,4,/*key2*/
+        /*[78][170]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[79][171]*/           KEY_|SCLR|PLAI, 80,5,/*val20*/
+        /*[80][174]*/           VAL_|SCLR|PLAI|PEX2, 87,5,/*val20*/
+        /*[81][177]*/         EMAP|PEX2,
+        /*[82][178]*/         KEY_|SCLR|PLAI, 108,5,/*key11*/
+        /*[83][181]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[84][182]*/           KEY_|SCLR|PLAI, 116,5,/*val11*/
+        /*[85][185]*/           VAL_|SCLR|PLAI|PEX2, 123,5,/*val11*/
+        /*[86][188]*/           KEY_|SCLR|PLAI|PEX2, 129,5,/*val11*/
+        /*[87][191]*/           VAL_|SCLR|PLAI|PEX2, 136,5,/*val11*/
+        /*[88][194]*/         EMAP|PEX2,
+        /*[89][195]*/         KEY_|SCLR|PLAI, 168,5,/*key12*/
+        /*[90][198]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[91][199]*/           KEY_|SCLR|PLAI, 176,5,/*val12*/
+        /*[92][202]*/           VAL_|SCLR|PLAI|PEX2, 183,5,/*val12*/
+        /*[93][205]*/         EMAP|PEX2,
+        /*[94][206]*/         KEY_|SCLR|PLAI, 263,5,/*key22*/
+        /*[95][209]*/         VAL_|BMAP|FLOW|FSL_|PEX2,
+        /*[96][210]*/           KEY_|SCLR|PLAI, 271,5,/*val22*/
+        /*[97][213]*/           VAL_|SCLR|PLAI|PEX2, 278,5,/*val22*/
+        /*[98][216]*/         EMAP|PEX2,
+        /*[99][217]*/         KEY_|SCLR|PLAI, 322,4,/*seq0*/
+        /*[100][220]*/         VAL_|BSEQ|PEX2,
+        /*[101][221]*/           VAL_|SCLR|PLAI, 334,6,/*sval00*/
+        /*[102][224]*/           VAL_|SCLR|PLAI|PEX2, 355,6,/*sval01*/
+        /*[103][227]*/         ESEQ|PEX2,
+        /*[104][228]*/         KEY_|SCLR|PLAI, 364,4,/*seq1*/
+        /*[105][231]*/         VAL_|BSEQ|PEX2,
+        /*[106][232]*/           VAL_|SCLR|PLAI, 376,6,/*sval10*/
+        /*[107][235]*/           VAL_|SCLR|PLAI|PEX2, 397,6,/*sval11*/
+        /*[108][238]*/         ESEQ|PEX2,
+        /*[109][239]*/         KEY_|SCLR|PLAI, 355,6,/*sval01*/
+        /*[110][242]*/         VAL_|SCLR|PLAI|PEX2, 397,6,/*sval11*/
+        /*[111][245]*/       EMAP|PEX2,
+        /*[112][246]*/     EMAP,
+        /*[113][247]*/   EDOC,
+        /*[114][248]*/ ESTR,
     };
     test_ints_resolve(src, src, json, resolved, resolved_json, evts_expected, evts_resolved);
 }
@@ -4144,40 +4148,36 @@ TEST(anchors, fuzzfail0)
         /*[1][1]*/   BDOC,
         /*[2][2]*/     VAL_|BSEQ,
         /*[3][3]*/       VAL_|BMAP,
-        /*[4][4]*/         0,0,0,
-        /*[7][7]*/         KEY_|BMAP|FLOW|FSL_,
-        /*[8][8]*/         EMAP,
-        /*[9][9]*/         VAL_|SCLR|PLAI, 14,1,/*1*/
-        /*[10][12]*/         KEY_|SCLR|PLAI|PEX2, 18,1,/*y*/
-        /*[11][15]*/         VAL_|SCLR|PLAI|PEX2, 21,3,/*2ig*/
-        /*[12][18]*/       EMAP|PEX2,
-        /*[13][19]*/       VAL_|BMAP,
-        /*[14][20]*/         0,0,0,0,0,0,
-        /*[20][26]*/       EMAP,
-        /*[21][27]*/       0,0,0,
-        /*[24][30]*/       VAL_|BMAP,
-        /*[25][31]*/         KEY_|SCLR|PLAI, 48,1,/*y*/
-        /*[26][34]*/         VAL_|SCLR|PLAI|PEX2, 51,1,/*2*/
-        /*[27][37]*/         KEY_|SCLR|PLAI|PEX2, 55,1,/*r*/
-        /*[28][40]*/         VAL_|SCLR|PLAI|PEX2, 58,2,/*10*/
-        /*[29][43]*/         KEY_|SCLR|PLAI|PEX2, 63,5,/*label*/
-        /*[30][46]*/         VAL_|SCLR|PLAI|PEX2, 70,10,/*center/big*/
-        /*[31][49]*/       EMAP|PEX2,
-        /*[32][50]*/       VAL_|BMAP,
-        /*[33][51]*/         0,0,0,0,0,0,
-        /*[39][57]*/         KEY_|SCLR|PLAI, 97,1,/*r*/
-        /*[40][60]*/         VAL_|SCLR|PLAI|PEX2, 100,2,/*10*/
-        /*[41][63]*/         KEY_|SCLR|PLAI|PEX2, 105,5,/*label*/
-        /*[42][66]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*ceng*/
-        /*[43][69]*/       EMAP|PEX2,
-        /*[44][70]*/     ESEQ,
-        /*[45][71]*/   EDOC,
-        /*[46][72]*/ ESTR,
+        /*[4][4]*/         KEY_|BMAP|FLOW|FSL_,
+        /*[5][5]*/         EMAP,
+        /*[6][6]*/         VAL_|SCLR|PLAI, 14,1,/*1*/
+        /*[7][9]*/         KEY_|SCLR|PLAI|PEX2, 18,1,/*y*/
+        /*[8][12]*/         VAL_|SCLR|PLAI|PEX2, 21,3,/*2ig*/
+        /*[9][15]*/       EMAP|PEX2,
+        /*[10][16]*/       VAL_|BMAP,
+        /*[11][17]*/       EMAP,
+        /*[12][18]*/       VAL_|BMAP,
+        /*[13][19]*/         KEY_|SCLR|PLAI, 48,1,/*y*/
+        /*[14][22]*/         VAL_|SCLR|PLAI|PEX2, 51,1,/*2*/
+        /*[15][25]*/         KEY_|SCLR|PLAI|PEX2, 55,1,/*r*/
+        /*[16][28]*/         VAL_|SCLR|PLAI|PEX2, 58,2,/*10*/
+        /*[17][31]*/         KEY_|SCLR|PLAI|PEX2, 63,5,/*label*/
+        /*[18][34]*/         VAL_|SCLR|PLAI|PEX2, 70,10,/*center/big*/
+        /*[19][37]*/       EMAP|PEX2,
+        /*[20][38]*/       VAL_|BMAP,
+        /*[21][39]*/         KEY_|SCLR|PLAI, 97,1,/*r*/
+        /*[22][42]*/         VAL_|SCLR|PLAI|PEX2, 100,2,/*10*/
+        /*[23][45]*/         KEY_|SCLR|PLAI|PEX2, 105,5,/*label*/
+        /*[24][48]*/         VAL_|SCLR|PLAI|PEX2, 112,4,/*ceng*/
+        /*[25][51]*/       EMAP|PEX2,
+        /*[26][52]*/     ESEQ,
+        /*[27][53]*/   EDOC,
+        /*[28][54]*/ ESTR,
     };
     test_ints_resolve(yaml,
-                       emitted, "",
-                       resolved, "",
-                       evts_expected, evts_resolved);
+                      emitted, "",
+                      resolved, "",
+                      evts_expected, evts_resolved);
 }
 
 } // namespace extra

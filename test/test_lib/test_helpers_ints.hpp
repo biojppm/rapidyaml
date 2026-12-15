@@ -110,6 +110,7 @@ C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
 struct TestBuffers : public ievt::Buffers
 {
     Callbacks callbacks;
+    Buffers unresolved;
     bool owned;
 
 public:
@@ -119,20 +120,33 @@ public:
         if(owned)
         {
             if(evts.ptr)
+            {
+                if(unresolved.evts.ptr == evts.ptr)
+                    unresolved.evts = {};
                 evts = detail::destroy(evts, callbacks);
+            }
             if(arena.str)
+            {
+                if(unresolved.arena.str == arena.str)
+                    unresolved.arena = {};
                 arena = yml::detail::destroy(arena, callbacks);
+            }
+            if(unresolved.evts.ptr)
+                unresolved.evts = detail::destroy(unresolved.evts, callbacks);
+            if(unresolved.arena.str)
+                unresolved.arena = yml::detail::destroy(unresolved.arena, callbacks);
         }
         evts = {};
         src = {};
         arena = {};
+        unresolved = {};
         owned = false;
     }
     ~TestBuffers() noexcept
     {
         destroy();
     }
-    TestBuffers() noexcept : ievt::Buffers(), callbacks(get_callbacks()), owned(false) {}
+    TestBuffers() noexcept : ievt::Buffers(), callbacks(get_callbacks()), unresolved(), owned(false) {}
     TestBuffers(TestBuffers &&that) noexcept { mv_(&that); }
     TestBuffers(TestBuffers const&) = delete;
     TestBuffers& operator= (TestBuffers &&that) noexcept { if(&that != this) { destroy(); mv_(&that); } return *this; }
@@ -141,6 +155,7 @@ public:
     void mv_(TestBuffers* that) noexcept
     {
         this->ievt::Buffers::operator=(*that);
+        unresolved = that->unresolved;
         callbacks = that->callbacks;
         owned = that->owned;
         that->owned = false;
@@ -153,8 +168,21 @@ public:
         src = that.src;
         evts = detail::resize(evts, that.evts.len, that.callbacks);
         arena = yml::detail::resize(arena, that.arena.len, that.callbacks);
+        unresolved.evts = detail::resize(that.unresolved.evts, that.unresolved.evts.len, that.callbacks);
+        unresolved.arena = yml::detail::resize(that.unresolved.arena, that.unresolved.arena.len, that.callbacks);
         callbacks = that.callbacks;
         owned = true;
+    }
+
+    void borrow_from(TestBuffers const& that)
+    {
+        destroy();
+        src = that.src;
+        evts = that.evts;
+        arena = that.arena;
+        unresolved = that.unresolved;
+        callbacks = that.callbacks;
+        owned = false;
     }
 
 public:
@@ -222,10 +250,42 @@ public:
 
 public:
 
-    void resolve(ResolveOptions const& opts={}, ResolveParams const& params={})
+    void prepare_resolve_()
     {
+        if(owned)
+        {
+            if(unresolved.evts.ptr)
+                unresolved.evts = detail::destroy(unresolved.evts, callbacks);
+            if(unresolved.arena.str)
+                unresolved.arena = yml::detail::destroy(unresolved.arena, callbacks);
+        }
+        unresolved.Buffers::operator=(*this);
+        evts = {};
+    }
+    void resolve_resize(ResolveOptions const& opts={}, ResolveParams const& params={})
+    {
+        prepare_resolve_();
         ievt::ReferenceResolver res;
-        res.resolve_resize(this, opts, params);
+        res.resolve_resize(unresolved, &evts, opts, params);
+    }
+    void resolve_noresize(ResolveOptions const& opts={}, ResolveParams const& params={})
+    {
+        prepare_resolve_();
+        ievt::ReferenceResolver res;
+        evt_size sz1 = res.resolve_noresize(unresolved, evts, opts, params);
+        evts = detail::resize(evts, res.required_capacity_dst(), callbacks);
+        evt_size sz2 = res.resolve_noresize_retry(evts);
+        EXPECT_EQ(sz1, sz2);
+        if(evts.cap)
+        {
+            ASSERT_LE(sz2+1, evts.cap);
+            ASSERT_EQ(sz2+1, res.required_capacity_dst());
+        }
+        else
+        {
+            ASSERT_EQ(sz2, 0);
+        }
+        evts.len = sz2;
     }
 
 public:
@@ -240,6 +300,33 @@ public:
     evt_size num_ints() const
     {
         return evts.len;
+    }
+
+    // build an events array with zeros interpolated between every event
+    void interpolate_zeros(ievt::TestBuffers const& buf, ievt::evt_size nz, std::vector<ievt::evt_bits> *mem)
+    {
+        mem->clear();
+        for(ievt::evt_size pos = 0; pos < buf.evts.len; pos = ievt::nextpos(buf.evts.ptr, pos))
+        {
+            ievt::evt_bits evt = buf.evts.ptr[pos];
+            mem->push_back(evt);
+            if(evt & ievt::WSTR)
+            {
+                mem->push_back(buf.evts.ptr[pos + 1]);
+                mem->push_back(buf.evts.ptr[pos + 2]);
+            }
+            if(detail::hasall(evt, ievt::ESTR))
+            {
+               break;
+            }
+            for(ievt::evt_size  z = 0; z < nz; ++z)
+            {
+                mem->push_back(0);
+            }
+        }
+        this->borrow_from(buf);
+        this->evts.ptr = mem->data();
+        this->evts.len = (ievt::evt_size)mem->size();// NOLINT
     }
 
 public:
@@ -366,15 +453,8 @@ public:
 };
 
 
-inline void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts={})
-{
-    using Handler = extra::ievt::EventHandlerInts<true>;
-    Handler handler;
-    ParseEngine<Handler> parser(&handler, opts);
-    handler.reset(src);
-    parser.parse_in_place_ev("(testyaml)", src);
-    ints->get_buffers(handler, true);
-}
+void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts={});
+void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParserOptions const& opts={});
 
 
 //-----------------------------------------------------------------------------

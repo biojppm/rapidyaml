@@ -247,7 +247,7 @@ static void _test_parse_to_ints(Case const* c, substr src, extra::ievt::TestBuff
                 {
                     SCOPED_TRACE("expect error");
                     RYML_EXPECT_ERROR(check_error_basic([&]{
-                        ints->resolve();
+                        ints->resolve_resize();
                     }));
                 }
                 else
@@ -255,7 +255,7 @@ static void _test_parse_to_ints(Case const* c, substr src, extra::ievt::TestBuff
                     SCOPED_TRACE("expect success");
                     bool resolveok = false;
                     RYML_EXPECT_ERROR(check_success([&]{
-                        ints->resolve();
+                        ints->resolve_resize();
                         resolveok = true;
                     }));
                     if(resolveok)
@@ -455,7 +455,7 @@ void YmlTestCase::_test_parse_yaml_to_ints_resize(CaseDataLineEndings *cd)
 {
     SCOPED_TRACE("test_parse_ints_resize");
     _ensure_ints_parse<true>(c, cd->ints_resize, as_yaml);
-    if(c->flags & EXPECT_PARSE_ERROR) // NOLINT
+    if(c->flags & (EXPECT_PARSE_ERROR|EXPECT_RESOLVE_ERROR)) // NOLINT
         return;
     cd->ensure_ints_resize_emit_yaml(c);
     if(c->flags & HAS_CONTAINER_KEYS) // NOLINT
@@ -476,7 +476,7 @@ void YmlTestCase::_test_parse_yaml_to_ints_noresize(CaseDataLineEndings *cd)
 {
     SCOPED_TRACE("test_parse_ints_noresize");
     _ensure_ints_parse<false>(c, cd->ints_noresize, as_yaml);
-    if(c->flags & EXPECT_PARSE_ERROR) // NOLINT
+    if(c->flags & (EXPECT_PARSE_ERROR|EXPECT_RESOLVE_ERROR)) // NOLINT
         return;
     cd->ensure_ints_noresize_emit_yaml(c);
     if(c->flags & HAS_CONTAINER_KEYS) // NOLINT
@@ -516,7 +516,7 @@ static void _test_roundtrip_yaml_ints(Case const *c, CaseDataLineEndings *cd,
 {
     if(testing::Test::HasFailure())
         return;
-    if(c->flags & (EXPECT_PARSE_ERROR|HAS_CONTAINER_KEYS)) // NOLINT
+    if(c->flags & (EXPECT_PARSE_ERROR|HAS_CONTAINER_KEYS|EXPECT_RESOLVE_ERROR)) // NOLINT
         return;
     SCOPED_TRACE("test_roundtrip_yaml_ints");
     cd->ensure_tree_roundtrip_yaml(c);
@@ -547,7 +547,7 @@ static void _test_roundtrip_yaml_ints(Case const *c, CaseDataLineEndings *cd,
 void YmlTestCase::_test_roundtrip_yaml_ints_resize(CaseDataLineEndings *cd)
 {
     SCOPED_TRACE("test_roundtrip_yaml_ints_resize");
-    if(c->flags & (EXPECT_PARSE_ERROR|NO_COMPARE_EMITTED_INTS)) // NOLINT
+    if(c->flags & (EXPECT_PARSE_ERROR|NO_COMPARE_EMITTED_INTS|EXPECT_RESOLVE_ERROR)) // NOLINT
         return;
     cd->ensure_ints_resize_roundtrip_yaml(c);
     if(testing::Test::HasFailure())
@@ -556,7 +556,7 @@ void YmlTestCase::_test_roundtrip_yaml_ints_resize(CaseDataLineEndings *cd)
 }
 void YmlTestCase::_test_roundtrip_yaml_ints_noresize(CaseDataLineEndings *cd)
 {
-    if(c->flags & (EXPECT_PARSE_ERROR|NO_COMPARE_EMITTED_INTS)) // NOLINT
+    if(c->flags & (EXPECT_PARSE_ERROR|NO_COMPARE_EMITTED_INTS|EXPECT_RESOLVE_ERROR)) // NOLINT
         return;
     SCOPED_TRACE("test_roundtrip_yaml_ints_noresize");
     cd->ensure_ints_noresize_roundtrip_yaml(c);

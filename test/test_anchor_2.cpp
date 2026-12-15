@@ -365,7 +365,7 @@ tpl: &anchor
  )";
     TreeAndInts ti(to_csubstr(unresolved));
     Tree const& tree = ti.tree;
-    extra::ievt::evtbuf evt = ti.ints.evts;
+    extra::ievt::cevtbuf const& evt = ti.ints.evts;
     //print_tree(tree);
     EXPECT_FALSE(tree["variables"]["<<"].is_val_ref());
     EXPECT_TRUE(tree["variables"]["<<"].is_key_quoted());
@@ -375,17 +375,21 @@ tpl: &anchor
     EXPECT_EQ(tree[7].key(), "<<");
     EXPECT_TRUE(tree[7].is_val_ref());
     EXPECT_FALSE(tree[7].is_key_quoted());
+    //
     SCOPED_CALL(test_resolve, (ti));
     EXPECT_EQ(tree["variables"]["<<"][0].val(), "biomes/abstract/carving/carving_land.yml:carving.sampler.variables");
     EXPECT_EQ(ti.ints.getstr(23), "biomes/abstract/carving/carving_land.yml:carving.sampler.variables");
     EXPECT_EQ(tree["<<"].val(), "not a reference");
+    ASSERT_TRUE(evt.ptr[49] & extra::ievt::WSTR);
     EXPECT_EQ(ti.ints.getstr(49), "not a reference");
     EXPECT_EQ(tree["it"].val(), "works");
-    EXPECT_EQ(evt.ptr[69], extra::ievt::RREF); // NOLINT
-    EXPECT_EQ(evt.ptr[70], 59);
-    EXPECT_EQ(evt.ptr[71], 65);
-    EXPECT_EQ(ti.ints.getstr(59), "it");
-    EXPECT_EQ(ti.ints.getstr(62), "works");
+    ASSERT_TRUE(evt.ptr[56] & extra::ievt::WSTR);
+    EXPECT_EQ(ti.ints.getstr(56), "it");
+    ASSERT_TRUE(evt.ptr[56] & extra::ievt::WSTR);
+    EXPECT_EQ(ti.ints.getstr(59), "works");
+    ASSERT_TRUE(evt.ptr[63] & extra::ievt::RREF);
+    EXPECT_EQ(evt.ptr[63 + 1], 56);
+    EXPECT_EQ(evt.ptr[63 + 2], 62);
 }
 
 
@@ -645,146 +649,139 @@ top62:
 
 TEST(anchors, issue_400)
 {
-    TreeAndInts ti(R"(
-a: &a
-  x: 1
-b: &b
-  ref: *a
-c:
-  ref: *b
-)");
-    test_resolve_(ti);
-    test_emit_yaml_(ti,
-                    "a:\n"
-                    "  x: 1\n"
-                    "b:\n"
-                    "  ref:\n"
-                    "    x: 1\n"
-                    "c:\n"
-                    "  ref:\n"
-                    "    ref:\n"
-                    "      x: 1\n"
-                    "");
+    txtbuf yaml = ""
+        "a: &a\n"
+        "  x: 1\n"
+        "b: &b\n"
+        "  ref: *a\n"
+        "c:\n"
+        "  ref: *b\n"
+        "";
+    test_resolve_(yaml,
+                  "a:\n"
+                  "  x: 1\n"
+                  "b:\n"
+                  "  ref:\n"
+                  "    x: 1\n"
+                  "c:\n"
+                  "  ref:\n"
+                  "    ref:\n"
+                  "      x: 1\n"
+                  "");
 }
 
 TEST(anchors, resolve_nested)
 {
-    std::string yaml = R"(a: &a
+    txtbuf yaml = R"(a: &a
   b:
     <<: *a
 )";
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_emit_yaml_(ti, yaml);
-    }
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_resolve_err_(ti, ResolveOptions{}.clear_anchors(true));
-    }
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_resolve_err_(ti, ResolveOptions{}.clear_anchors(false));
-    }
+    test_emit_yaml_(TreeAndInts(yaml), yaml);
+    test_resolve_err_(yaml, ResolveOptions{}.clear_anchors(true));
+    test_resolve_err_(yaml, ResolveOptions{}.clear_anchors(false));
 }
 
 TEST(anchors, resolve_nested_2)
 {
-    std::string yaml = R"(a0: &a0
-  b0: &b0
-    c0: &c0 v0
-a1: &a1
-  ref: *a0
-a2: &a2
-  ref: *a1
-a3: &a3
-  ref: *a2
-a4: &a4
-  ref: *a3
-a5: &a5
-  ref: *a4
-)";
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_emit_yaml_(ti, yaml);
-    }
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_resolve(ti, ResolveOptions{}.clear_anchors(true));
-        test_emit_yaml_(ti,
-                        "a0:\n"
-                        "  b0:\n"
-                        "    c0: v0\n"
-                        "a1:\n"
-                        "  ref:\n"
-                        "    b0:\n"
-                        "      c0: v0\n"
-                        "a2:\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      b0:\n"
-                        "        c0: v0\n"
-                        "a3:\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        b0:\n"
-                        "          c0: v0\n"
-                        "a4:\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        ref:\n"
-                        "          b0:\n"
-                        "            c0: v0\n"
-                        "a5:\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        ref:\n"
-                        "          ref:\n"
-                        "            b0:\n"
-                        "              c0: v0\n"
-                        "");
-    }
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        test_resolve(ti, ResolveOptions{}.clear_anchors(false));
-        test_emit_yaml_(ti,
-                        "a0: &a0\n"
-                        "  b0: &b0\n"
-                        "    c0: &c0 v0\n"
-                        "a1: &a1\n"
-                        "  ref:\n"
-                        "    b0: &b0\n"
-                        "      c0: &c0 v0\n"
-                        "a2: &a2\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      b0: &b0\n"
-                        "        c0: &c0 v0\n"
-                        "a3: &a3\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        b0: &b0\n"
-                        "          c0: &c0 v0\n"
-                        "a4: &a4\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        ref:\n"
-                        "          b0: &b0\n"
-                        "            c0: &c0 v0\n"
-                        "a5: &a5\n"
-                        "  ref:\n"
-                        "    ref:\n"
-                        "      ref:\n"
-                        "        ref:\n"
-                        "          ref:\n"
-                        "            b0: &b0\n"
-                        "              c0: &c0 v0\n"
-                        "");
-    }
+    txtbuf yaml =
+        "a0: &a0\n"
+        "  b0: &b0\n"
+        "    c0: &c0 v0\n"
+        "a1: &a1\n"
+        "  ref: *a0\n"
+        "a2: &a2\n"
+        "  ref: *a1\n"
+        "a3: &a3\n"
+        "  ref: *a2\n"
+        "a4: &a4\n"
+        "  ref: *a3\n"
+        "a5: *a4\n"
+        "a6:\n"
+        "  <<: *a4\n"
+        "";
+    test_emit_yaml_(TreeAndInts(yaml), yaml);
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(true),
+        "a0:\n"
+        "  b0:\n"
+        "    c0: v0\n"
+        "a1:\n"
+        "  ref:\n"
+        "    b0:\n"
+        "      c0: v0\n"
+        "a2:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      b0:\n"
+        "        c0: v0\n"
+        "a3:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        b0:\n"
+        "          c0: v0\n"
+        "a4:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "a5:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "a6:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "");
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false),
+        "a0: &a0\n"
+        "  b0: &b0\n"
+        "    c0: &c0 v0\n"
+        "a1: &a1\n"
+        "  ref:\n"
+        "    b0:\n"
+        "      c0: v0\n"
+        "a2: &a2\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      b0:\n"
+        "        c0: v0\n"
+        "a3: &a3\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        b0:\n"
+        "          c0: v0\n"
+        "a4: &a4\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "a5:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "a6:\n"
+        "  ref:\n"
+        "    ref:\n"
+        "      ref:\n"
+        "        ref:\n"
+        "          b0:\n"
+        "            c0: v0\n"
+        "");
 }
 
 } // namespace yml
