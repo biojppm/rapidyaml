@@ -128,9 +128,13 @@ id_type ReferenceResolver::insert_merge_node_(id_type dst_map, id_type ref_node,
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, anchor, m_tree, ref_node); // this must have been checked before
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(anchor->node), m_tree, anchor->node);
     check_size_limit_(anchor->node);
-    id_type last_inserted = m_tree->duplicate_children(anchor->node, dst_map, after);
+    for(id_type ch = m_tree->first_child(anchor->node); ch != NONE; ch = m_tree->next_sibling(ch))
+    {
+        after = m_tree->duplicate(ch, dst_map, after);
+        remove_anchors_tree_only_(after);
+    }
     grow_branch_size_mem_();
-    return last_inserted;
+    return after;
     C4_SUPPRESS_WARNING_POP
 }
 
@@ -270,8 +274,6 @@ bool ReferenceResolver::has_merge_elms_(id_type node) const
 void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
-    if(m_opts.keep_repeated_keys())
-        insert_without_merge_(node, visit_count);
     if(!requires_merge_(node, visit_count))
         return;
     _c4dbgpf("node[{}]: merging keys...", node);
@@ -464,27 +466,29 @@ id_type ReferenceResolver::resolve_(id_type node, id_type visit_count)
     {
         _c4dbgpf("node[{}]: ... key ref: '{}'", node, m_tree->key_ref(node));
         AnchorData const* anch = lookup_anchor_(node, visit_count, m_tree->key_ref(node));
-        if C4_LIKELY (anch && !anch->removed)
+        if C4_LIKELY (anch != nullptr)
             handle_key_ref_(node, *anch);
-        else if(anch && anch->removed)
-            RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, anch->node,
-                               "merging: node with anchor={} was removed while merging", m_tree->key_ref(node));
     }
     if(ty.is_val_ref())
     {
         _c4dbgpf("node[{}]: val ref: '{}'", node, m_tree->val_ref(node));
         AnchorData const* anch = lookup_anchor_(node, visit_count, m_tree->val_ref(node));
-        if C4_LIKELY (anch && !anch->removed)
+        if C4_LIKELY (anch != nullptr)
             handle_val_ref_(node, *anch);
-        else if(anch && anch->removed)
-            RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, anch->node, // LCOV_EXCL_LINE
-                               "merging: node with anchor={} was removed while merging", m_tree->val_ref(node));
     }
     ++visit_count;
     if(ty.is_map())
     {
-        _c4dbgpf("node[{}]: map! mergekeys?", node);
-        maybe_merge_keys_(node, visit_count);
+        if(m_opts.keep_repeated_keys())
+        {
+            _c4dbgpf("node[{}]: map! no merge needed, from opts", node);
+            insert_without_merge_(node, visit_count);
+        }
+        else
+        {
+            _c4dbgpf("node[{}]: map! merge keys?", node);
+            maybe_merge_keys_(node, visit_count);
+        }
     }
     for(id_type ch = m_tree->first_child(node); ch != NONE; ch = m_tree->next_sibling(ch))
     {
@@ -536,7 +540,7 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !m_tree->is_ancestor(ref_node, anchor.node), m_tree, anchor.node);
         check_size_limit_(anchor.node);
         const type_bits next = (m_tree->type(ref_node).m_bits & ~(VAL_STYLE|CONTAINER_STYLE|VAL|VALREF))
-            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP));
+            | (aty.m_bits & (VAL_STYLE|CONTAINER_STYLE|VAL|SEQ|MAP|VALTAG));
         m_tree->duplicate_contents(anchor.node, ref_node);
         m_tree->_p(ref_node)->m_type = next;
         grow_branch_size_mem_();
@@ -551,8 +555,12 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         static_assert((KEY_STYLE << 1u) == (VAL_STYLE), "bad flags");
         m_tree->_p(ref_node)->m_val.scalar = m_tree->key(anchor.node);
         m_tree->_add_flags(ref_node, VAL | (existing_style_flags << 1u));
+        if(aty.has_key_tag())
+            m_tree->set_val_tag(ref_node, m_tree->key_tag(anchor.node));
     }
     m_tree->_rem_flags(ref_node, VALREF);
+    for(id_type ch = m_tree->first_child(ref_node); ch != NONE; ch = m_tree->next_sibling(ch))
+        remove_anchors_tree_only_(ch);
 }
 
 void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anchor) // NOLINT(*-member-function-const)
@@ -569,6 +577,8 @@ void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anch
             static_assert((VAL_STYLE >> 1u) == (KEY_STYLE), "bad flags");
             m_tree->_add_flags(ref_node, KEY | (existing_style_flags >> 1u));
             m_tree->_p(ref_node)->m_key.scalar = m_tree->val(anchor.node);
+            if(aty.m_bits & VALTAG)
+                m_tree->set_key_tag(ref_node, m_tree->val_tag(anchor.node));
         }
         else
         {
@@ -578,6 +588,8 @@ void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anch
             // keys cannot be containers, so don't inherit container flags
             const type_bits existing_style_flags = KEY_STYLE & aty.m_bits;
             m_tree->_add_flags(ref_node, KEY | existing_style_flags);
+            if(aty.m_bits & KEYTAG)
+                m_tree->set_key_tag(ref_node, m_tree->key_tag(anchor.node));
         }
         m_tree->_rem_flags(ref_node, KEYREF);
     }

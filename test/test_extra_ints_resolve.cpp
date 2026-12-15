@@ -228,6 +228,37 @@ TEST(ints_resolve, empty)
 
 //-----------------------------------------------------------------------------
 
+TEST(ints_resolve, err_overlap)
+{
+    using namespace ievt;
+    txtbuf src = ""
+        "foo: bar\n"
+        "";
+    ievt::TestBuffers ints;
+    parse_ints(src, &ints);
+    RYML_EXPECT_ERROR(check_error_basic([&]{
+        ReferenceResolver res(get_callbacks());
+        res.resolve_noresize(ints, ints.evts); // input output overlap should cause err
+    }));
+}
+
+TEST(ints_resolve, err_invalid_len)
+{
+    using namespace ievt;
+    txtbuf src = ""
+        "foo: bar\n"
+        "";
+    ievt::TestBuffers ints;
+    parse_ints(src, &ints);
+    RYML_EXPECT_ERROR(check_error_basic([&]{
+        ReferenceResolver res(get_callbacks());
+        ints.evts.len = 2 * ints.evts.cap;
+        ASSERT_GT(ints.evts.len, ints.evts.cap);
+        ievt::evtbuf out = {};
+        res.resolve_resize(ints, &out); // bad len should cause err
+    }));
+}
+
 TEST(ints_resolve, 0_err_missing_anchor)
 {
     using namespace ievt;

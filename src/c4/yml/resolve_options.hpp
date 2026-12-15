@@ -99,7 +99,7 @@ public:
      *
      */
 
-    ResolveOptions& clear_anchors(bool clear) noexcept { set_flag_(clear, CLEAR_ANCHORS); return *this; }
+    ResolveOptions& clear_anchors(bool enabled) noexcept { set_flag_(enabled, CLEAR_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool clear_anchors() const noexcept { return (m_flags & CLEAR_ANCHORS) != 0; }
 
     /** @} */
@@ -119,7 +119,7 @@ public:
      *
      */
 
-    ResolveOptions& keep_repeated_keys(bool clear) noexcept { set_flag_(clear, KEEP_REPEATED_KEYS); return *this; }
+    ResolveOptions& keep_repeated_keys(bool enabled) noexcept { set_flag_(enabled, KEEP_REPEATED_KEYS); return *this; }
     C4_ALWAYS_INLINE bool keep_repeated_keys() const noexcept { return (m_flags & KEEP_REPEATED_KEYS) != 0; }
 
     /** @} */
@@ -135,10 +135,10 @@ public:
      *
      */
 
-    ResolveOptions& err_on_repeated_keys_original(bool clear) noexcept { set_flag_(clear, ERR_ON_REPEATED_KEYS_ORIGINAL); return *this; }
+    ResolveOptions& err_on_repeated_keys_original(bool enabled) noexcept { set_flag_(enabled, ERR_ON_REPEATED_KEYS_ORIGINAL); return *this; }
     C4_ALWAYS_INLINE bool err_on_repeated_keys_original() const noexcept { return (m_flags & ERR_ON_REPEATED_KEYS_ORIGINAL) == ERR_ON_REPEATED_KEYS_ORIGINAL; }
 
-    ResolveOptions& err_on_repeated_keys_mergedin(bool clear) noexcept { set_flag_(clear, ERR_ON_REPEATED_KEYS_MERGEDIN); return *this; }
+    ResolveOptions& err_on_repeated_keys_mergedin(bool enabled) noexcept { set_flag_(enabled, ERR_ON_REPEATED_KEYS_MERGEDIN); return *this; }
     C4_ALWAYS_INLINE bool err_on_repeated_keys_mergedin() const noexcept { return (m_flags & ERR_ON_REPEATED_KEYS_MERGEDIN) != 0; }
 
     /** @} */
@@ -161,7 +161,7 @@ public:
      *
      */
 
-    ResolveOptions& merge_always(bool clear) noexcept { set_flag_(clear, MERGE_ALWAYS); return *this; }
+    ResolveOptions& merge_always(bool enabled) noexcept { set_flag_(enabled, MERGE_ALWAYS); return *this; }
     C4_ALWAYS_INLINE bool merge_always() const noexcept { return (m_flags & MERGE_ALWAYS) != 0; }
 
     /** @} */
@@ -228,7 +228,7 @@ public:
      *
      */
 
-    ResolveOptions& whole_scope(bool clear) noexcept { set_flag_(clear, WHOLE_SCOPE); return *this; }
+    ResolveOptions& whole_scope(bool enabled) noexcept { set_flag_(enabled, WHOLE_SCOPE); return *this; }
     C4_ALWAYS_INLINE bool whole_scope() const noexcept { return (m_flags & WHOLE_SCOPE) != 0; }
 
     /** @} */
@@ -245,7 +245,7 @@ public:
      *
      */
 
-    ResolveOptions& ignore_missing_anchors(bool clear) noexcept { set_flag_(clear, IGNORE_MISSING_ANCHORS); return *this; }
+    ResolveOptions& ignore_missing_anchors(bool enabled) noexcept { set_flag_(enabled, IGNORE_MISSING_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool ignore_missing_anchors() const noexcept { return (m_flags & IGNORE_MISSING_ANCHORS) != 0; }
 
     /** @} */

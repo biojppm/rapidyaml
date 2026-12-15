@@ -503,6 +503,54 @@ foo:
 }
 
 
+TEST(anchors, merge_elm_with_tag)
+{
+    test_resolve_(
+        "map: &map\n"
+        "  a: b\n"
+        "merged:\n"
+        "  <<: !tag [*map]\n"
+        "",
+        ""
+        "map:\n"
+        "  a: b\n"
+        "merged:\n"
+        "  a: b\n"
+        "");
+}
+
+TEST(anchors, merge_elm_with_anchor)
+{
+    test_resolve_(
+        "map: &map\n"
+        "  a: b\n"
+        "merged:\n"
+        "  <<: &anch [*map]\n"
+        "",
+        ""
+        "map:\n"
+        "  a: b\n"
+        "merged:\n"
+        "  a: b\n"
+        "");
+}
+
+TEST(anchors, merge_elm_with_anchor_tag)
+{
+    test_resolve_(
+        "map: &map\n"
+        "  a: b\n"
+        "merged:\n"
+        "  <<: &anch !tag [*map]\n"
+        "",
+        ""
+        "map:\n"
+        "  a: b\n"
+        "merged:\n"
+        "  a: b\n"
+        "");
+}
+
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
