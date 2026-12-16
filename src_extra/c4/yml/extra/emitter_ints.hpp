@@ -270,7 +270,7 @@ private:
     C4_NODISCARD evt_size rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
 
     C4_NODISCARD evt_size skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
-    C4_NODISCARD evt_size flow_maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
+    C4_NODISCARD evt_size maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
 
     // NOLINTEND(hicpp-signed-bitwise)
 

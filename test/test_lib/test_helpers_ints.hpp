@@ -306,27 +306,38 @@ public:
     void interpolate_zeros(ievt::TestBuffers const& buf, ievt::evt_size nz, std::vector<ievt::evt_bits> *mem)
     {
         mem->clear();
+        mem->reserve((size_t)((nz + 1) * buf.evts.len)); // NOLINT
+        std::vector<ievt::evt_size> oldpos;
+        oldpos.resize((size_t)buf.evts.len);
         for(ievt::evt_size pos = 0; pos < buf.evts.len; pos = ievt::nextpos(buf.evts.ptr, pos))
         {
+            oldpos[(size_t)pos] = (evt_size)mem->size(); // NOLINT
             ievt::evt_bits evt = buf.evts.ptr[pos];
             mem->push_back(evt);
-            if(evt & ievt::WSTR)
+            if(evt & ievt::RREF)
+            {
+                ASSERT_TRUE(buf.evts.ptr[pos + 1] < pos);
+                ASSERT_TRUE(buf.evts.ptr[pos + 2] < pos);
+                mem->push_back(oldpos[(size_t)buf.evts.ptr[pos + 1]]); // NOLINT
+                mem->push_back(oldpos[(size_t)buf.evts.ptr[pos + 2]]); // NOLINT
+            }
+            else if(evt & ievt::EXT2)
             {
                 mem->push_back(buf.evts.ptr[pos + 1]);
                 mem->push_back(buf.evts.ptr[pos + 2]);
             }
-            if(detail::hasall(evt, ievt::ESTR))
+            else if(detail::hasall(evt, ievt::ESTR))
             {
                break;
             }
-            for(ievt::evt_size  z = 0; z < nz; ++z)
+            for(ievt::evt_size z = 0; z < nz; ++z)
             {
                 mem->push_back(0);
             }
         }
         this->borrow_from(buf);
         this->evts.ptr = mem->data();
-        this->evts.len = (ievt::evt_size)mem->size();// NOLINT
+        this->evts.len = (ievt::evt_size)mem->size(); // NOLINT
     }
 
 public:
