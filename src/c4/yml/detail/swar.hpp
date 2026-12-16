@@ -3,8 +3,9 @@
 
 /** @file swar.hpp Tests on all the bytes of a machine word at once
  * (SIMD within a register), used to skip the bytes of a scalar that
- * need no closer look. A word has C4_WORDSIZE bytes: 8 on 64-bit
- * platforms, 4 on 32-bit ones. */
+ * need no closer look, and to count the bytes that start a node in
+ * estimate_tree_capacity(). A word has C4_WORDSIZE bytes: 8 on
+ * 64-bit platforms, 4 on 32-bit ones. */
 
 #include <cstdint>
 #include <cstring>
@@ -47,14 +48,48 @@ C4_ALWAYS_INLINE swar_word swar_load_(const char *s) noexcept
     return w;
 }
 
-// The functions below set the high bit of each byte of w which has
-// a property; the other bits are garbage until the result is masked
-// with swar_high_. No byte with the property is missed. A byte
-// without it may be flagged as well, because of the borrow of the
-// subtraction, but only when a less significant byte has it.
+// Marks: a mark is a word that has 0x80 in each byte that passed a
+// test, and 0 in each other byte. Each byte of a word is tested apart
+// from the others, so a mark does not depend on the byte order, and
+// the marks can be added up without regard to their position, as
+// estimate_tree_capacity() does.
+
+/** marks the bytes of w equal to b. Any w and any b.
+ *
+ * How: x = w ^ (swar_ones_ * b) has a zero byte where w has b. In
+ * each byte, (x & 0x7f) + 0x7f sets the high bit if one of the low 7
+ * bits is set, and it cannot carry into the next byte. OR-ing x also
+ * sets the high bit when the high bit of x is set. So the high bit is
+ * clear only for a zero byte of x. OR-ing 0x7f and inverting keeps
+ * only that high bit. */
+C4_ALWAYS_INLINE swar_word swar_eq_marks_(swar_word w, uint8_t b) noexcept
+{
+    const swar_word lo7 = swar_ones_ * 0x7fu;
+    const swar_word x = w ^ (swar_ones_ * b);
+    return ~(((x & lo7) + lo7) | x | lo7);
+}
+
+/** adds up the bytes of w, as numbers from 0 to 255. The sum is at
+ * most 8*255, so it fits in the 16-bit lane that the multiply fills */
+C4_ALWAYS_INLINE swar_word swar_sum_bytes_(swar_word w) noexcept
+{
+    const swar_word lo8 = (~static_cast<swar_word>(0) / static_cast<swar_word>(0xffff)) * 0xffu; // 0x00ff00ff...
+    const swar_word pairs = (w & lo8) + ((w >> 8u) & lo8); // 16-bit lanes, each <= 510
+    // the multiply adds all the 16-bit lanes into the top lane
+    const swar_word lanes = ~static_cast<swar_word>(0) / static_cast<swar_word>(0xffff); // 0x00010001...
+    return (pairs * lanes) >> ((8u * sizeof(swar_word)) - 16u);
+}
+
+// Flags: the functions below set the high bit of each byte of w
+// which has a property; the other bits are garbage until the result
+// is masked with swar_high_. No byte with the property is missed. A
+// byte without it may be flagged as well, because of the borrow of
+// the subtraction, but only when a less significant byte has it.
+// They take fewer operations than the marks, and are enough to find
+// the bytes that need a closer look.
 
 // flags the bytes of w equal to b
-C4_ALWAYS_INLINE swar_word swar_eq_(swar_word w, uint8_t b) noexcept
+C4_ALWAYS_INLINE swar_word swar_eq_flags_(swar_word w, uint8_t b) noexcept
 {
     const swar_word x = w ^ (swar_ones_ * b);
     return (x - swar_ones_) & ~x;
@@ -66,9 +101,9 @@ C4_ALWAYS_INLINE swar_word swar_eq_(swar_word w, uint8_t b) noexcept
 C4_ALWAYS_INLINE swar_word swar_nonprint_flags_(swar_word w) noexcept
 {
     return ((w - (swar_ones_ * 0x20u)) & ~w)
-        | swar_eq_(w, UINT8_C(0x7f))
-        | swar_eq_(w, UINT8_C(0xc2))
-        | swar_eq_(w, UINT8_C(0xef));
+        | swar_eq_flags_(w, UINT8_C(0x7f))
+        | swar_eq_flags_(w, UINT8_C(0xc2))
+        | swar_eq_flags_(w, UINT8_C(0xef));
 }
 
 // flags, among the bytes of the word starting at s, those which need
@@ -83,7 +118,7 @@ C4_ALWAYS_INLINE swar_word swar_squo_mask_(const char *s) noexcept
 C4_ALWAYS_INLINE swar_word swar_dquo_mask_(const char *s) noexcept
 {
     const swar_word w = swar_load_(s);
-    return (swar_nonprint_flags_(w) | swar_eq_(w, '"') | swar_eq_(w, '\\')) & swar_high_;
+    return (swar_nonprint_flags_(w) | swar_eq_flags_(w, '"') | swar_eq_flags_(w, '\\')) & swar_high_;
 }
 
 // given the nonzero mask of the word starting at s, returns the
