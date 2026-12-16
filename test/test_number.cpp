@@ -40,7 +40,8 @@ TEST(asdasd,  asasldkjas)
 template<class I>
 auto mkvals() -> typename std::enable_if<std::is_signed<I>::value, std::vector<I>>::type
 {
-    return std::vector<I>({std::numeric_limits<I>::min(), I(-10), I(-5), I(-1), I(0), I(1), I(5), I(10), std::numeric_limits<I>::max(),});
+    I min = std::numeric_limits<I>::min();
+    return std::vector<I>({min, I(min+1), I(-10), I(-5), I(-1), I(0), I(1), I(5), I(10), std::numeric_limits<I>::max(),});
 }
 template<class I>
 auto mkvals() -> typename std::enable_if<!std::is_signed<I>::value, std::vector<I>>::type
@@ -56,25 +57,22 @@ void test_ints()
     Tree t = parse_in_arena("{dec: [], hex: [], bin: [], oct: [], versions: ['0.1', 0.1.2, 0.1.2.3, 0.1.2.3.4]}");
     NodeRef r = t.rootref();
     auto notval = [](I val) { return val <= 0 ? (I)(val + I(1)) : (I)(val - I(1)); }; // try not to overflow
+    auto loadval = [&](ConstNodeRef n, I val){
+        I out = notval(val);
+        n.load(&out);
+        EXPECT_EQ(out, val);
+    };
     for(I val : values)
     {
-        I out;
+        RYML_TRACE_FMT("val={}", val);
         r["dec"].append_child().save(val);
         r["hex"].append_child().save(fmt::hex(val));
         r["bin"].append_child().save(fmt::bin(val));
         r["oct"].append_child().save(fmt::oct(val));
-        out = notval(val);
-        r["dec"].last_child().load(&out);
-        EXPECT_EQ(out, val);
-        out = notval(val);
-        r["hex"].last_child().load(&out);
-        EXPECT_EQ(out, val);
-        out = notval(val);
-        r["bin"].last_child().load(&out);
-        EXPECT_EQ(out, val);
-        out = notval(val);
-        r["oct"].last_child().load(&out);
-        EXPECT_EQ(out, val);
+        loadval(r["dec"].last_child(), val);
+        loadval(r["hex"].last_child(), val);
+        loadval(r["bin"].last_child(), val);
+        loadval(r["oct"].last_child(), val);
     }
     {
         std::string emitted = emitrs_yaml<std::string>(t);
@@ -87,18 +85,10 @@ void test_ints()
         id_type pos = 0;
         for(I val : values)
         {
-            I out = notval(val);
-            parsed["dec"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["hex"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["bin"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["oct"][pos].load(&out);
-            EXPECT_EQ(out, val);
+            loadval(parsed["dec"][pos], val);
+            loadval(parsed["hex"][pos], val);
+            loadval(parsed["bin"][pos], val);
+            loadval(parsed["oct"][pos], val);
             ++pos;
         }
         EXPECT_EQ(parsed["versions"][0].val(), "0.1");
@@ -117,18 +107,10 @@ void test_ints()
         id_type pos = 0;
         for(I val : values)
         {
-            I out = notval(val);
-            parsed["dec"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["hex"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["bin"][pos].load(&out);
-            EXPECT_EQ(out, val);
-            out = notval(val);
-            parsed["oct"][pos].load(&out);
-            EXPECT_EQ(out, val);
+            loadval(parsed["dec"][pos], val);
+            loadval(parsed["hex"][pos], val);
+            loadval(parsed["bin"][pos], val);
+            loadval(parsed["oct"][pos], val);
             ++pos;
         }
         EXPECT_EQ(parsed["versions"][0].val(), "0.1");

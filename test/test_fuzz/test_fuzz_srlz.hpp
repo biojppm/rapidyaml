@@ -7,45 +7,33 @@
 namespace c4 {
 namespace yml {
 
+
 namespace {
-
 template<class T>
-inline bool fuzztest_serialize_cleanup(csubstr src, csubstr *filtered)
+void fuzztest_serialize(std::string *workspace, csubstr src, T val={})
 {
-    if C4_IF_CONSTEXPR (std::is_arithmetic<T>::value)
+    if(scalar_deserialize(src, &val))
     {
-        src = src.triml(" \t\n\r+");
-        if C4_IF_CONSTEXPR (std::is_unsigned<T>::value)
+        const size_t sz1 = scalar_serialize(c4::to_substr(*workspace), val);
+        if(sz1 > workspace->size())
         {
-            src = src.triml("-");
+            workspace->resize(sz1);
+            const size_t sz2 = scalar_serialize(c4::to_substr(*workspace), val);
+            if C4_IF_CONSTEXPR (std::is_floating_point<T>::value)
+            {
+                #if C4_CPP < 17
+                ASSERT_FUZZ((sz2 == sz1) || (sz2 == sz1 - 1));
+                #endif
+            }
+            else
+            {
+                ASSERT_FUZZ(sz2 == sz1);
+            }
         }
     }
-    *filtered = src;
-    return true;
-}
-
-
-template<class T>
-inline int fuzztest_serialize(std::string *workspace, csubstr src, T val={})
-{
-    bool ok = fuzztest_serialize_cleanup<T>(src, &src);
-    if(!ok)
-        return false;
-    ok = scalar_deserialize(src, &val);
-    if(ok)
-    {
-        size_t sz = 0;
-    again:
-        scalar_serialize(c4::to_substr(*workspace), val);
-        if(sz > workspace->size())
-        {
-            workspace->resize(sz);
-            goto again; // NOLINT
-        }
-    }
-    return 0;
 }
 } // namespace
+
 
 inline int fuzztest_serialize(uint32_t case_number, csubstr src)
 {
@@ -62,6 +50,7 @@ inline int fuzztest_serialize(uint32_t case_number, csubstr src)
         fuzztest_serialize<int16_t>(&workspace, src);
         fuzztest_serialize<int32_t>(&workspace, src);
         fuzztest_serialize<int64_t>(&workspace, src);
+        fuzztest_serialize<int>(&workspace, src);
         fuzztest_serialize<float>(&workspace, src);
         fuzztest_serialize<double>(&workspace, src);
         fuzztest_serialize<std::string>(&workspace, src);
