@@ -74,10 +74,10 @@ evtbuf resize(evtbuf buf, evt_size cap, Callbacks const& cb)
         C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
         C4_SUPPRESS_WARNING_GCC_CLANG("-Wcast-qual")
         C4_SUPPRESS_WARNING_GCC("-Wsign-conversion")
+        RYML_ASSERT_BASIC_CB_(cb, buf.len < cap);
         buf.ptr = yml::detail::grow_buf(buf.ptr, (size_t)buf.len, (size_t)buf.cap, (size_t)cap, cb); // NOLINT
         buf.cap = cap;
-        // FIXME: don't do this:
-        memset(buf.ptr + buf.len, 0, sizeof(buf.ptr[0]) * (size_t)(buf.cap - buf.len)); // NOLINT
+        buf.ptr[buf.len] = 0;
         C4_SUPPRESS_WARNING_POP
     }
     return buf;

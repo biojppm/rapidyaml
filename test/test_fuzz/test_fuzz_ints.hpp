@@ -44,14 +44,14 @@ inline void resize_bufs(extra::ievt::Buffers *ints, HandlerInts<resize_buffers> 
         ints->evts = extra::ievt::detail::resize(ints->evts, handler.required_size_events(), get_callbacks());
     }
 }
+inline void destroy_ints(extra::ievt::evtbuf *ints)
+{
+    *ints = extra::ievt::detail::destroy(*ints, get_callbacks());
+}
 inline void destroy_ints(extra::ievt::Buffers *ints)
 {
-    auto cb = get_callbacks();
-    if(ints->evts.ptr)
-        RYML_CB_FREE_(cb, ints->evts.ptr, extra::ievt::evt_size, static_cast<size_t>(ints->evts.len));
-    if(ints->arena.str)
-        RYML_CB_FREE_(cb, ints->arena.str, char, ints->arena.len);
-    ints->evts = {};
+    destroy_ints(&ints->evts);
+    ints->arena = detail::destroy(ints->arena, get_callbacks());
     ints->src = {};
     ints->arena = {};
 }
