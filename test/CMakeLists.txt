@@ -623,21 +623,15 @@ if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
     # get the fuzz repo
     c4_download_remote_proj(rapidyaml-data rapidyaml_data_dir
         GIT_REPOSITORY https://github.com/biojppm/rapidyaml-data
-        GIT_TAG 20261209_2)
+        GIT_TAG 20261218)
     if(NOT EXISTS ${rapidyaml_data_dir}/fuzz/yaml.dict)
         message(FATAL_ERROR "cannot find rapidyaml-data at ${rapidyaml_data_dir} -- was there an error downloading the project?")
     endif()
     # add all the fuzzes
-    if(RYML_FUZZ_TEST_INDIVIDUAL)
-        set(srlz_dirs srlz_fails)
-        set(json_dirs json_fails)
-        set(yaml_dirs yaml_fails ${json_dirs})
-    else()
-        set(srlz_dirs srlz_fails srlz_merged)
-        set(json_dirs json_fails json_merged json_rapidyamldump)
-        set(yaml_dirs yaml_fails yaml_merged yaml_rapidyamldump yaml_test_suite
-                      ${json_dirs})
-    endif()
+    set(srlz_dirs srlz_fails srlz_merged)
+    set(json_dirs json_fails json_merged json_rapidyamldump)
+    set(yaml_dirs yaml_fails yaml_merged yaml_rapidyamldump yaml_test_suite
+                  ${json_dirs})
     ryml_add_fuzz_variant(srlz               srlz srlz ${rapidyaml_data_dir}/fuzz ${srlz_dirs})
     ryml_add_fuzz_variant(yaml_tree          tree yaml ${rapidyaml_data_dir}/fuzz ${yaml_dirs})
     ryml_add_fuzz_variant(yaml_ints_resize   ints yaml ${rapidyaml_data_dir}/fuzz ${yaml_dirs})
