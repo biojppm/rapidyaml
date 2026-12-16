@@ -38,7 +38,8 @@ private:
         MERGE_ALWAYS = 1u << 8u,
         ERR_ON_REPEATED_KEYS_ORIGINAL = 1u << 9u|MERGE_ALWAYS,
         ERR_ON_REPEATED_KEYS_MERGEDIN = 1u << 10u,
-        DEFAULT_FLAGS = CLEAR_ANCHORS|PRIORITY_ORIGINAL,
+        IEVT_USE_RREF = 1u << 11u,
+        DEFAULT_FLAGS = CLEAR_ANCHORS|PRIORITY_ORIGINAL|IEVT_USE_RREF,
     } Flags_e;
 
 private:
@@ -253,16 +254,39 @@ public:
 
     /** @name extension: accept_multiple_anchors
      *
-     * Controls whether multiple anchors are accepted. When set to
-     * true, no error is reported when multiple anchors are found, and
-     * ryml will pick the closest anchor. Defaults to false.
+     * Controls whether multiple anchors with the same name are
+     * accepted. When set to true, no error is reported when multiple
+     * anchors are found, and ryml will pick the closest anchor
+     * (according to the whole_scope setting). Defaults to false.
      *
      * @{
      *
      */
 
-    ResolveOptions& accept_multiple_anchors(bool clear) noexcept { set_flag_(clear, ACCEPT_MULTIPLE_ANCHORS); return *this; }
+    ResolveOptions& accept_multiple_anchors(bool enabled) noexcept { set_flag_(enabled, ACCEPT_MULTIPLE_ANCHORS); return *this; }
     C4_ALWAYS_INLINE bool accept_multiple_anchors() const noexcept { return (m_flags & ACCEPT_MULTIPLE_ANCHORS) != 0; }
+
+    /** @} */
+
+public:
+
+    /** @name ievt: use @ref extr::iext::RREF elements instead of
+     * doing a full copy of the original.
+     *
+     * Controls whether the @ref extra::ievt::ReferenceResolver ,
+     * upon finding an alias element, should use an @ref
+     * extra::ievt::RREF elements pointing to the original elements'
+     * copy in the destination buffer, or if it should copy the
+     * original elements again (causing a larger size of the output
+     * array). Defaults to true, meaning to employ @ref
+     * extra::ievt::RREF elements whenever possible.
+     *
+     * @{
+     *
+     */
+
+    ResolveOptions& ievt_use_rref(bool enabled) noexcept { set_flag_(enabled, IEVT_USE_RREF); return *this; }
+    C4_ALWAYS_INLINE bool ievt_use_rref() const noexcept { return (m_flags & IEVT_USE_RREF) != 0; }
 
     /** @} */
 

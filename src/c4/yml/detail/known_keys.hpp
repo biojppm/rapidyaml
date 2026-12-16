@@ -28,7 +28,6 @@ struct KnownKeys
         ORIGINAL = 1u, ///< key is from member of the target map
         MERGEDIN = 2u, ///< key is from member of an alias (merged-in) map
         CONFLICT = 4u, ///< there are other similar named keys
-        MGINANCH = 8u, ///< there are merged-in anchors (maybe in a child of a merged-in element)
     } StatusBits_e;
 
     struct Entry
@@ -85,14 +84,9 @@ public:
         return (m_all_entries & CONFLICT);
     }
 
-    bool has_mergedin_anchors() const noexcept
-    {
-        return (m_all_entries & MGINANCH);
-    }
-
     bool requires_merge() const noexcept
     {
-        return (m_all_entries & (MERGEDIN|MGINANCH)) ||
+        return (m_all_entries & MERGEDIN) ||
             ((m_all_entries & CONFLICT) && !m_opts.keep_repeated_keys());
     }
 
@@ -112,6 +106,63 @@ C4_ALWAYS_INLINE KnownKeys::count_type getpos(KnownKeys::Entry const& kk) noexce
     return kk.count;
 }
 
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+struct Keymaps
+{
+    Keymaps();
+    ~Keymaps() noexcept;
+    Keymaps(Keymaps &&) = default;
+    Keymaps(Keymaps const&) = delete;
+    Keymaps& operator=(Keymaps &&) = default;
+    Keymaps& operator=(Keymaps const&) = delete;
+
+    using keymap_id = int;
+
+public:
+
+    // this class works with indices because merges can be nested,
+    // causing a resize of this array, and thus cause clients to have
+    // stale data if they held a pointer while this is resized.
+
+    C4_ALWAYS_INLINE KnownKeys& get(keymap_id id) const RYML_NOEXCEPT { RYML_ASSERT_BASIC_(id < m_num_actv); return m_ptr[id]; }
+    C4_ALWAYS_INLINE KnownKeys const& cget(keymap_id id) const RYML_NOEXCEPT { RYML_ASSERT_BASIC_(id < m_num_actv); return m_ptr[id]; }
+
+    keymap_id push(Callbacks const& cb)
+    {
+        if C4_LIKELY (m_num_actv < m_num_cted)
+            return m_num_actv++;
+        grow_(cb);
+        RYML_ASSERT_BASIC_CB_(cb, m_num_actv < m_num_cted);
+        return m_num_actv++;
+    }
+    void pop(keymap_id id)
+    {
+        RYML_ASSERT_BASIC_(id + 1 == m_num_actv);(void)id;
+        RYML_ASSERT_BASIC_(m_num_actv > 0);
+        RYML_ASSERT_BASIC_(m_num_actv <= m_num_cted);
+        --m_num_actv;
+    }
+    void clear()
+    {
+        m_num_actv = 0;
+    }
+
+public:
+
+    void grow_(Callbacks const& cb);
+    void destroy_(Callbacks const& cb) noexcept;
+
+public:
+
+    KnownKeys *m_ptr;
+    keymap_id  m_num_actv; ///< number of active objects
+    keymap_id  m_num_cted; ///< number of constructed objects
+    keymap_id  m_cap;      ///< buffer size
+};
 
 } // namespace detail
 } // namespace yml

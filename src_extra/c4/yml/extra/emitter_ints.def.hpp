@@ -852,8 +852,10 @@ EmitterInts<Writer>::rref_start_(evt_size pos)
     // check cyclic reference
     for(RrefHandler &C4_RESTRICT h : m_rref_stack)
     {
-        if C4_UNLIKELY ((h.refbeg <= m_evts[pos + 1] && h.refend >= m_evts[pos + 2]))
-            RYML_ERR_BASIC_("cyclic RREF element starting at pos={}", pos);
+        if C4_UNLIKELY ((m_evts[pos + 1] < pos && m_evts[pos + 2] > pos)
+                        ||
+                        (h.refbeg < m_evts[pos + 1] && h.refend > m_evts[pos + 1]))
+            RYML_ERR_BASIC_("cyclic RREF element starting at pos={}", pos); // LCOV_EXCL_LINE
     }
     RrefHandler * C4_RESTRICT h = &m_rref_stack.emplace_top();
     h->refbeg = m_evts[pos + 1];
@@ -865,7 +867,7 @@ EmitterInts<Writer>::rref_start_(evt_size pos)
         while(h->rframe + 1 < static_cast<evt_size>(m_rref_stack.m_size)
              && h->resume == m_rref_stack.top(static_cast<id_type>(h->rframe) + 1).refend)
         {
-            ++h->rframe;
+            ++h->rframe; // LCOV_EXCL_LINE
         }
     }
     if(!h->rframe)
@@ -891,11 +893,11 @@ EmitterInts<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
             pos = h->resume;
             m_rref_stack.pop();
             for(evt_size i = 0, numframes = h->rframe; i < numframes; ++i)
-            {
+            {   // LCOV_EXCL_START
                 h = &m_rref_stack.top();
                 pos = h->resume;
                 m_rref_stack.pop();
-            }
+            }   // LCOV_EXCL_STOP
             RYML_ASSERT_BASIC_(pos < m_evts_size);
         }
         if(m_evts[pos] & ~ievt::PEX2) // nonzero
