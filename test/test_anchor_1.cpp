@@ -557,7 +557,148 @@ TEST(anchors, err_on_keyref_to_map)
 
 
 //-----------------------------------------------------------------------------
+//
+static void test_resolve_roundtrip(
+    std::string const& yaml,
+    std::string const& roundtrip,
+    std::string const& roundtrip_no_clear_anchors,
+    int testflags=0)
+{
+    {
+        TreeAndInts ti(to_csubstr(yaml), ParserOptions{}, testflags);
+        {
+            SCOPED_TRACE("no resolve");
+            SCOPED_CALL(test_emit_yaml, (ti, yaml));
+        }
+        {
+            SCOPED_TRACE("resolve clear anchors (defaults)");
+            ResolveOptions opts = {};
+            ASSERT_TRUE(opts.clear_anchors());
+            SCOPED_CALL(test_resolve, (ti, opts));
+            SCOPED_CALL(test_emit_yaml, (ti, roundtrip));
+        }
+    }
+    {
+        SCOPED_TRACE("resolve keep anchors");
+        ResolveOptions opts = ResolveOptions{}.clear_anchors(false);
+        ASSERT_FALSE(opts.clear_anchors());
+        TreeAndInts ti(to_csubstr(yaml), ParserOptions{}, testflags);
+        SCOPED_CALL(test_resolve, (ti, opts));
+        SCOPED_CALL(test_emit_yaml, (ti, roundtrip_no_clear_anchors));
+    }
+}
+static void test_resolve_roundtrip(
+    int testflags,
+    std::string const& yaml,
+    std::string const& roundtrip,
+    std::string const& roundtrip_no_clear_anchors)
+{
+    test_resolve_roundtrip(yaml, roundtrip, roundtrip_no_clear_anchors, testflags);
+}
 
+
+TEST(anchors, keeps_tags_or_anchors)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (
+        "--- &full\n"
+        "&ak0 !tk0 k0: &av0 !tv0 v0\n"
+        "&ak1 !tk1 k1: &av1 !tv1 v1\n"
+        "&ak2 !tk2 k2: &av2 !tv2 v2\n"
+        "*av0 :\n"
+        "  *av0 : *ak0\n"
+        "  *ak0 : *ak1\n"
+        "  *av2 : *ak2\n"
+        "---\n"
+        "sub: *full\n"
+        "---\n"
+        "which: merge\n"
+        "<<: *full\n"
+        "merge: which\n"
+        "--- *full\n"
+        ""
+        ,
+        ""
+        "---\n"
+        "!tk0 k0: !tv0 v0\n"
+        "!tk1 k1: !tv1 v1\n"
+        "!tk2 k2: !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        "---\n"
+        "sub:\n"
+        "  !tk0 k0: !tv0 v0\n"
+        "  !tk1 k1: !tv1 v1\n"
+        "  !tk2 k2: !tv2 v2\n"
+        "  !tv0 v0:\n"
+        "    !tv0 v0: !tk0 k0\n"
+        "    !tk0 k0: !tk1 k1\n"
+        "    !tv2 v2: !tk2 k2\n"
+        "---\n"
+        "which: merge\n"
+        "!tk0 k0: !tv0 v0\n"
+        "!tk1 k1: !tv1 v1\n"
+        "!tk2 k2: !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        "merge: which\n"
+        "---\n"
+        "!tk0 k0: !tv0 v0\n"
+        "!tk1 k1: !tv1 v1\n"
+        "!tk2 k2: !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        ""
+        ,
+        ""
+        "--- &full\n"
+        "&ak0 !tk0 k0: &av0 !tv0 v0\n"
+        "&ak1 !tk1 k1: &av1 !tv1 v1\n"
+        "&ak2 !tk2 k2: &av2 !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        "---\n"
+        "sub:\n"
+        "  !tk0 k0: !tv0 v0\n"
+        "  !tk1 k1: !tv1 v1\n"
+        "  !tk2 k2: !tv2 v2\n"
+        "  !tv0 v0:\n"
+        "    !tv0 v0: !tk0 k0\n"
+        "    !tk0 k0: !tk1 k1\n"
+        "    !tv2 v2: !tk2 k2\n"
+        "---\n"
+        "which: merge\n"
+        "!tk0 k0: !tv0 v0\n"
+        "!tk1 k1: !tv1 v1\n"
+        "!tk2 k2: !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        "merge: which\n"
+        "---\n"
+        "!tk0 k0: !tv0 v0\n"
+        "!tk1 k1: !tv1 v1\n"
+        "!tk2 k2: !tv2 v2\n"
+        "!tv0 v0:\n"
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        ""));
+}
+
+
+
+//-----------------------------------------------------------------------------
+
+// https://en.wikipedia.org/wiki/Billion_laughs_attack
 csubstr billion_laughs = R"(
 l0: &l0 [x,x]     # 3
 l1: &l1 [*l0,*l0] # 7
@@ -598,42 +739,26 @@ TEST(anchors, billion_laughs_no_limit)
     EXPECT_EQ(opts.max_size(ti.tree.size()), 0);
     SCOPED_CALL(test_resolve, (ti, opts));
 }
-
-
-// https://en.wikipedia.org/wiki/Billion_laughs_attack
-static void test_billion_laughs_roundtrip(
-    std::string const& yaml,
-    std::string const& roundtrip,
-    std::string const& roundtrip_no_clear_anchors)
+TEST(anchors, billion_laughs_must_fail)
 {
-    {
-        TreeAndInts ti(to_csubstr(yaml));
-        {
-            SCOPED_TRACE("no resolve");
-            SCOPED_CALL(test_emit_yaml, (ti, yaml));
-        }
-        {
-            SCOPED_TRACE("resolve clear anchors (defaults)");
-            ResolveOptions opts = {};
-            ASSERT_TRUE(opts.clear_anchors());
-            SCOPED_CALL(test_resolve, (ti, opts));
-            SCOPED_CALL(test_emit_yaml, (ti, roundtrip));
-        }
-    }
-    {
-        SCOPED_TRACE("resolve keep anchors");
-        ResolveOptions opts = ResolveOptions{}.clear_anchors(false);
-        ASSERT_FALSE(opts.clear_anchors());
-        TreeAndInts ti(to_csubstr(yaml));
-        SCOPED_CALL(test_resolve, (ti, opts));
-        test_resolve(ti, opts);
-        SCOPED_CALL(test_emit_yaml, (ti, roundtrip_no_clear_anchors));
-    }
+    // this explodes the size, must fail during resolve
+    TreeAndInts ti(""
+        "a: &a [zz,zz,zz,zz,zz,zz,zz,zz,zz]\n"
+        "b: &b [*a,*a,*a,*a,*a,*a,*a,*a,*a]\n"
+        "c: &c [*b,*b,*b,*b,*b,*b,*b,*b,*b]\n"
+        "d: &d [*c,*c,*c,*c,*c,*c,*c,*c,*c]\n"
+        "e: &e [*d,*d,*d,*d,*d,*d,*d,*d,*d]\n"
+        "f: &f [*e,*e,*e,*e,*e,*e,*e,*e,*e]\n"
+        "g: &g [*f,*f,*f,*f,*f,*f,*f,*f,*f]\n"
+        "h: &h [*g,*g,*g,*g,*g,*g,*g,*g,*g]\n"
+        "i: &i [*h,*h,*h,*h,*h,*h,*h,*h,*h]\n"
+        "");
+    test_resolve_err_(ti);
 }
 
 TEST(anchors, billion_laughs_roundtrip_seq_flow_sl)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a [0,0]\n"
         "b: &b [*a,*a]\n"
         "c: &c [*b,*b]\n"
@@ -648,9 +773,78 @@ TEST(anchors, billion_laughs_roundtrip_seq_flow_sl)
         ""));
 }
 
+TEST(anchors, billion_laughs_roundtrip_seq_flow_sl_tag)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (
+        "a: &a !ta [0,0]\n"
+        "b: &b !tb [*a,*a]\n"
+        "c: &c !tc [*b,*b]\n"
+        "",
+        "a: !ta [0,0]\n"
+        "b: !tb [!ta [0,0],!ta [0,0]]\n"
+        "c: !tc [!tb [!ta [0,0],!ta [0,0]],!tb [!ta [0,0],!ta [0,0]]]\n"
+        "",
+        "a: &a !ta [0,0]\n"
+        "b: &b !tb [!ta [0,0],!ta [0,0]]\n"
+        "c: &c !tc [!tb [!ta [0,0],!ta [0,0]],!tb [!ta [0,0],!ta [0,0]]]\n"
+        ""));
+}
+
+TEST(anchors, billion_laughs_roundtrip_keyseq_flow_sl)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (HAS_CONTAINER_KEYS,
+        "? &a [0,0]\n"
+        ": *a\n"
+        "? &b [*a,*a]\n"
+        ": *b\n"
+        "? &c [*b,*b]\n"
+        ": *c\n"
+        "",
+        "? [0,0]\n"
+        ": [0,0]\n"
+        "? [[0,0],[0,0]]\n"
+        ": [[0,0],[0,0]]\n"
+        "? [[[0,0],[0,0]],[[0,0],[0,0]]]\n"
+        ": [[[0,0],[0,0]],[[0,0],[0,0]]]\n"
+        "",
+        "? &a [0,0]\n"
+        ": [0,0]\n"
+        "? &b [[0,0],[0,0]]\n"
+        ": [[0,0],[0,0]]\n"
+        "? &c [[[0,0],[0,0]],[[0,0],[0,0]]]\n"
+        ": [[[0,0],[0,0]],[[0,0],[0,0]]]\n"
+        ""));
+}
+
+TEST(anchors, billion_laughs_roundtrip_keyseq_flow_sl_tag)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (HAS_CONTAINER_KEYS,
+        "? &a !a [0,0]\n"
+        ": *a\n"
+        "? &b !b [*a,*a]\n"
+        ": *b\n"
+        "? &c !c [*b,*b]\n"
+        ": *c\n"
+        "",
+        "? !a [0,0]\n"
+        ": !a [0,0]\n"
+        "? !b [!a [0,0],!a [0,0]]\n"
+        ": !b [!a [0,0],!a [0,0]]\n"
+        "? !c [!b [!a [0,0],!a [0,0]],!b [!a [0,0],!a [0,0]]]\n"
+        ": !c [!b [!a [0,0],!a [0,0]],!b [!a [0,0],!a [0,0]]]\n"
+        "",
+        "? &a !a [0,0]\n"
+        ": !a [0,0]\n"
+        "? &b !b [!a [0,0],!a [0,0]]\n"
+        ": !b [!a [0,0],!a [0,0]]\n"
+        "? &c !c [!b [!a [0,0],!a [0,0]],!b [!a [0,0],!a [0,0]]]\n"
+        ": !c [!b [!a [0,0],!a [0,0]],!b [!a [0,0],!a [0,0]]]\n"
+        ""));
+}
+
 TEST(anchors, billion_laughs_roundtrip_map_flow_sl)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a {0: 0}\n"
         "b: &b {1: *a,2: *a}\n"
         "c: &c {1: *b,2: *b}\n"
@@ -665,9 +859,78 @@ TEST(anchors, billion_laughs_roundtrip_map_flow_sl)
         ""));
 }
 
+TEST(anchors, billion_laughs_roundtrip_map_flow_sl_tag)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (
+        "a: &a !ta {0: 0}\n"
+        "b: &b !tb {1: *a,2: *a}\n"
+        "c: &c !tc {1: *b,2: *b}\n"
+        "",
+        "a: !ta {0: 0}\n"
+        "b: !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "c: !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        "",
+        "a: &a !ta {0: 0}\n"
+        "b: &b !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "c: &c !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        ""));
+}
+
+TEST(anchors, billion_laughs_roundtrip_keymap_flow_sl)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (HAS_CONTAINER_KEYS,
+        "? &a {0: 0}\n"
+        ": *a\n"
+        "? &b {1: *a,2: *a}\n"
+        ": *b\n"
+        "? &c {1: *b,2: *b}\n"
+        ": *c\n"
+        "",
+        "? {0: 0}\n"
+        ": {0: 0}\n"
+        "? {1: {0: 0},2: {0: 0}}\n"
+        ": {1: {0: 0},2: {0: 0}}\n"
+        "? {1: {1: {0: 0},2: {0: 0}},2: {1: {0: 0},2: {0: 0}}}\n"
+        ": {1: {1: {0: 0},2: {0: 0}},2: {1: {0: 0},2: {0: 0}}}\n"
+        "",
+        "? &a {0: 0}\n"
+        ": {0: 0}\n"
+        "? &b {1: {0: 0},2: {0: 0}}\n"
+        ": {1: {0: 0},2: {0: 0}}\n"
+        "? &c {1: {1: {0: 0},2: {0: 0}},2: {1: {0: 0},2: {0: 0}}}\n"
+        ": {1: {1: {0: 0},2: {0: 0}},2: {1: {0: 0},2: {0: 0}}}\n"
+        ""));
+}
+
+TEST(anchors, billion_laughs_roundtrip_keymap_flow_sl_tag)
+{
+    SCOPED_CALL(test_resolve_roundtrip, (HAS_CONTAINER_KEYS,
+        "? &a !ta {0: 0}\n"
+        ": *a\n"
+        "? &b !tb {1: *a,2: *a}\n"
+        ": *b\n"
+        "? &c !tc {1: *b,2: *b}\n"
+        ": *c\n"
+        "",
+        "? !ta {0: 0}\n"
+        ": !ta {0: 0}\n"
+        "? !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        ": !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "? !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        ": !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        "",
+        "? &a !ta {0: 0}\n"
+        ": !ta {0: 0}\n"
+        "? &b !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        ": !tb {1: !ta {0: 0},2: !ta {0: 0}}\n"
+        "? &c !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        ": !tc {1: !tb {1: !ta {0: 0},2: !ta {0: 0}},2: !tb {1: !ta {0: 0},2: !ta {0: 0}}}\n"
+        ""));
+}
+
 TEST(anchors, billion_laughs_roundtrip_seq_flow_ml)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a [\n"
         "    0,\n"
         "    0\n"
@@ -759,7 +1022,7 @@ TEST(anchors, billion_laughs_roundtrip_seq_flow_ml)
 
 TEST(anchors, billion_laughs_roundtrip_map_flow_ml)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a {\n"
         "    0: 0\n"
         "  }\n"
@@ -836,7 +1099,7 @@ TEST(anchors, billion_laughs_roundtrip_map_flow_ml)
 
 TEST(anchors, billion_laughs_roundtrip_seq_block)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a\n"
         "  - 0\n"
         "  - 0\n"
@@ -887,7 +1150,7 @@ TEST(anchors, billion_laughs_roundtrip_seq_block)
 
 TEST(anchors, billion_laughs_roundtrip_map_block)
 {
-    SCOPED_CALL(test_billion_laughs_roundtrip, (
+    SCOPED_CALL(test_resolve_roundtrip, (
         "a: &a\n"
         "  0: 0\n"
         "b: &b\n"
@@ -1027,6 +1290,26 @@ TEST(anchors, alia_with_keep_repeated)
         "key: val\n"
         "val: key\n"
         ""));
+}
+TEST(anchors, refactor_probl0)
+{
+    txtbuf yaml = ""
+        "foo:\n"
+        "  ? -\n"
+        "  : bar:\n"
+        "baz:\n"
+        "";
+    txtbuf resolved = ""
+        "foo:\n"
+        "  ?\n"
+        "    - \n"
+        "  :\n"
+        "    bar: \n"
+        "baz: \n"
+        "";
+    TreeAndInts ti(yaml, ParserOptions{}, HAS_CONTAINER_KEYS);
+    test_resolve_(ti);
+    test_emit_yaml_(ti, resolved);
 }
 
 } // namespace yml

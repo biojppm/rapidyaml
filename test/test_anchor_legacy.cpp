@@ -916,7 +916,7 @@ R"(
 )",
 N(MB, L{
       N(KD|VP, TS("!!str", "foo"), TS("!!str", "bar")),
-      N(KP|VD, "baz", "foo"),
+      N(KP|VD, "baz", TS("!!str", "foo")),
   })
 );
 

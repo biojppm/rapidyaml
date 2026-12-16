@@ -8,23 +8,32 @@
 #include <c4/yml/emit.hpp>
 #endif
 #include <test_lib/test_utils.hpp>
-#include <gtest/gtest.h>
+
 
 namespace c4 {
 namespace yml {
 
-TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts)
+TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts, int flags_)
     : tree()
     , ints()
+    , ints_noresize()
     , src_ints()
+    , src_ints_noresize_orig()
+    , src_ints_noresize()
+    , flags(flags_)
 {
-    parse(src, opts);
+    parse(src, opts, flags);
 }
-void TreeAndInts::parse(csubstr src, ParserOptions const& opts)
+void TreeAndInts::parse(csubstr src, ParserOptions const& opts, int flags_)
 {
-    parse_in_arena(src, &tree, opts);
+    flags = flags_;
+    if(!(flags & HAS_CONTAINER_KEYS))
+        parse_in_arena("(testyaml)", src, &tree, opts);
     src_ints.assign(src.str, src.len);
+    src_ints_noresize_orig.assign(src.str, src.len);
+    src_ints_noresize.assign(src.str, src.len);
     parse_ints(src_ints, &ints, opts);
+    parse_ints_noresize(src_ints_noresize_orig, src_ints_noresize, &ints_noresize, opts);
 }
 
 
@@ -45,16 +54,32 @@ void test_parse_err_yaml_tree(csubstr yaml)
 void test_parse_err_yaml_ints(csubstr yaml)
 {
     SCOPED_TRACE("test_parse_err_ints");
-    bool failed = false;
-    IntBufs ints;
-    txtbuf src(yaml.str, yaml.len);
-    RYML_EXPECT_ERROR(check_error_parse([&]{
-        parse_ints(src, &ints);
-        // if we reach this, it's a failure
-        failed = true;
-    }, /*only_basic*/false));
-    if(failed)
-        ints.print();
+    {
+        SCOPED_TRACE("resize");
+        bool failed = false;
+        IntBufs ints;
+        txtbuf src(yaml.str, yaml.len);
+        RYML_EXPECT_ERROR(check_error_parse([&]{
+            parse_ints(src, &ints);
+            // if we reach this, it's a failure
+            failed = true;
+        }, /*only_basic*/false));
+        if(failed)
+            ints.print();
+    }
+    {
+        SCOPED_TRACE("noresize");
+        bool failed = false;
+        IntBufs ints;
+        txtbuf src(yaml.str, yaml.len);
+        RYML_EXPECT_ERROR(check_error_parse([&]{
+            parse_ints_noresize(yaml, src, &ints);
+            // if we reach this, it's a failure
+            failed = true;
+        }, /*only_basic*/false));
+        if(failed)
+            ints.print();
+    }
 }
 void test_parse_err_yaml(csubstr yaml)
 {
@@ -84,9 +109,9 @@ void test_resolve_tree(Tree &tree, ResolveOptions const& opts, ResolveParams con
     if(testing::Test::HasFailure())
         print_tree(tree);
 }
-void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+
+static void test_resolve_ints(IntBufs &ints, std::function<void()> const& fn)
 {
-    SCOPED_TRACE("test_resolve_ints");
     {
         SCOPED_TRACE("invariants before");
         ints.test_invariants();
@@ -96,8 +121,8 @@ void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams 
         ints.print();
         return;
     }
-    RYML_EXPECT_ERROR(check_success([&]{
-        ints.resolve(opts, params);
+    RYML_EXPECT_ERROR(check_success([&fn]{
+        fn();
     }));
     if(!testing::Test::HasFailure())
     {
@@ -107,10 +132,26 @@ void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams 
     if(testing::Test::HasFailure())
         ints.print();
 }
+void test_resolve_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+{
+    SCOPED_TRACE("test_resolve_ints_resize");
+    test_resolve_ints(ints, [&]{
+        ints.resolve_resize(opts, params);
+    });
+}
+void test_resolve_ints_noresize(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+{
+    SCOPED_TRACE("test_resolve_ints_noresize");
+    test_resolve_ints(ints, [&]{
+        ints.resolve_noresize(opts, params);
+    });
+}
 void test_resolve(TreeAndInts &ti, ResolveOptions const& opts, ResolveParams const& params)
 {
-    test_resolve_tree(ti.tree, opts, params);
-    test_resolve_ints(ti.ints, opts, params);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_resolve_tree(ti.tree, opts, params);
+    test_resolve_ints_(ti.ints, opts, params);
+    test_resolve_ints_noresize_(ti.ints_noresize, opts, params);
 }
 
 
@@ -126,22 +167,38 @@ void test_resolve_err_tree(Tree &tree, ResolveOptions const& opts, ResolveParams
     if(failed)
         print_tree(tree);
 }
-void test_resolve_err_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+static void test_resolve_err_ints(IntBufs &ints, std::function<void()> const& fn)
 {
     SCOPED_TRACE("test_resolve_err_ints");
     bool failed = false;
     RYML_EXPECT_ERROR(check_error_basic([&]{
-        ints.resolve(opts, params);
+        fn();
         // if we reach this, it's a failure
         failed = true;
     }));
     if(failed)
         ints.print();
 }
+void test_resolve_err_ints(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+{
+    SCOPED_TRACE("test_resolve_err_ints_resize");
+    test_resolve_err_ints(ints, [&]{
+        ints.resolve_resize(opts, params);
+    });
+}
+void test_resolve_err_ints_noresize(IntBufs &ints, ResolveOptions const& opts, ResolveParams const& params)
+{
+    SCOPED_TRACE("test_resolve_err_ints_noresize");
+    test_resolve_err_ints(ints, [&]{
+        ints.resolve_noresize(opts, params);
+    });
+}
 void test_resolve_err(TreeAndInts &ti, ResolveOptions const& opts, ResolveParams const& params)
 {
-    test_resolve_err_tree(ti.tree, opts, params);
-    test_resolve_err_ints(ti.ints, opts, params);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_resolve_err_tree_(ti.tree, opts, params);
+    test_resolve_err_ints_(ti.ints, opts, params);
+    test_resolve_err_ints_noresize_(ti.ints_noresize, opts, params);
 }
 
 
@@ -159,7 +216,7 @@ void test_emit_yaml_tree(ConstNodeRef n, std::string const& expected, EmitOption
 }
 void test_emit_yaml_tree(ConstNodeRef n, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_yaml_tree(n, expected, opts);
+    test_emit_yaml_tree_(n, expected, opts);
 }
 
 
@@ -192,30 +249,44 @@ void test_emit_yaml_same_ints(ConstNodeRef n, std::string const& expected, EmitO
             return;
         }
         {
-            SCOPED_TRACE("here");
-            IntBufs ints;
-            parse_ints(to_substr(emitted_tree), &ints);
-            test_emit_yaml_ints(ints, 0, expected, opts);
+            SCOPED_TRACE("resize");
+            IntBufs ints_resize;
+            parse_ints(to_substr(emitted_tree), &ints_resize);
+            test_emit_yaml_ints_(ints_resize, 0, expected, opts);
+        }
+        {
+            SCOPED_TRACE("noresize");
+            IntBufs ints_noresize;
+            txtbuf orig;
+            orig.assign(emitted_tree);
+            parse_ints_noresize(orig, to_substr(emitted_tree), &ints_noresize);
+            test_emit_yaml_ints_(ints_noresize, 0, expected, opts);
         }
     }
 }
 
 void test_emit_yaml(ConstNodeRef n, IntBufsCR ints, extra::ievt::evt_size pos, std::string const& expected, EmitOptions const& opts)
 {
-    SCOPED_CALL(test_emit_yaml_tree, (n, expected, opts));
-    SCOPED_CALL(test_emit_yaml_ints, (ints, pos, expected, opts));
+    test_emit_yaml_tree_(n, expected, opts);
+    test_emit_yaml_ints_(ints, pos, expected, opts);
 }
 void test_emit_yaml(ConstNodeRef n, IntBufsCR ints, extra::ievt::evt_size pos, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_yaml(n, ints, pos, expected, opts);
+    test_emit_yaml_(n, ints, pos, expected, opts);
 }
 void test_emit_yaml(TreeAndInts const& ti, std::string const& expected, EmitOptions const& opts)
 {
-    test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_yaml_tree_(ti.tree, expected, opts);
+    test_emit_yaml_ints_(ti.ints, 0, expected, opts);
+    test_emit_yaml_ints_(ti.ints_noresize, 0, expected, opts);
 }
 void test_emit_yaml(TreeAndInts const& ti, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_yaml(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    if(!(ti.flags & HAS_CONTAINER_KEYS))
+        test_emit_yaml_tree_(ti.tree, expected, opts);
+    test_emit_yaml_ints_(ti.ints, 0, expected, opts);
+    test_emit_yaml_ints_(ti.ints_noresize, 0, expected, opts);
 }
 
 
@@ -251,11 +322,19 @@ void test_emit_json_same_ints(ConstNodeRef n, std::string const& expected, EmitO
             print_tree(*n.tree());
             return;
         }
+        const std::string orig = emitted_tree;
         {
-            SCOPED_TRACE("here");
+            SCOPED_TRACE("resize");
             IntBufs ints;
             parse_ints(to_substr(emitted_tree), &ints);
-            test_emit_json_ints(ints, 0, expected, opts);
+            test_emit_json_ints_(ints, 0, expected, opts);
+        }
+        emitted_tree = orig;
+        {
+            SCOPED_TRACE("noresize");
+            IntBufs ints;
+            parse_ints_noresize(to_csubstr(orig), to_substr(emitted_tree), &ints);
+            test_emit_json_ints_(ints, 0, expected, opts);
         }
     }
 }
@@ -278,11 +357,15 @@ void test_emit_json(ConstNodeRef n, IntBufsCR ints, extra::ievt::evt_size pos, E
 }
 void test_emit_json(TreeAndInts const& ti, std::string const& expected, EmitOptions const& opts)
 {
-    test_emit_json(ti.tree.rootref(), ti.ints, 0, expected, opts);
+    test_emit_json_tree(ti.tree, expected, opts);
+    test_emit_json_ints(ti.ints, 0, expected, opts);
+    test_emit_json_ints(ti.ints_noresize, 0, expected, opts);
 }
 void test_emit_json(TreeAndInts const& ti, EmitOptions const& opts, std::string const& expected)
 {
-    test_emit_json(ti.tree.rootref(), ti.ints, 0, opts, expected);
+    test_emit_json_tree(ti.tree, opts, expected);
+    test_emit_json_ints(ti.ints, 0, expected, opts);
+    test_emit_json_ints(ti.ints_noresize, 0, expected, opts);
 }
 
 
@@ -323,7 +406,9 @@ void test_emit_error_yaml(NodeRef n, IntBufsCR ints, EmitOptions const& opts)
 }
 void test_emit_error_yaml(TreeAndInts & ti, EmitOptions const& opts)
 {
-    test_emit_error_yaml(ti.tree.rootref(), ti.ints, 0, opts);
+    test_emit_error_yaml_tree(ti.tree, opts);
+    test_emit_error_yaml_ints(ti.ints, 0, opts);
+    test_emit_error_yaml_ints(ti.ints_noresize, 0, opts);
 }
 
 void test_emit_error_json_tree(NodeRef n, EmitOptions const& opts)
@@ -360,7 +445,9 @@ void test_emit_error_json(NodeRef n, IntBufsCR ints, EmitOptions const& opts)
 }
 void test_emit_error_json(TreeAndInts & ti, EmitOptions const& opts)
 {
-    test_emit_error_json(ti.tree.rootref(), ti.ints, 0, opts);
+    test_emit_error_json_tree(ti.tree, opts);
+    test_emit_error_json_ints(ti.ints, 0, opts);
+    test_emit_error_json_ints(ti.ints_noresize, 0, opts);
 }
 
 

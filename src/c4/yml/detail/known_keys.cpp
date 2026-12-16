@@ -147,7 +147,6 @@ enum : KnownKeys::count_type { NOCOUNT = -1 }; // NOLINT
 
 void KnownKeys::add(csubstr key, id_type id, status_bits status) noexcept
 {
-    RYML_ASSERT_BASIC_((!(status & MGINANCH)) || (status & MERGEDIN));
     count_type count = static_cast<count_type>(m_known_keys.m_arr.size());
     Entry &entry = m_known_keys.insert(key);
     entry.id = static_cast<count_type>(id);
@@ -244,6 +243,66 @@ auto KnownKeys::first_bad_key() const noexcept
     }
     return nullptr;
 }
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+Keymaps::Keymaps()
+    : m_ptr()
+    , m_num_actv()
+    , m_num_cted()
+    , m_cap()
+{
+}
+
+Keymaps::~Keymaps() noexcept
+{
+    // failure in these assertions means the owner forgot to call
+    // destroy. this is to ensure correct implementation code
+    RYML_ASSERT_BASIC_(!m_ptr);
+    RYML_ASSERT_BASIC_(!m_cap);
+    RYML_ASSERT_BASIC_(!m_num_cted);
+    RYML_ASSERT_BASIC_(!m_num_actv);
+}
+
+C4_SUPPRESS_WARNING_GCC_CLANG_WITH_PUSH("-Wold-style-cast")
+void Keymaps::grow_(Callbacks const& cb)
+{
+    if C4_LIKELY (m_num_cted < m_cap)
+    {
+        new ((void*)&m_ptr[m_num_cted++]) KnownKeys(cb); // NOLINT
+        return;
+    }
+    keymap_id next = (m_cap * 3) / 2; // don't grow too quick
+    next = next > 4 ? next : 4;
+    KnownKeys *tmp = RYML_CB_ALLOC_HINT_(cb, KnownKeys, (size_t)(next), m_ptr); // NOLINT
+    if(m_ptr)
+    {
+        for(keymap_id i = 0; i < m_num_cted; ++i)
+            new (&tmp[i]) KnownKeys(std::move(m_ptr[i]));
+        RYML_CB_FREE_(cb, m_ptr, KnownKeys, (size_t)m_cap);
+    }
+    m_ptr = tmp;
+    m_cap = next;
+    new ((void*)&m_ptr[m_num_cted++]) KnownKeys(cb); // NOLINT
+}
+
+void Keymaps::destroy_(Callbacks const& cb) noexcept
+{
+    RYML_ASSERT_BASIC_(m_num_actv <= m_num_cted);
+    RYML_ASSERT_BASIC_(m_num_cted <= m_cap);
+    for(keymap_id i = 0; i < m_num_cted; ++i)
+        m_ptr[i].~KnownKeys();
+    if(m_cap)
+        RYML_CB_FREE_(cb, m_ptr, KnownKeys, (size_t)m_cap);
+    m_ptr = nullptr;
+    m_num_actv = 0;
+    m_num_cted = 0;
+    m_cap = 0;
+}
+C4_SUPPRESS_WARNING_GCC_CLANG_POP
 
 } // namespace detail
 } // namespace yml

@@ -37,7 +37,7 @@ bool report_errors = false;
 #define ASSERT_FUZZ(cond)                               \
     if(!(cond))                                         \
     {                                                   \
-        fprintf(stderr, "%s:%d: ", __FILE__, __LINE__); \
+        (void)fprintf(stderr, "%s:%d: ", __FILE__, __LINE__); \
         dump2stderr("panic: " #cond "\n");              \
         abort();                                        \
     }

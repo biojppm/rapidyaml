@@ -10,6 +10,44 @@ namespace yml {
 namespace extra {
 namespace ievt {
 
+
+void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts)
+{
+    using Handler = extra::ievt::EventHandlerIntsResize;
+    Handler handler;
+    ParseEngine<Handler> parser(&handler, opts);
+    handler.reset(src);
+    parser.parse_in_place_ev("(testyaml)", src);
+    ints->get_buffers(handler, true);
+}
+
+void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParserOptions const& opts)
+{
+    ASSERT_EQ(src, srcbuf);
+    using Handler = extra::ievt::EventHandlerIntsNoResize;
+    Handler handler;
+    ParseEngine<Handler> parser(&handler, opts);
+    handler.reset(srcbuf);
+    parser.parse_in_place_ev("(testyaml)", srcbuf);
+    if(!handler.fits_buffers())
+    {
+        // srcbuf was mutated during parse and cannot be reused.
+        // so reassign from the original
+        ASSERT_EQ(src.len, srcbuf.len);
+        ASSERT_EQ(src.len, srcbuf.len);
+        ASSERT_FALSE(srcbuf.overlaps(src));
+        if(src.len)
+        {
+            ASSERT_NE(src.str, srcbuf.str);
+            memcpy(srcbuf.str, src.str, src.len);
+        }
+        ints->resize_post_parse<false>(handler, srcbuf);
+        parser.parse_in_place_ev("(testyaml)", srcbuf);
+    }
+    ints->get_buffers(handler, true);
+}
+
+
 size_t num_ints(IntEventWithScalar const *evt, size_t evt_sz)
 {
     size_t sz = 0;
@@ -697,7 +735,7 @@ void test_events_ints_invariants(csubstr parsed_yaml,
             iter_children(evts, evts_sz, evtpos, [&](evt_size, evt_bits child_evt){
                 if(child_evt & (~ievt::VAL_))
                 {
-                    EXPECT_NE(child_evt & (ievt::SEQ_|ievt::MAP_|ievt::SCLR|ievt::TAG_|ievt::ANCH|ievt::ALIA), 0);
+                    EXPECT_NE(child_evt & (ievt::SEQ_|ievt::MAP_|ievt::SCLR|ievt::TAG_|ievt::ANCH|ievt::ALIA|ievt::RREF), 0);
                 }
             });
         }

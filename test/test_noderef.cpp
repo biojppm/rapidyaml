@@ -1576,28 +1576,42 @@ TEST(NodeRef, duplicate_children_to_same_tree)
     {
         SCOPED_TRACE("at the beginning");
         ConstNodeRef after = {};
-        Tree t = parse_in_arena(yaml);
-        NodeRef orig = t[0]["a0"];
-        orig.duplicate_children(t, after);
-        test_duplicate_children(orig, t, after, "[b0,c0,{a0: [b0,c0]},{a1: [b1,c1]}]");
+        Tree tn = parse_in_arena(yaml);
+        Tree ti = parse_in_arena(yaml);
+        NodeRef orign = tn[0]["a0"];
+        NodeRef origi = ti[0]["a0"];
+        orign.duplicate_children(tn, after);
+        ti.duplicate_children(origi.id(), ti.root_id(), NONE);
+        test_duplicate_children(orign, tn, after, "[b0,c0,{a0: [b0,c0]},{a1: [b1,c1]}]");
+        test_duplicate_children(origi, ti, after, "[b0,c0,{a0: [b0,c0]},{a1: [b1,c1]}]");
     }
     if(!testing::Test::HasFailure())
     {
         SCOPED_TRACE("at the end");
-        Tree t = parse_in_arena(yaml);
-        NodeRef orig = t[0]["a0"];
-        ConstNodeRef after = t.rootref().last_child();
-        orig.duplicate_children(t, after);
-        test_duplicate_children(orig, t, after, "[{a0: [b0,c0]},{a1: [b1,c1]},b0,c0]");
+        Tree tn = parse_in_arena(yaml);
+        Tree ti = parse_in_arena(yaml);
+        NodeRef orign = tn[0]["a0"];
+        NodeRef origi = ti[0]["a0"];
+        ConstNodeRef aftern = tn.rootref().last_child();
+        ConstNodeRef afteri = ti.rootref().last_child();
+        orign.duplicate_children(tn, aftern);
+        ti.duplicate_children(origi.id(), ti.root_id(), afteri.id());
+        test_duplicate_children(orign, tn, aftern, "[{a0: [b0,c0]},{a1: [b1,c1]},b0,c0]");
+        test_duplicate_children(origi, ti, afteri, "[{a0: [b0,c0]},{a1: [b1,c1]},b0,c0]");
     }
     if(!testing::Test::HasFailure())
     {
         SCOPED_TRACE("in the middle");
-        Tree t = parse_in_arena(yaml);
-        NodeRef orig = t[0]["a0"];
-        ConstNodeRef after = t[0];
-        orig.duplicate_children(t, after);
-        test_duplicate_children(orig, t, after, "[{a0: [b0,c0]},b0,c0,{a1: [b1,c1]}]");
+        Tree tn = parse_in_arena(yaml);
+        Tree ti = parse_in_arena(yaml);
+        NodeRef orign = tn[0]["a0"];
+        NodeRef origi = tn[0]["a0"];
+        ConstNodeRef aftern = tn[0];
+        ConstNodeRef afteri = ti[0];
+        orign.duplicate_children(tn, aftern);
+        ti.duplicate_children(origi.id(), ti.root_id(), afteri.id());
+        test_duplicate_children(orign, tn, aftern, "[{a0: [b0,c0]},b0,c0,{a1: [b1,c1]}]");
+        test_duplicate_children(origi, ti, afteri, "[{a0: [b0,c0]},b0,c0,{a1: [b1,c1]}]");
     }
 }
 

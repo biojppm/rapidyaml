@@ -23,98 +23,103 @@ namespace ievt {
 /** @addtogroup doc_event_handlers_ints
  * @{ */
 
-struct RYML_EXPORT ReferenceResolver : private Buffers
+struct RYML_EXPORT ReferenceResolver : private ConstBuffers
 {
 public:
 
-    ReferenceResolver() noexcept : ReferenceResolver(get_callbacks()) {}
-    explicit ReferenceResolver(Callbacks const& cb) noexcept;
-    ReferenceResolver(ReferenceResolver&&) = delete;
-    ReferenceResolver(ReferenceResolver const&) = delete;
-    ReferenceResolver& operator= (ReferenceResolver&&) = delete;
-    ReferenceResolver& operator= (ReferenceResolver const&) = delete;
-    ~ReferenceResolver() noexcept = default;
+    evt_size resolve_resize(ConstBuffers const& evt, evtbuf *evts_out,
+                            ResolveOptions const& opts={}, ResolveParams const& params={});
+
+    evt_size resolve_noresize(ConstBuffers const& evt, evtbuf evts_out,
+                              ResolveOptions const& opts={}, ResolveParams const& params={});
+    evt_size resolve_noresize_retry(evtbuf evts_out);
+    evt_size required_capacity_dst() const { return dst.len + !!dst.len; } // either 0 or wpos+1
 
 public:
 
-    void resolve_resize(Buffers *evts_, ResolveOptions const& opts_={}, ResolveParams const& params={});
+    explicit ReferenceResolver(Callbacks const& cb) noexcept;
+    ReferenceResolver() noexcept : ReferenceResolver(get_callbacks()) {}
+    ReferenceResolver(ReferenceResolver&&) = delete; // TODO
+    ReferenceResolver(ReferenceResolver const&) = delete;
+    ReferenceResolver& operator= (ReferenceResolver&&) = delete; // TODO
+    ReferenceResolver& operator= (ReferenceResolver const&) = delete;
+    ~ReferenceResolver() noexcept;
+
+public:
 
     /** @cond dev */
 
-public:
-
     struct Range_
     {
-        evt_size beg; /// beginning pos of the range
-        evt_size end; /// end pos of the range (past 1)
+        evt_size beg; // range begin
+        evt_size end; // range end (past 1)
     };
 
-    struct AnchorData
+    struct AnchorData_
     {
-        id_type  visit_count; /// the pos of the anchor
-        Range_   rng;         /// range of the anchored data
-        bool     removed;     /// mark as removed (to avoid clearing when at the end)
-        bool     hasrref;     /// mark as used with an extant RREF
-    };
-
-    struct RefData
-    {
-        evt_size pos;
-        bool removed;
+        id_type visit_count;  // the pos of the anchor
+        Range_  rng;          // range of the anchored data
+                              // (in the input events array)
+                              // must be an entry.
+        evt_size withtag;     // range extended left to include its preceding tag.
+        mutable Range_ dst;   // range of the first-time-sent data, possibly with anchors
+                              // (in the output events array)
+        mutable Range_ bulk;  // range of anchor-less bulk data. may be a reissue
+                              // (in the output events array)
     };
 
 private:
 
     using KnownKeys = yml::detail::KnownKeys;
-    using AnchorMap = yml::detail::small_map<csubstr, AnchorData, RYML_IEVT_RESOLVER_SSO_SIZE, /*stable*/true>;
-    using RefMap    = yml::detail::small_map<csubstr, RefData, RYML_IEVT_RESOLVER_SSO_SIZE, /*stable*/true>;
+    using key_status = KnownKeys::status_bits;
+    using Keymaps   = yml::detail::Keymaps;
+    using keymap_id = yml::detail::Keymaps::keymap_id;
+    using AnchorMap = yml::detail::small_map<csubstr, AnchorData_, RYML_IEVT_RESOLVER_SSO_SIZE, /*stable*/true>;
     template<class T> using vec = yml::detail::stack<T, RYML_IEVT_RESOLVER_SSO_SIZE>;
 
 private:
 
+    evtbuf  dst;                   // output buffer
+    evtbuf *out;                   // output buffer, to be returned to user when resizing
     AnchorMap m_anchor_map;        // anchor lookup helper
-    RefMap m_ref_map;              // ref lookup helper
-    KnownKeys m_known_keys;        // key map, used to merge keys within a map
-    vec<evt_size> m_parents;       // parents in a call stack
+    Keymaps   m_keymaps;           // stacked maps of known keys
+    vec<evt_size> m_parents;       // parents in a call stack: needed to detect cyclic refs
     vec<evt_size> m_siblings;      // memoization of siblings
-    vec<evt_size> m_mapw_scratch;  // map-writer scratch size
-    Buffers *m_subject;
+    vec<evt_size> m_rrefsz;        // memoization of cumulative RREF sizes
+    ResolveParams m_params;
     ResolveOptions m_opts;
     evt_size m_sz_limit;           // size limit computed from options
-    evt_size m_newsz;              // current logical size (ie counting contents of RREF entries)
-    evt_size m_wpos;               // write-position: including region added after ESTR
-    // map-writer helper members
-    evt_size m_mapw_beg;           // map range begin
-    evt_size m_mapw_end;           // map range end
-    evt_size m_mapw_count;         // current write count into map range (0 means writing at m_mapw_beg)
-    evt_size m_mapw_posref;        // position where RREF should be inserted
-    RYML_WITH_ASSERT_(
-    // helpers for asserting non-recursive calls:
-    bool     m_guard_resolving;
-    bool     m_guard_merging;
-    bool     m_guard_keymap;
-    )
+    bool m_resize;                 // can we resize the output buffer?
 
-private: // mapw: map-writing helpers to merge keys
+private: // copy utils (the workhorses)
 
-    void mapw_reset_(evt_size map);
-    void resolve_map_merge_remove_unselected_orig_member_(evt_size id);
-    void mapw_cpkeyval_original_(evt_size id, bool is_last_entry);
-    void mapw_cpkeyval_mergedin_(evt_size id, bool is_last_entry);
-    void mapw_update_oldpos_original_(evt_size beg, evt_size end, evt_size shift);
-    void mapw_update_oldpos_mergedin_(evt_size beg, evt_size end, evt_size shift);
-    void mapw_update_anchor_rrefs_(evt_size beg, evt_size end, evt_size shift);
-    evt_size mapw_cpdata_(evt_bits const* C4_RESTRICT data, evt_size sz, evt_size beg, evt_size end, bool is_last_entry);
+    void copy_range_(evt_size beg, evt_size end);
+    void copy_mem_(cevtbuf const& mem, evt_size beg, evt_size end);
+    void copy_evt_(evt_size pos);
+    void copy_evt_adapt_(evt_size pos, evt_size refpos);
+    void copy_ex2_adapt_(evt_size pos, evt_size refpos);
+    void write_rref_(evt_size beg, evt_size end);
+    void send_anchor_container_bulk_(AnchorData_ const* anch);
+    void send_anchor_data_(AnchorData_ const* anch, evt_size pos, evt_size start);
+    void send_anchor_data_ann_(evt_size pos, evt_size start, evt_size beg);
 
 private:
 
-    void resolve_(Buffers *evts_, ResolveOptions const& opts_, ResolveParams const& params);
-    void resolve_range_stream_(evt_size beg, evt_size end, evt_bits stopbits);
-    C4_NODISCARD evt_size resolve_range_(evt_size beg, evt_size end, evt_bits stopbits);
-    void reset_(Buffers evts_, ResolveOptions const& opts_, ResolveParams const& params);
+    void send_keyval_(evt_size id, evt_bits mask);
+
+private:
+
+    void resolve_();
+    void send_stream_();
+    C4_NODISCARD evt_size send_range_(evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask, bool send_shell);
+    void send_range_from_alia_(evt_size posref, evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask);
+    void reset_(ConstBuffers const& evts_, evtbuf evts_out_, ResolveOptions const& opts_, ResolveParams const& params);
     void reset_siblings_range_(evt_size beg, evt_size end);
     bool gather_anchors_and_check_has_refs_();
     void clear_anchors_(evt_size beg, evt_size end);
+
+    keymap_id push_keymap_();
+    void pop_keymap_(keymap_id id);
 
     C4_NODISCARD evt_size next_sibling_memoized_(evt_size pos);
     C4_NODISCARD evt_size next_sibling_memoized_fill_(evt_size pos);
@@ -122,52 +127,50 @@ private:
     C4_NODISCARD evt_size matching_close_memoized_fill_(evt_size pos);
     C4_NODISCARD bool is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT;
     C4_NODISCARD Range_ elm_range_(evt_size keyval);
-    C4_NODISCARD Range_ elm_range_scratch_(evt_size keyval);
     C4_NODISCARD Range_ keyval_range_(evt_size keyval, evt_bits mask_anchtag);
-    C4_NODISCARD Range_ keyval_range_scratch_(evt_size keyval, evt_bits mask_anchtag);
     C4_NODISCARD Range_ keyval_range_val_(evt_size keyval);
 
-    C4_NODISCARD evt_size descend_(evt_size pos);
-    C4_NODISCARD evt_size resolve_children_seq_recur_(evt_size pos);
-    C4_NODISCARD evt_size resolve_children_map_recur_(evt_size pos);
-    C4_NODISCARD evt_size resolve_children_map_norecur_(evt_size parent);
-    C4_NODISCARD evt_size resolve_map_repeat_(evt_size parent);
-    C4_NODISCARD bool requires_merge_(evt_size map);
+    C4_NODISCARD evt_size descend_(evt_size pos, evt_bits mask, bool send_shell);
+    C4_NODISCARD evt_size send_map_(evt_size map, evt_bits mask, bool send_shell);
+    C4_NODISCARD evt_size send_map_repeat_(evt_size map, evt_bits mask, bool send_shell);
+    C4_NODISCARD evt_size send_map_merge_(evt_size map, keymap_id keymap, evt_bits mask, bool send_shell);
     C4_NODISCARD bool has_merge_elms_(evt_size map);
-    C4_NODISCARD evt_size resolve_map_merge_(evt_size map, Range_ &newelms);
+    C4_NODISCARD bool requires_merge_(evt_size map, keymap_id *id);
     void add_anchor_(evt_size pos);
-    void add_ref_(evt_size pos);
-    void rem_ref_(evt_size pos);
-    void resolve_alia_(evt_size pos);
-    C4_NODISCARD AnchorData * lookup_anchor_(evt_size pos) const;
-    C4_NODISCARD evt_size count_extra(evt_size beg, evt_size end) const noexcept;
-    void set_noref_(evt_size pos);
-    void replace_with_ref_(evt_size pos, evt_size beg, evt_size end);
-    C4_NODISCARD bool set_rref_(evt_size pos, evt_size beg, evt_size end);
-    void clear_str_(evt_size pos);
-    void clear_str2_(evt_size pos);
-    void clear_range_(evt_size beg, evt_size end) noexcept;
-    C4_NODISCARD evt_size extend_left_to_anchtag_(evt_bits const* evt, evt_size pos, evt_bits mask_anchtag) const;
-    void maybe_clear_anchtag_(evt_size pos);
-    AnchorData* get_anchor_data_(evt_size pos, csubstr anchor);
-    void update_anchor_pos_(evt_size oldpos, evt_size newpos);
-    void update_rref_pos_(csubstr anch, evt_size shift, evt_size beg, evt_size end);
-    void rem_anchor_from_map_(evt_size origpos);
-    void rem_anchor_from_map_(evt_size origpos, csubstr anchor);
+    C4_NODISCARD evt_size send_alia_resolved_(evt_size pos);
+    C4_NODISCARD evt_size send_anchor_elm_(evt_size pos, evt_bits mask);
+    C4_NODISCARD bool has_anchors_(evt_size beg, evt_size end) const noexcept;
+    C4_NODISCARD AnchorData_ * lookup_anchor_(evt_size pos) const;
+    C4_NODISCARD evt_size extend_left_to_anchtag_(evt_size pos, evt_bits mask_anchtag) const;
+    AnchorData_ const* find_anchor_data_(evt_size pos, csubstr anchor) const;
+    bool is_vanilla_anchor_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos) const;
     bool is_merge_elm_(evt_size pos, csubstr key) const;
     bool is_any_merge_elm_alia_missing_(evt_size pos) const;
-    void handle_merge_elm_(evt_size child);
-    void merge_map_single_(evt_size pos);
-    void merge_map_multiple_(evt_size pos);
-    void apply_merge_ref_(evt_size pos);
-    void maybe_update_known_key_(evt_size oldpos, evt_size newpos);
-    void add_known_key_and_maybe_mark_anchors_(evt_size key, uint32_t status);
-    void add_to_known_keys_(evt_size beg, evt_size end, uint32_t status);
-    void add_to_known_keys_(evt_size alia, uint32_t status);
-    bool has_nested_anchors_(evt_size key);
-    void copy_range_to_end_(evt_bits const* mem, evt_size beg, evt_size end);
-    bool grow_evts_to_add_(evt_size extra);
+    evt_size send_merge_elm_repeat_(evt_size child);
+    void send_merge_ref_repeat_(evt_size pos);
+    void add_merge_elm_to_known_keys_(keymap_id keymap, evt_size beg, evt_size end, key_status status);
+    void add_merge_elm_to_known_keys_(keymap_id keymap, evt_size alia, key_status status);
+
+    C4_NODISCARD evt_size skip_tag_or_anchor_(evt_size pos) const;
+
+public:
+
+    bool dst_resize_(evt_size cap);
+    C4_ALWAYS_INLINE bool dst_grow_(evt_size extra)
+    {
+        const evt_size newcap = dst.len + 1 + extra; // add 1 for the sentinel
+        return (newcap <= dst.cap) ? true : dst_resize_(newcap);
+    }
+
+public:
+
+    C4_ALWAYS_INLINE bool rrefsz_resize_(evt_size cap);
+    // extend and keep rref size
+    C4_ALWAYS_INLINE void rrefsz_xtkeep_(evt_size num);
+    // extend and add to rref size
+    C4_ALWAYS_INLINE void rrefsz_xtrref_(evt_size refbeg, evt_size refend);
+    C4_ALWAYS_INLINE void rrefsz_check_(evt_size rrefsz) const;
 
     /** @endcond */
 
@@ -175,16 +178,15 @@ private:
 
 /** @} */
 
+
+//-----------------------------------------------------------------------------
+// helpers for the stable map
+
 /** @cond dev */
 // extract pos to be used in the stable sort
-C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData const& val) noexcept
+C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData_ const& val) noexcept
 {
     return val.visit_count;
-}
-// extract pos to be used in the stable sort
-C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::RefData const& val) noexcept
-{
-    return static_cast<id_type>(val.pos);
 }
 /** @endcond */
 
