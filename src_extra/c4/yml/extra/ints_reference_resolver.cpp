@@ -357,9 +357,12 @@ auto ReferenceResolver::find_anchor_data_(evt_size pos, csubstr anchor) const ->
             return &kv.val;
         }
     }
+    // we can't reach this because it can only be
+    // called for anchors that were added before.
+    // but we still assert this understanding:
     rymlassertb_(false); // LCOV_EXCL_LINE
-    C4_NEVER_REACH(); // we can't reach this because it can only be
-                      // called for anchors that were added before
+    C4_NEVER_REACH(); // LCOV_EXCL_LINE
+
 }
 
 bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
@@ -369,9 +372,11 @@ bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
     AnchorData_ const *anch = find_anchor_data_(pos, getstr(pos));
     if C4_LIKELY (!!anch)
         return ! is_merge_elm_(anch->rng.beg);
+    // we can't reach this because it can only be
+    // called for anchors that were added before.
+    // but we still assert this understanding:
     rymlassertb_(false); // LCOV_EXCL_LINE
-    C4_NEVER_REACH(); // we can't reach this because it can only be
-                      // called for anchors that were added before
+    C4_NEVER_REACH(); // LCOV_EXCL_LINE
 }
 C4_SUPPRESS_WARNING_MSVC_POP
 

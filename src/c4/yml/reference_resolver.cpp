@@ -257,7 +257,7 @@ bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
     if(!m_known_keys.requires_merge())
         return false;
     detail::KnownKeys::Entry const* first_badkey = m_known_keys.first_bad_key();
-    if C4_UNLIKELY (!first_badkey)
+    if C4_LIKELY (!first_badkey)
         return true;
     RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, node, "repeated keys. first={}", m_tree->key(static_cast<id_type>(first_badkey->id)));
 }
@@ -327,11 +327,11 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                 }
             }
         }
-        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !(selected->status & KNK::ORIGINAL) || done, m_tree, node);
         // maybe the selected key is mergedin?
         if( ! done)
         {
             _c4dbgpf("node[{}]: unqkey[{}/{}] selected={} after={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
+            RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, (selected->status & KNK::MERGEDIN), m_tree, node);
             check_size_limit_(sid);
             after = m_tree->duplicate(sid, node, after);
             grow_branch_size_mem_();
@@ -362,25 +362,6 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
     _c4dbgpf("node[{}]: merge finished.", node);
 }
 
-auto ReferenceResolver::anchor_data_(id_type node, bool val_anchor)
-    -> AnchorData*
-{
-    csubstr anchor = val_anchor ? m_tree->val_anchor(node) : m_tree->key_anchor(node);
-    auto rng = m_anchors.equal_range_mut(anchor);
-    RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, rng.hi > rng.lo, m_tree, node);
-    for(auto &kv : rng)
-    {
-        _c4dbgpf("anchor_data[{}]: anchor={} entry={}/{}: vcount={} entryanchor={}", node, anchor, &kv - rng.lo, rng.hi-rng.lo, kv.val.visit_count, kv.key);
-        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, kv.key == anchor, m_tree, node);
-        if(kv.val.node == node && kv.val.val_anchor == val_anchor)
-        {
-            _c4dbgpf("get_anchor_data[{}]: anchor={} entry={}/{}: got it!", node, anchor, &kv - rng.lo, rng.hi-rng.lo);
-            return &kv.val;
-        }
-    }
-    return nullptr; // LCOV_EXCL_LINE
-}
-
 void ReferenceResolver::remove_anchors_tree_only_(id_type node)
 {
     if(m_tree->has_val_anchor(node))
@@ -393,17 +374,18 @@ void ReferenceResolver::remove_anchors_tree_only_(id_type node)
 
 void ReferenceResolver::remove_anchors_(id_type node)
 {
-    if(m_tree->has_val_anchor(node))
+    NodeType ty = m_tree->type(node);
+    if(ty.has_val_anchor())
     {
-        AnchorData *ad = anchor_data_(node, /*val_anchor*/true);
-        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !!ad, m_tree, node);
-        ad->removed = true;
+        AnchorData const* anch = lookup_anchor_(node, node, m_tree->val_anchor(node));
+        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !!anch, m_tree, node);
+        anch->removed = true;
     }
-    if(m_tree->has_key_anchor(node))
+    if(ty.has_key_anchor())
     {
-        AnchorData *ad = anchor_data_(node, /*val_anchor*/false);
-        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !!ad, m_tree, node);
-        ad->removed = true;
+        AnchorData const* anch = lookup_anchor_(node, node, m_tree->key_anchor(node));
+        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, !!anch, m_tree, node);
+        anch->removed = true;
     }
     for(id_type ch = m_tree->first_child(node); ch != NONE; ch = m_tree->next_sibling(ch))
         remove_anchors_(ch);
