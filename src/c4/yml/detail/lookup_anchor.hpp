@@ -7,12 +7,15 @@
 #ifndef C4_YML_RESOLVE_OPTIONS_HPP_
 #include <c4/yml/resolve_options.hpp>
 #endif
+#ifndef C4_YML_DETAIL_DBGPRINT_HPP_
+#include "c4/yml/detail/dbgprint.hpp"
+#endif
 
 namespace c4 {
 namespace yml {
-
 namespace detail {
 /** @cond dev */
+
 // lookup for an anchor in an anchor map. This is extracted to a
 // function because the logic is made tricky by all the relevant
 // ResolveOptions .
@@ -22,6 +25,7 @@ typename AnchorMap::mapped_type const*
 lookup_anchor(AnchorMap const& anchors, id_type visit_count, csubstr ref, ResolveOptions const& opts)
 {
     auto r = anchors.equal_range(ref);
+    _c4dbgpf("lookup_anchor[{}]: #anchors={}", ref, r.hi-r.lo);
     RYML_ASSERT_BASIC_CB_(anchors.m_arr.m_callbacks, r.hi >= r.lo);
     id_type num_anchors = static_cast<id_type>(r.hi - r.lo);
     if C4_LIKELY (num_anchors == 1)
