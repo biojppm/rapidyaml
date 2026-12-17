@@ -15,7 +15,9 @@
 #ifndef C4_YML_DETAIL_PRINT_HPP_
 #include "c4/yml/detail/print.hpp"
 #endif
+#define rymlwithdbg_(...) __VA_ARGS__
 #else
+#define rymlwithdbg_(...)
 #define _c4dbg_tree(...)
 #define _c4dbg_node(...)
 #endif
@@ -191,27 +193,28 @@ void ReferenceResolver::insert_without_merge_(id_type node, id_type visit_count)
 bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
-    _c4dbgpf("requires_merge[{}]: ...", node);
+    _c4dbgpf("reqmerge[{}]: ...", node);
     if(!m_opts.merge_always() && !has_merge_elms_(node))
     {
-        _c4dbgpf("requires_merge[{}]: no need.", node);
+        _c4dbgpf("reqmerge[{}]: no need.", node);
         return false;
     }
-    _c4dbgpf("requires_merge[{}]: indeed! building knownkeys", node);
+    rymlwithdbg_(id_type nch = m_tree->num_children(node), chcount = 0;)
+    _c4dbgpf("reqmerge[{}]: keymap needed. #children={} treesz={}", node, nch, m_tree->size());
     m_known_keys.start_adding();
-    for(id_type ch = m_tree->first_child(node); ch != NONE; )
+    for(id_type ch = m_tree->first_child(node); ch != NONE; rymlwithdbg_(++chcount))
     {
-        _c4dbgpf("requires_merge[{}]: ch={}. vcount={}", node, ch, visit_count);
+        _c4dbgpf("reqmerge[{}]: ch={} #={}/{}. vcount={}. #entries={}, key={}", node, ch, chcount, nch, visit_count, m_known_keys.m_known_keys.m_arr.m_size, prs_(m_tree->key(ch)));
         if(!is_merge_elm_(ch))
         {
-            _c4dbgpf("requires_merge[{}]: ch={}. vcount={} is a vanilla key={}", node, ch, visit_count, prs_(m_tree->key(ch)));
+            _c4dbgpf("reqmerge[{}]: ch={} #={}/{}. vcount={} is a vanilla key={}", node, ch, chcount, nch, visit_count, prs_(m_tree->key(ch)));
             m_known_keys.add(m_tree->key(ch), ch, detail::KnownKeys::ORIGINAL);
             visit_count += branch_size_(ch);
             ch = m_tree->next_sibling(ch);
         }
         else
         {
-            _c4dbgpf("requires_merge[{}]: ch={}. vcount={} is mergeelm!", node, ch, visit_count);
+            _c4dbgpf("reqmerge[{}]: ch={} #={}/{}. vcount={} is mergeelm!", node, ch, chcount, nch, visit_count);
             NodeType ty = m_tree->type(ch);
             bool has_all_anchors = true;
             if(ty.has_val()) // it's a merge node `<<: *a`
@@ -253,9 +256,15 @@ bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
             }
         }
     }
+    _c4dbgpf("reqmerge[{}]: map complete. #children={} #entries={}", node, nch, m_known_keys.m_known_keys.m_arr.m_size);
     m_known_keys.adding_is_complete();
+    _c4dbgpf("reqmerge[{}]: map complete. #children={} #entries={} -> unique={}", node, nch, m_known_keys.m_known_keys.m_arr.m_size, m_known_keys.m_unique_keys.m_size);
     if(!m_known_keys.requires_merge())
+    {
+        _c4dbgpf("reqmerge[{}]: not required", node);
         return false;
+    }
+    _c4dbgpf("reqmerge[{}]: required!", node);
     detail::KnownKeys::Entry const* first_badkey = m_known_keys.first_bad_key();
     if C4_LIKELY (!first_badkey)
         return true;
@@ -276,7 +285,7 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
     if(!requires_merge_(node, visit_count))
         return;
-    _c4dbgpf("node[{}]: merging keys...", node);
+    _c4dbgpf("merge[{}]: merging keys...", node);
     using KNK = detail::KnownKeys;
     KNK::KnownKeyRange_ rng;
     id_type after = NONE; // keep track where to insert nodes
@@ -287,14 +296,14 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
         id_type sid = static_cast<id_type>(selected->id);
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, selected != nullptr, m_tree, node);
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, rng.hi > rng.lo, m_tree, node);
-        _c4dbgpf("node[{}]: unqkey[{}/{}] selected.id={} {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, prs_(rng.lo->key));
+        _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} #candidates={} {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, rng.hi-rng.lo, prs_(rng.lo->key));
         bool done = false;
         for(auto const& kv : rng)
         {
-            _c4dbgpf("node[{}]: unqkey[{}/{}] selected.id={} candidate.id={}", node, i, m_known_keys.m_unique_keys.m_size, sid, kv.val.id);
             if(kv.val.status & KNK::ORIGINAL)
             {
-                id_type dst = static_cast<id_type>(kv.val.id);
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. ORIGINAL", node, i, m_known_keys.m_unique_keys.m_size, sid, kv.val.id, &kv-rng.lo, rng.hi-rng.lo);
+                const id_type dst = static_cast<id_type>(kv.val.id);
                 RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, node == m_tree->parent(dst), m_tree, node);
                 if(&kv.val != selected)
                 {
@@ -302,7 +311,7 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                     {
                         if(selected->status & KNK::ORIGINAL)
                         {
-                            _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} is original. dst={}", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
+                            _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} is original. dst={}", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
                             m_tree->move(sid, m_tree->prev_sibling(dst));
                             has_nodes_to_remove = true; // remove later
                             after = dst;
@@ -310,13 +319,13 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                         }
                         else
                         {
-                            _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} is merged-in. dst={}", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
+                            _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} is merged-in. dst={}", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
                             has_nodes_to_remove = true; // remove later
                         }
                     }
                     else // !selected and !done
                     {
-                        _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} remove {} (later).", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
+                        _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} remove {} (later).", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
                         has_nodes_to_remove = true; // remove later
                     }
                 }
@@ -326,18 +335,21 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                     after = sid;
                 }
             }
+            rymlwithdbg_(else {
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. MERGEDIN", node, i, m_known_keys.m_unique_keys.m_size, sid, kv.val.id, &kv-rng.lo, rng.hi-rng.lo);
+            })
         }
         // maybe the selected key is mergedin?
         if( ! done)
         {
-            _c4dbgpf("node[{}]: unqkey[{}/{}] selected={} after={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
+            _c4dbgpf("merge[{}]: unqkey[{}/{}] selected={} after={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
             RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, (selected->status & KNK::MERGEDIN), m_tree, node);
             check_size_limit_(sid);
             after = m_tree->duplicate(sid, node, after);
             grow_branch_size_mem_();
-            _c4dbgpf("node[{}]: unqkey[{}/{}] selected={} created_dup={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
+            _c4dbgpf("merge[{}]: unqkey[{}/{}] selected={} created_dup={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
             // don't duplicate anchors!
-            if(!m_opts.clear_anchors())
+            if( ! m_opts.clear_anchors())
                 remove_anchors_tree_only_(after);
         }
     }
@@ -349,17 +361,18 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
             KNK::Entry const* selected = m_known_keys.select(i, &rng);
             for(auto const& kv : rng)
             {
-                _c4dbgpf("node[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i, m_known_keys.m_unique_keys.m_size, kv.val.id, prs_(kv.key));
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i,
+                         m_known_keys.m_unique_keys.m_size, kv.val.id, prs_(kv.key));
                 if((kv.val.status & KNK::ORIGINAL) && (&kv.val != selected))
                 {
                     id_type dst = static_cast<id_type>(kv.val.id);
-                    _c4dbgpf("node[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, kv.val.id);
+                    _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, kv.val.id);
                     remove_(dst);
                 }
             }
         }
     }
-    _c4dbgpf("node[{}]: merge finished.", node);
+    _c4dbgpf("merge[{}]: merge finished.", node);
 }
 
 void ReferenceResolver::remove_anchors_tree_only_(id_type node)
