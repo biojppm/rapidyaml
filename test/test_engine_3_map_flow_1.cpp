@@ -800,6 +800,128 @@ ENGINE_TEST(SeqKeyFlow,
 }
 
 
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST(github739_comment_0_0,
+            "{a: 1 # comment\n"
+            ",b: 2}"
+            ,
+            "{\n  a: 1,\n  b: 2\n}\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL :a\n"
+            "=VAL :1\n"
+            "=VAL :b\n"
+            "=VAL :2\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_flow(multiline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+#if defined(RYML_WITH_TAB_TOKENS)
+ENGINE_TEST(github739_comment_0_1,
+            "{a: 1\t# comment\n"
+            ",b: 2}"
+            ,
+            "{\n  a: 1,\n  b: 2\n}\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL :a\n"
+            "=VAL :1\n"
+            "=VAL :b\n"
+            "=VAL :2\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_flow(multiline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+#endif
+ENGINE_TEST(github739_comment_1,
+            "{a: 1#not comment\n"
+            ",b: 2}"
+            ,
+            "{\n  a: 1#not comment,\n  b: 2\n}\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL :a\n"
+            "=VAL :1#not comment\n"
+            "=VAL :b\n"
+            "=VAL :2\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1#not comment"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_flow(multiline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github739_comment_2,
+            "{a: # comment\n"
+            "\n1"
+            ",b: 2}"
+            ,
+            "{\n  a: 1,\n  b: 2\n}\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP {}\n"
+            "=VAL :a\n"
+            "=VAL :1\n"
+            "=VAL :b\n"
+            "=VAL :2\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_flow());
+    ___(ps.set_key_scalar_plain("a"));
+    ___(ps.set_val_scalar_plain("1"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("b"));
+    ___(ps.set_val_scalar_plain("2"));
+    ___(ps.end_map_flow(multiline));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 
 //-----------------------------------------------------------------------------
 
