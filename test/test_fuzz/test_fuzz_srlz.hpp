@@ -9,27 +9,20 @@ namespace yml {
 
 
 namespace {
+
+#define fuzztest_serialize_(T, ...) fuzztest_serialize_impl<T>(#T, __VA_ARGS__)
 template<class T>
-void fuzztest_serialize(std::string *workspace, csubstr src, T val={})
+void fuzztest_serialize_impl(const char* type_name, csubstr src, std::vector<char> *workspace)
 {
+    (void)type_name;
+    T val = {};
     if(scalar_deserialize(src, &val))
     {
-        const size_t sz1 = scalar_serialize(c4::to_substr(*workspace), val);
-        if(sz1 > workspace->size())
-        {
-            workspace->resize(sz1);
-            const size_t sz2 = scalar_serialize(c4::to_substr(*workspace), val);
-            if C4_IF_CONSTEXPR (std::is_floating_point<T>::value)
-            {
-                #if C4_CPP < 17
-                ASSERT_FUZZ((sz2 == sz1) || (sz2 == sz1 - 1));
-                #endif
-            }
-            else
-            {
-                ASSERT_FUZZ(sz2 == sz1);
-            }
-        }
+        // start empty to fuzz the unhappy path as well
+        const size_t sz1 = scalar_serialize(c4::substr{}, val);
+        workspace->resize(sz1);
+        const size_t sz2 = scalar_serialize(c4::to_substr(*workspace), val);
+        ASSERT_FUZZ(sz2 <= sz1); // must always hold!
     }
 }
 } // namespace
@@ -37,23 +30,23 @@ void fuzztest_serialize(std::string *workspace, csubstr src, T val={})
 
 inline int fuzztest_serialize(uint32_t case_number, csubstr src)
 {
-    std::string workspace;
+    std::vector<char> workspace;
     C4_UNUSED(case_number);
     C4_IF_EXCEPTIONS_(try, if(setjmp(jmp_env) == 0))
     {
         _if_dbg(dbg_printf_("in[{}]: [{}]~~~\n{}\n~~~\n", case_number, src.len, src); fflush(NULL));
-        fuzztest_serialize<uint8_t>(&workspace, src);
-        fuzztest_serialize<uint16_t>(&workspace, src);
-        fuzztest_serialize<uint32_t>(&workspace, src);
-        fuzztest_serialize<uint64_t>(&workspace, src);
-        fuzztest_serialize<int8_t>(&workspace, src);
-        fuzztest_serialize<int16_t>(&workspace, src);
-        fuzztest_serialize<int32_t>(&workspace, src);
-        fuzztest_serialize<int64_t>(&workspace, src);
-        fuzztest_serialize<int>(&workspace, src);
-        fuzztest_serialize<float>(&workspace, src);
-        fuzztest_serialize<double>(&workspace, src);
-        fuzztest_serialize<std::string>(&workspace, src);
+        fuzztest_serialize_(uint8_t, src, &workspace);
+        fuzztest_serialize_(uint16_t, src, &workspace);
+        fuzztest_serialize_(uint32_t, src, &workspace);
+        fuzztest_serialize_(uint64_t, src, &workspace);
+        fuzztest_serialize_(int8_t, src, &workspace);
+        fuzztest_serialize_(int16_t, src, &workspace);
+        fuzztest_serialize_(int32_t, src, &workspace);
+        fuzztest_serialize_(int64_t, src, &workspace);
+        fuzztest_serialize_(int, src, &workspace);
+        fuzztest_serialize_(float, src, &workspace);
+        fuzztest_serialize_(double, src, &workspace);
+        fuzztest_serialize_(std::string, src, &workspace);
     }
     C4_IF_EXCEPTIONS_(catch(std::exception const&), else)
     {

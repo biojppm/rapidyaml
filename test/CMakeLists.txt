@@ -553,6 +553,7 @@ if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
                 test_fuzz/test_fuzz_${name}.cpp
                 test_fuzz/test_fuzz_${hdr}.hpp
                 test_fuzz/test_fuzz_common.hpp
+                test_fuzz/test_fuzz_common.cpp
             LIBS ryml-_testmain c4fs
         )
         add_dependencies(ryml-test-build ryml-test-fuzz-${name})
@@ -579,6 +580,7 @@ if(RYML_FUZZ_TEST OR RYML_FUZZ_DRIVERS)
                 SRC test_fuzz/test_fuzz_${name}.cpp
                     test_fuzz/test_fuzz_${hdr}.hpp
                     test_fuzz/test_fuzz_common.hpp
+                    test_fuzz/test_fuzz_common.cpp
             )
             if(NOT TARGET ryml-fuzz-drivers-build)
                 add_custom_target(ryml-fuzz-drivers-build)

@@ -1,6 +1,6 @@
 #pragma once
-#ifndef TEST_FUZZ_COMMON_H
-#define TEST_FUZZ_COMMON_H
+#ifndef TEST_FUZZ_COMMON_HPP_
+#define TEST_FUZZ_COMMON_HPP_
 
 #ifdef RYML_SINGLE_HEADER
 #include <ryml_all.hpp>
@@ -13,25 +13,27 @@
 #include <c4/yml/parse_engine.def.hpp>
 #include <c4/yml/writer_buf.hpp>
 #include <c4/yml/resolve_options.hpp>
+#ifdef RYML_DBG
+#include <c4/yml/detail/dbgprint.hpp>
 #endif
-#include <testsuite/testsuite_events.hpp>
-#include <cstdio>
+#endif
 
+#include <cstdio>
 #ifdef C4_EXCEPTIONS
 #include <stdexcept>
 #else
 #include <csetjmp>
-std::jmp_buf jmp_env = {};
-c4::csubstr jmp_msg = {};
+extern std::jmp_buf jmp_env;
+extern c4::csubstr jmp_msg;
 #endif
 
 
 #ifdef RYML_DBG
 #define _if_dbg(...) __VA_ARGS__
-bool report_errors = true;
+inline bool& report_errors() { static bool enabled = true; return enabled; }
 #else
 #define _if_dbg(...)
-bool report_errors = false;
+inline bool& report_errors() { static bool enabled = false; return enabled; }
 #endif
 
 #define ASSERT_FUZZ(cond)                               \
@@ -43,55 +45,12 @@ bool report_errors = false;
     }
 
 // watchout: VS2022 requires C4_NORETURN to come before inline
-[[noreturn]] void throwerr(c4::csubstr msg)
-{
-    C4_IF_EXCEPTIONS(
-        throw std::runtime_error({msg.str, msg.len});
-        ,
-        jmp_msg.assign(msg.str, msg.len);
-        std::longjmp(jmp_env, 1);
-        );
-    C4_UNREACHABLE_AFTER_ERR();
-}
+[[noreturn]] void throwerr(c4::csubstr msg);
 
-void dump2stderr(c4::csubstr s)
-{
-    if(s.len)
-    {
-        (void)fwrite(s.str, 1, s.len, stderr);
-        (void)fflush(stderr);
-    }
-}
+void dump2stderr(c4::csubstr s);
 
-inline c4::yml::Callbacks create_custom_callbacks()
-{
-    c4::set_error_flags(c4::ON_ERROR_CALLBACK);
-    c4::set_error_callback([](const char *msg, size_t msg_len){
-        throwerr(c4::csubstr{msg, msg_len});
-    });
-    return c4::yml::Callbacks{}
-        .set_allocate([](size_t len, void* , void *){
-            return malloc(len);
-        })
-        .set_free([](void* mem, size_t, void *){
-            free(mem);
-        })
-        .set_error_basic([](c4::csubstr msg, c4::yml::ErrorDataBasic const& errdata, void *){
-            if(report_errors)
-                c4::yml::err_basic_format(dump2stderr, msg, errdata);
-            throwerr(msg);
-        })
-        .set_error_parse([](c4::csubstr msg, c4::yml::ErrorDataParse const& errdata, void *){
-            if(report_errors)
-                c4::yml::err_parse_format(dump2stderr, msg, errdata);
-            throwerr(msg);
-        })
-        .set_error_visit([](c4::csubstr msg, c4::yml::ErrorDataVisit const& errdata, void *){
-            if(report_errors)
-                c4::yml::err_visit_format(dump2stderr, msg, errdata);
-            throwerr(msg);
-        });
-}
+c4::yml::Callbacks create_custom_callbacks();
+
 
 namespace c4 {
 namespace yml {
@@ -99,4 +58,4 @@ namespace yml {
 } // namespace yml
 } // namespace c4
 
-#endif /* TEST_FUZZ_COMMON_H */
+#endif /* TEST_FUZZ_COMMON_HPP_ */
