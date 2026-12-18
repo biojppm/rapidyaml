@@ -1218,6 +1218,15 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_map_flow(ScannedScalar *C4_RE
                 }
             }
             break;
+        case '#':
+            RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, offs > 0, m_evt_handler->m_curr->pos);
+            if(offs > 0)
+            {
+                char prev = s.str[offs-1];
+                if(prev == ' ' RYML_WITH_TAB_TOKENS_( || prev == '\t'))
+                    goto ended_scalar;
+            }
+            break;
         case '{':
         case '[':
             goto errchar;
