@@ -38,8 +38,9 @@ struct KnownKeys
         status_bits status;
     };
 
-    using KnownKeysMap = small_map<csubstr, Entry, RYML_KNOWN_KEYS_SSO_SIZE, /*stable*/true>;
     using UniqueKeys = stack<csubstr>;
+    using KnownKeysMap = small_map<csubstr, Entry, RYML_KNOWN_KEYS_SSO_SIZE, /*stable*/true>;
+    using KeyEntry = KnownKeysMap::value_type;
 
 public:
 
@@ -49,6 +50,7 @@ public:
     ResolveOptions m_opts;
 
     using KnownKeyRange_ = KnownKeysMap::const_range_type;
+    using KnownKeyIdRange_ = small_map_range<id_type>;
 
 public:
 
@@ -95,8 +97,12 @@ public:
         return m_unique_keys.size();
     }
 
-    Entry const* select(id_type unique_key, KnownKeyRange_ *rng=nullptr) const RYML_NOEXCEPT;
-    Entry const* select(csubstr key, KnownKeyRange_ *rng=nullptr) const RYML_NOEXCEPT;
+public:
+
+    id_type select(id_type unique_key, KnownKeyIdRange_ *rng=nullptr) const RYML_NOEXCEPT;
+    id_type select(csubstr key, KnownKeyIdRange_ *rng=nullptr) const RYML_NOEXCEPT;
+
+    KeyEntry const& kv(id_type id) const RYML_NOEXCEPT { return m_known_keys.m_arr[id]; }
 };
 
 

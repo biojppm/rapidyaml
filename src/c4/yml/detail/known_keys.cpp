@@ -7,8 +7,12 @@ namespace yml {
 namespace detail {
 
 namespace {
+using KnownKeyRange_ = KnownKeys::KnownKeyRange_;
+using KeyEntry = KnownKeys::KeyEntry;
+using count_type = KnownKeys::count_type;
+
 #if RYML_USE_ASSERT
-bool check_rng_(KnownKeys const& this_, KnownKeys::KnownKeyRange_ r)
+bool check_rng_(KnownKeys const& this_, KnownKeyRange_ r)
 {
     C4_SUPPRESS_WARNING_GCC_WITH_PUSH("-Wuseless-cast")
     #define ryml_docheck_(cond) RYML_ASSERT_BASIC_(cond); if(!(cond)) return false
@@ -18,9 +22,9 @@ bool check_rng_(KnownKeys const& this_, KnownKeys::KnownKeyRange_ r)
     ryml_docheck_(r.hi >= this_.m_known_keys.m_arr.begin());
     ryml_docheck_(r.lo <= this_.m_known_keys.m_arr.end());
     ryml_docheck_(r.hi <= this_.m_known_keys.m_arr.end());
-    KnownKeys::count_type num = static_cast<KnownKeys::count_type>(r.hi - r.lo);
+    count_type num = static_cast<count_type>(r.hi - r.lo);
     ryml_docheck_(num);
-    KnownKeys::count_type count = 0;
+    count_type count = 0;
     bool several = num > 1;
     auto const* prev = r.lo;
     for(auto const& kv : r)
@@ -39,11 +43,18 @@ bool check_rng_(KnownKeys const& this_, KnownKeys::KnownKeyRange_ r)
     #undef ryml_docheck_
     C4_SUPPRESS_WARNING_GCC_POP
 }
+bool check_rng_(KnownKeys const& this_)
+{
+    for(auto const& kv : this_.m_unique_keys)
+        if(!check_rng_(this_, this_.m_known_keys.equal_range(kv)))
+            return false; // LCOV_EXCL_LINE
+    return true;
+}
 #endif // RYML_USE_ASSERT
 
-KnownKeys::Entry const* select_prio_(
-    KnownKeys::Entry const* orig,
-    KnownKeys::Entry const* rest,
+KeyEntry const* select_prio_(
+    KeyEntry const* orig,
+    KeyEntry const* rest,
     ResolveOptions opts) RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(orig || rest);
@@ -58,22 +69,22 @@ KnownKeys::Entry const* select_prio_(
     }
     else if(rest && orig) // 2 candidates, same prio
     {
-        RYML_ASSERT_BASIC_(orig->count != rest->count);
+        RYML_ASSERT_BASIC_(orig->val.count != rest->val.count);
         if(opts.pick_last())
-            return orig->count > rest->count ? orig : rest;
+            return orig->val.count > rest->val.count ? orig : rest;
         else
-            return orig->count < rest->count ? orig : rest;
+            return orig->val.count < rest->val.count ? orig : rest;
     }
     return orig ? orig : rest;
 }
 
-KnownKeys::Entry const* select_earliest_(KnownKeys::KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
+KeyEntry const* select_earliest_(KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
 {
-    static_assert(std::is_same<KnownKeys::count_type,decltype(INT_MAX)>::value, "count_type vs INT_MAX");
-    KnownKeys::count_type minpos_rest = INT_MAX;
-    KnownKeys::count_type minpos_orig = INT_MAX;
-    KnownKeys::Entry const* which_rest = nullptr;
-    KnownKeys::Entry const* which_orig = nullptr;
+    static_assert(std::is_same<count_type,decltype(INT_MAX)>::value, "count_type vs INT_MAX");
+    count_type minpos_rest = INT_MAX;
+    count_type minpos_orig = INT_MAX;
+    KeyEntry const* which_rest = nullptr;
+    KeyEntry const* which_orig = nullptr;
     for(auto const& kv : r)
     {
         if(kv.val.status & KnownKeys::ORIGINAL)
@@ -81,7 +92,7 @@ KnownKeys::Entry const* select_earliest_(KnownKeys::KnownKeyRange_ r, ResolveOpt
             if(kv.val.count < minpos_orig)
             {
                 minpos_orig = kv.val.count;
-                which_orig = &kv.val;
+                which_orig = &kv;
             }
         }
         else
@@ -89,24 +100,24 @@ KnownKeys::Entry const* select_earliest_(KnownKeys::KnownKeyRange_ r, ResolveOpt
             if(kv.val.count < minpos_rest)
             {
                 minpos_rest = kv.val.count;
-                which_rest = &kv.val;
+                which_rest = &kv;
             }
         }
     }
     RYML_ASSERT_BASIC_(which_orig || which_rest);
-    RYML_ASSERT_BASIC_(!which_orig || which_orig >= &r.lo->val);
-    RYML_ASSERT_BASIC_(!which_orig || which_orig < &r.hi->val);
-    RYML_ASSERT_BASIC_(!which_rest || which_rest >= &r.lo->val);
-    RYML_ASSERT_BASIC_(!which_rest || which_rest < &r.hi->val);
+    RYML_ASSERT_BASIC_(!which_orig || which_orig >= r.lo);
+    RYML_ASSERT_BASIC_(!which_orig || which_orig < r.hi);
+    RYML_ASSERT_BASIC_(!which_rest || which_rest >= r.lo);
+    RYML_ASSERT_BASIC_(!which_rest || which_rest < r.hi);
     return select_prio_(which_orig, which_rest, opts);
 }
 
-KnownKeys::Entry const* select_latest_(KnownKeys::KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
+KeyEntry const* select_latest_(KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
 {
-    KnownKeys::count_type maxpos_rest = -1;
-    KnownKeys::count_type maxpos_orig = -1;
-    KnownKeys::Entry const* which_rest = nullptr;
-    KnownKeys::Entry const* which_orig = nullptr;
+    count_type maxpos_rest = -1;
+    count_type maxpos_orig = -1;
+    KeyEntry const* which_rest = nullptr;
+    KeyEntry const* which_orig = nullptr;
     for(auto const& kv : r)
     {
         if(kv.val.status & KnownKeys::ORIGINAL)
@@ -114,7 +125,7 @@ KnownKeys::Entry const* select_latest_(KnownKeys::KnownKeyRange_ r, ResolveOptio
             if(kv.val.count > maxpos_orig)
             {
                 maxpos_orig = kv.val.count;
-                which_orig = &kv.val;
+                which_orig = &kv;
             }
         }
         else
@@ -122,19 +133,19 @@ KnownKeys::Entry const* select_latest_(KnownKeys::KnownKeyRange_ r, ResolveOptio
             if(kv.val.count > maxpos_rest)
             {
                 maxpos_rest = kv.val.count;
-                which_rest = &kv.val;
+                which_rest = &kv;
             }
         }
     }
     RYML_ASSERT_BASIC_(which_orig || which_rest);
-    RYML_ASSERT_BASIC_(!which_orig || which_orig >= &r.lo->val);
-    RYML_ASSERT_BASIC_(!which_orig || which_orig < &r.hi->val);
-    RYML_ASSERT_BASIC_(!which_rest || which_rest >= &r.lo->val);
-    RYML_ASSERT_BASIC_(!which_rest || which_rest < &r.hi->val);
+    RYML_ASSERT_BASIC_(!which_orig || which_orig >= r.lo);
+    RYML_ASSERT_BASIC_(!which_orig || which_orig < r.hi);
+    RYML_ASSERT_BASIC_(!which_rest || which_rest >= r.lo);
+    RYML_ASSERT_BASIC_(!which_rest || which_rest < r.hi);
     return select_prio_(which_orig, which_rest, opts);
 }
 
-KnownKeys::Entry const* select_(KnownKeys::KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
+KeyEntry const* select_(KnownKeyRange_ r, ResolveOptions opts) RYML_NOEXCEPT
 {
     return opts.pick_last() ? select_latest_(r, opts) : select_earliest_(r, opts);
 }
@@ -158,20 +169,22 @@ void KnownKeys::add(csubstr key, id_type id, status_bits status) noexcept
 }
 
 
-auto KnownKeys::select(csubstr key, KnownKeyRange_ *out) const RYML_NOEXCEPT
-    -> Entry const*
+id_type KnownKeys::select(csubstr key, KnownKeyIdRange_ *out) const RYML_NOEXCEPT
 {
+    KeyEntry const* const ptr = &m_known_keys.m_arr[0];
     KnownKeyRange_ rng = m_known_keys.equal_range(key);
-    RYML_ASSERT_BASIC_(check_rng_(*this, rng));
-    Entry const* selected = select_(rng, m_opts);
+    RYML_ASSERT_BASIC_(rng.lo >= ptr);
+    KeyEntry const* selected = select_(rng, m_opts);
     if(out)
-        *out = rng;
-    return selected;
+    {
+        out->lo = static_cast<id_type>(rng.lo - ptr);
+        out->hi = static_cast<id_type>(rng.hi - ptr);
+    }
+    return selected ? static_cast<id_type>(selected - ptr) : NONE;
 }
 
 
-auto KnownKeys::select(id_type unique_key, KnownKeyRange_ *rng) const RYML_NOEXCEPT
-    -> Entry const*
+id_type KnownKeys::select(id_type unique_key, KnownKeyIdRange_ *rng) const RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(unique_key < m_unique_keys.size());
     csubstr key = m_unique_keys[unique_key];
@@ -217,6 +230,7 @@ void KnownKeys::adding_is_complete()
         unqcount += isnew;
     }
     m_unique_keys.resize(static_cast<id_type>(unqcount));
+    RYML_ASSERT_BASIC_(check_rng_(*this));
 }
 
 
