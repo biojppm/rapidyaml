@@ -287,29 +287,32 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
         return;
     _c4dbgpf("merge[{}]: merging keys...", node);
     using KNK = detail::KnownKeys;
-    KNK::KnownKeyRange_ rng;
+    KNK::KnownKeyIdRange_ rng;
     id_type after = NONE; // keep track where to insert nodes
     bool has_nodes_to_remove = false;
+    auto kv = [this](id_type entry){ return m_known_keys.kv(entry); };
     for(id_type i = 0; i < m_known_keys.m_unique_keys.m_size; ++i)
     {
-        KNK::Entry const* selected = m_known_keys.select(i, &rng);
-        id_type sid = static_cast<id_type>(selected->id);
-        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, selected != nullptr, m_tree, node);
+        id_type selected_entry = m_known_keys.select(i, &rng);
+        RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, selected_entry != NONE, m_tree, node);
+        id_type sid = static_cast<id_type>(kv(selected_entry).val.id);
         RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, rng.hi > rng.lo, m_tree, node);
-        _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} #candidates={} {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, rng.hi-rng.lo, prs_(rng.lo->key));
+        _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} #candidates={} {}",
+                 node, i, m_known_keys.m_unique_keys.m_size, selected_entry, rng.hi-rng.lo,
+                 prs_(kv(rng.lo).key));
         bool done = false;
-        for(auto const& kv : rng)
+        for(id_type r = rng.lo; r < rng.hi; ++r)
         {
-            if(kv.val.status & KNK::ORIGINAL)
+            if(kv(r).val.status & KNK::ORIGINAL)
             {
-                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. ORIGINAL", node, i, m_known_keys.m_unique_keys.m_size, sid, kv.val.id, &kv-rng.lo, rng.hi-rng.lo);
-                const id_type dst = static_cast<id_type>(kv.val.id);
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. ORIGINAL", node, i, m_known_keys.m_unique_keys.m_size, sid, r, r-rng.lo, rng.hi-rng.lo);
+                const id_type dst = static_cast<id_type>(kv(r).val.id);
                 RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, node == m_tree->parent(dst), m_tree, node);
-                if(&kv.val != selected)
+                if(r != selected_entry)
                 {
                     if( ! done)
                     {
-                        if(selected->status & KNK::ORIGINAL)
+                        if(kv(selected_entry).val.status & KNK::ORIGINAL)
                         {
                             _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} is original. dst={}", node, i, m_known_keys.m_unique_keys.m_size, sid, dst);
                             m_tree->move(sid, m_tree->prev_sibling(dst));
@@ -336,14 +339,14 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
                 }
             }
             rymlwithdbg_(else {
-                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. MERGEDIN", node, i, m_known_keys.m_unique_keys.m_size, sid, kv.val.id, &kv-rng.lo, rng.hi-rng.lo);
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] selected.id={} candidate.id={}[{}/{}]. MERGEDIN", node, i, m_known_keys.m_unique_keys.m_size, sid, kv(r).val.id, r-rng.lo, rng.hi-rng.lo);
             })
         }
         // maybe the selected key is mergedin?
         if( ! done)
         {
             _c4dbgpf("merge[{}]: unqkey[{}/{}] selected={} after={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
-            RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, (selected->status & KNK::MERGEDIN), m_tree, node);
+            RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, (kv(selected_entry).val.status & KNK::MERGEDIN), m_tree, node);
             check_size_limit_(sid);
             after = m_tree->duplicate(sid, node, after);
             grow_branch_size_mem_();
@@ -358,15 +361,14 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
     {
         for(id_type i = 0; i < m_known_keys.m_unique_keys.m_size; ++i)
         {
-            KNK::Entry const* selected = m_known_keys.select(i, &rng);
-            for(auto const& kv : rng)
+            id_type selected_entry = m_known_keys.select(i, &rng);
+            for(id_type r = rng.lo; r < rng.hi; ++r)
             {
-                _c4dbgpf("merge[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i,
-                         m_known_keys.m_unique_keys.m_size, kv.val.id, prs_(kv.key));
-                if((kv.val.status & KNK::ORIGINAL) && (&kv.val != selected))
+                _c4dbgpf("merge[{}]: unqkey[{}/{}] ... id={} remove? key={}", node, i, m_known_keys.m_unique_keys.m_size, kv(r).val.id, prs_(kv(r).key));
+                if((r != selected_entry) && (kv(r).val.status & KNK::ORIGINAL))
                 {
-                    id_type dst = static_cast<id_type>(kv.val.id);
-                    _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, selected->id, kv.val.id);
+                    id_type dst = static_cast<id_type>(kv(r).val.id);
+                    _c4dbgpf("merge[{}]: unqkey[{}/{}]: selected={} remove {}", node, i, m_known_keys.m_unique_keys.m_size, selected_entry, kv(r).val.id);
                     remove_(dst);
                 }
             }
