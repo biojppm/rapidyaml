@@ -33,6 +33,19 @@
 #endif
 
 
+#ifndef RYML_SWAR_MIN_LEN
+/// minimum length in bytes of a scalar for the emitter to test it one
+/// machine word at a time (8 bytes on 64-bit platforms, 4 on 32-bit
+/// ones) for the bytes that need a closer look, instead of one byte at
+/// a time. Used by scalar_style_query_squo() and by the writer of
+/// double-quoted scalars. Define it as an integer from 0 to SIZE_MAX.
+/// The writer is a template in the emitter headers, so define it the
+/// same way when building the library and in the code that includes
+/// them.
+#define RYML_SWAR_MIN_LEN (16)
+#endif
+
+
 #ifndef RYML_SMALL_MAP_LINEAR_THRESHOLD_DEFAULT
 /// default starting threshold at which a map lookup will revert from
 /// linear to binary search. a value of 0 will cause binary search

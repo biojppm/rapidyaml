@@ -7,6 +7,9 @@
 #ifndef C4_YML_SCALAR_CHARCONV_HPP_
 #include "c4/yml/scalar_charconv.hpp"
 #endif
+#ifndef C4_YML_DETAIL_SWAR_HPP_
+#include "c4/yml/detail/swar.hpp"
+#endif
 
 namespace c4 {
 namespace yml {
@@ -62,52 +65,126 @@ void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type il
 }
 
 
+// writes everything up to (excluding) s[i] which was not yet written,
+// then esc in place of the width bytes starting at s[i]. Returns the
+// position up to which s was written.
+template<class Emitter>
+C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_esc_(Emitter *em, csubstr s, size_t pos, size_t i, csubstr esc, size_t width=1u)
+{
+    RYML_ASSERT_BASIC_(pos <= i);
+    if(pos < i) // there is nothing to write when escapes follow each other
+        em->write_(s.range(pos, i));
+    em->write_(esc);
+    return i + width;
+}
+
+// not inlined: these characters are rare. Writes the character of
+// width bytes starting at s[i] as \xNN. This is used for the C0
+// controls and DEL (one byte), and for the C1 controls, whose second
+// UTF-8 byte is the code point.
+template<class Emitter>
+C4_NODISCARD C4_NO_INLINE size_t emit_scalar_dquo_hexesc_(Emitter *em, csubstr s, size_t pos, size_t i, size_t width)
+{
+    constexpr const char hexdigits[] = "0123456789abcdef";
+    const uint8_t cp = static_cast<uint8_t>(s.str[i + width - 1u]);
+    const char xesc[4] = {'\\', 'x', hexdigits[cp >> 4u], hexdigits[cp & 0xfu]};
+    return emit_scalar_dquo_esc_(em, s, pos, i, csubstr(xesc, sizeof(xesc)), width);
+}
+
+// whether s[i] may need an escape in a double-quoted scalar: '"',
+// '\\', the C0 controls except TAB, DEL, and the lead bytes of the
+// C1 controls (0xC2) and of U+FFFE and U+FFFF (0xEF)
+C4_ALWAYS_INLINE bool emit_scalar_dquo_needs_check_(uint8_t c) noexcept
+{
+    if C4_LIKELY(static_cast<uint8_t>(c - UINT8_C(0x20)) < UINT8_C(0x5f)) // printable ASCII
+        return c == '"' || c == '\\';
+    if(c >= UINT8_C(0x80))
+        return c == UINT8_C(0xc2) || c == UINT8_C(0xef);
+    return c != '\t';
+}
+
+// if s[i] starts a character which must be escaped in a double-quoted
+// scalar, writes everything before it which was not yet written, and
+// then the escape. Returns the position up to which s was written.
+//
+// YAML 1.2.2 section 5.1 requires the characters outside c-printable
+// to be escaped on output. These are the C0 controls except TAB, LF
+// and CR, DEL, the C1 controls except NEL, and U+FFFE and U+FFFF. LF
+// and CR are escaped as well, because they are line breaks.
+//
+// The bytes after the lead byte of an escaped character never need an
+// escape themselves, so the caller may go on with s[i+1].
+template<class Emitter>
+C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_char_(Emitter *em, csubstr s, size_t pos, size_t i)
+{
+    const uint8_t curr = static_cast<uint8_t>(s.str[i]);
+    if C4_LIKELY(!emit_scalar_dquo_needs_check_(curr))
+        return pos;
+    // the escapes picked by this switch all have 2 characters, which
+    // are faster to write than a variable number of them
+    const char *esc;
+    switch(curr)
+    {
+    case '"': esc = "\\\""; break;
+    case '\\': esc = "\\\\"; break;
+    case '\n': esc = "\\n"; break;
+    case '\r': esc = "\\r"; break;
+    case '\0': esc = "\\0"; break;
+    case '\a': esc = "\\a"; break;
+    case '\b': esc = "\\b"; break;
+    case '\v': esc = "\\v"; break;
+    case '\f': esc = "\\f"; break;
+    case UINT8_C(0x1b): esc = "\\e"; break;
+    case UINT8_C(0xc2): // the C1 controls are C2 80..C2 9F; NEL (C2 85) is printable
+        if(i + 1u < s.len)
+        {
+            const uint8_t next = static_cast<uint8_t>(s.str[i + 1u]);
+            if(next >= UINT8_C(0x80) && next <= UINT8_C(0x9f) && next != UINT8_C(0x85))
+                return emit_scalar_dquo_hexesc_(em, s, pos, i, 2u);
+        }
+        return pos;
+    case UINT8_C(0xef): // U+FFFE and U+FFFF are EF BF BE and EF BF BF
+        if(i + 2u >= s.len || s.str[i + 1u] != '\xbf')
+            return pos;
+        if(s.str[i + 2u] == '\xbe')
+            return emit_scalar_dquo_esc_(em, s, pos, i, "\\ufffe", 3u);
+        if(s.str[i + 2u] == '\xbf')
+            return emit_scalar_dquo_esc_(em, s, pos, i, "\\uffff", 3u);
+        return pos;
+    default: // the other C0 controls, and DEL
+        return emit_scalar_dquo_hexesc_(em, s, pos, i, 1u);
+    }
+    return emit_scalar_dquo_esc_(em, s, pos, i, csubstr(esc, 2u));
+}
+
 template<class Emitter>
 void emit_scalar_dquo_(Emitter *em, csubstr s)
 {
     size_t pos = 0; // tracks the last character that was already written
     em->write_('"');
-    for(size_t i = 0; i < s.len; ++i)
+    size_t i = 0;
+    // shorter scalars are checked faster one byte at a time
+    if(s.len >= swar_min_len_)
     {
-        const char curr = s.str[i];
-        switch(curr) // NOLINT
+        while(i + swar_size_ <= s.len)
         {
-        case '"':
-        case '\\':
-        {
-            csubstr sub = s.range(pos, i);
-            em->write_(sub);  // write everything up to (excluding) this char
-            em->write_('\\'); // write the escape
-            em->write_(curr); // write the char
-            pos = i+1;
-            break;
-        }
-        case '\n':
-        {
-            csubstr sub = s.range(pos, i);
-            em->write_(sub);   // write everything up to (excluding) this char
-            em->write_("\\n"); // write the escape
-            pos = i+1;
-            break;
-        }
-        case '\r':
-        {
-            csubstr sub = s.range(pos, i);
-            em->write_(sub);  // write everything up to (excluding) this char
-            em->write_("\\r"); // write the escaped char
-            pos = i+1;
-            break;
-        }
-        case '\b':
-        {
-            csubstr sub = s.range(pos, i);
-            em->write_(sub);  // write everything up to (excluding) this char
-            em->write_("\\b"); // write the escaped char
-            pos = i+1;
-            break;
-        }
+            // skip a whole word when none of its bytes may need an escape
+            swar_word mask = swar_dquo_mask_(s.str + i);
+            if C4_LIKELY(!mask)
+            {
+                i += swar_size_;
+                continue;
+            }
+            // otherwise check only the flagged bytes
+            do
+            {
+                pos = emit_scalar_dquo_char_(em, s, pos, i + swar_pop_first_(mask));
+            } while(mask);
+            i += swar_size_;
         }
     }
+    for( ; i < s.len; ++i)
+        pos = emit_scalar_dquo_char_(em, s, pos, i);
     // write remaining characters at the end of the string
     if(pos < s.len)
         em->write_(s.sub(pos));
