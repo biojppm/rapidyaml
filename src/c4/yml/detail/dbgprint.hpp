@@ -168,7 +168,7 @@ struct prs_
 inline C4_NO_INLINE size_t to_chars(substr buf, prs_ const& v)
 {
     csubstr s = v.subject;
-    if C4_LIKELY(s.str != nullptr)
+    if C4_LIKELY(s.str != nullptr || !s.len)
     {
         csubstr ellipsis = "";
         if(v.maxsize < s.len)

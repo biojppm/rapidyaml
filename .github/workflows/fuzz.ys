@@ -1,0 +1,73 @@
+!yamlscript/v0:
+
+:use common: :all
+:: workflow-setup()
+
+jobs:
+
+  fuzz:
+    :: setup-job('fuzz' 'fuzz') + runs-on-docker-c4core('24.04')
+    name: ${{matrix.bin}}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - {clang: 22, std: 17, bt: Release, tgt: srlz, bin: srlz}
+        - {clang: 22, std: 17, bt: Release, tgt: yaml, bin: yaml_tree}
+        - {clang: 22, std: 17, bt: Release, tgt: json, bin: json_tree}
+        - {clang: 22, std: 17, bt: Release, tgt: yaml, bin: yaml_ints_resize}
+        - {clang: 22, std: 17, bt: Release, tgt: json, bin: json_ints_resize}
+        - {clang: 22, std: 17, bt: Release, tgt: yaml, bin: yaml_ints_noresize}
+        - {clang: 22, std: 17, bt: Release, tgt: json, bin: json_ints_noresize}
+    env: {DURATION: 120, SEED: 37}
+    steps:
+      - :: checkout-action-docker
+      - name: install
+        run: c4core-install clang++-${{matrix.clang}}
+      - name: configure
+        run: |
+          export C4_EXTERN_DIR=`pwd`/build/extern
+          export CMAKE_BUILD_PARALLEL_LEVEL=`nproc`
+          cmake -S . -B build \
+             -DCMAKE_CXX_COMPILER=clang++-${{matrix.clang}} \
+             -DCMAKE_C_COMPILER=clang-${{matrix.clang}} \
+             -DCMAKE_BUILD_TYPE=${{matrix.bt}} \
+             -DRYML_FUZZ_DRIVERS=ON \
+             -DRYML_USE_ASSERT=ON \
+             -DRYML_ABORT_ON_ASSERT=ON \
+             -DRYML_DEV=ON \
+             -DRYML_VALGRIND=OFF \
+             -DRYML_BUILD_TESTS=ON \
+             -DRYML_BUILD_BENCHMARKS=OFF \
+             -DRYML_DBG=OFF
+      - name: build ${{matrix.bin}}
+        run: cmake --build build --target ryml-fuzz-${{matrix.bin}} --parallel `nproc`
+      - name: list bin
+        run: ls -lFhp build/extern/rapidyaml-data/fuzz/bin
+      - name: fuzz ${{matrix.bin}}
+        run: |
+          set -xe
+          cd build/extern/rapidyaml-data/fuzz
+          nproc=`nproc`
+          # go on to the next step even if the fuzz failed,
+          # because we want to export fail artifacts
+          make ${{matrix.tgt}} FUZZBIN=bin/ryml-fuzz-${{matrix.bin}} \
+              FORK=1 WORKERS=$nproc JOBS=$nproc \
+              DURATION=$DURATION \
+              SEED=$SEED \
+            || echo "fuzz failed"
+      - name: check fails
+        run: |
+          set -xe
+          git ls-files -o yaml_fails
+          fails=`git ls-files -o yaml_fails`
+          if [ -n "$fails" ] ; then
+            mkdir -p fails-${{matrix.bin}}
+            tar cf - $fails | (cd fails-${{matrix.bin}} && tar xvf -)
+          fi
+      - name: upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzzfails-${{matrix.bin}}
+          path: fails-${{matrix.bin}}/
+          if-no-files-found: ignore

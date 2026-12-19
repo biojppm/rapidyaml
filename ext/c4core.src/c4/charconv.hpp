@@ -872,9 +872,10 @@ C4_ALWAYS_INLINE bool read_dec(csubstr s, I *C4_RESTRICT v) noexcept
     *v = 0;
     for(char c : s)
     {
-        if C4_UNLIKELY(c < '0' || c > '9')
+        if C4_LIKELY(c >= '0' && c <= '9')
+            *v = ((*v) * I(10)) + (I(c) - I('0'));
+        else
             return false;
-        *v = ((*v) * I(10)) + (I(c) - I('0'));
     }
     return true;
 }
@@ -914,16 +915,24 @@ C4_ALWAYS_INLINE bool read_hex(csubstr s, I *C4_RESTRICT v) noexcept
     return true;
 }
 
+
+#if C4_CPP >= 17
 /** read a binary integer from a string. This is the
  * lowest level (and the fastest) function to do this task.
- * @note does not accept negative numbers
- * @note does not accept leading 0b or 0B
- * @note the string must not be empty
+ * @note does not accept negative numbers.
+ * @note does not accept leading 0b or 0B.
+ * @note the string must not be empty.
  * @note the string must be trimmed. Whitespace is not accepted.
- * @note there is no check for overflow; the value wraps around
- * in a way similar to the standard C/C++ overflow behavior.
- * For example, `read_bin<int8_t>("10000000", &val)` returns true
- * and val will be set to 0 because 1111111 is the max i8 value.
+ * @note with unsigned types, this function does not check for
+ * overflow; the value wraps around in a way similar to the standard
+ * C/C++ overflow behavior. With signed types, the function returns
+ * false on overflow, because overflowing wraps around to negative
+ * values and it would be undefined behaviour to left-shift the
+ * negative value. For example, `read_bin<uint8_t>("100000000", &val)`
+ * returns true and `val` will be set to 0 because 11111111 is the max
+ * u8 value. In contrast, `read_bin<int8_t>("10000000", &val)` returns
+ * false.
+ *
  * @see overflows<T>() to find out if a number string overflows a type range
  * @return true if the conversion was successful (no overflow check) */
 template<class I>
@@ -933,16 +942,99 @@ C4_ALWAYS_INLINE bool read_bin(csubstr s, I *C4_RESTRICT v) noexcept
     C4_STATIC_ASSERT(std::is_integral<I>::value);
     C4_ASSERT(!s.empty());
     *v = 0;
+    if C4_IF_CONSTEXPR (std::is_unsigned<I>::value)
+    {
+        for(char c : s)
+        {
+            *v <<= 1;
+            if C4_LIKELY (c == '0' || c == '1')
+                *v |= I(c - '0');
+            else
+                return false;
+        }
+        return true;
+    }
+    else
+    {
+        for(char c : s)
+        {
+            *v <<= 1;
+            if C4_LIKELY (c == '0' || c == '1')
+            {
+                // shifting a negative value is UB.
+                // so we need to bail out:
+                if C4_UNLIKELY (*v < 0)
+                    goto neg; // NOLINT
+                *v |= I(c - '0');
+            }
+            else
+            {
+                return false;
+            }
+        }
+        return true;
+    neg:
+        if C4_LIKELY (s.triml('0') == detail::charconv_digits<I>::min_value_bin())
+        {
+            *v = std::numeric_limits<I>::min();
+            return true;
+        }
+        return false;
+    }
+}
+#else
+template<class I>
+C4_NO_UBSAN_IOVRFLW
+C4_ALWAYS_INLINE auto read_bin(csubstr s, I *C4_RESTRICT v) noexcept
+    -> typename std::enable_if<std::is_unsigned<I>::value, bool>::type
+{
+    C4_STATIC_ASSERT(std::is_integral<I>::value);
+    C4_ASSERT(!s.empty());
+    *v = 0;
     for(char c : s)
     {
         *v <<= 1;
-        if(c == '1')
-            *v |= 1;
-        else if(c != '0')
+        if C4_LIKELY (c == '0' || c == '1')
+            *v |= I(c - '0');
+        else
             return false;
     }
     return true;
 }
+template<class I>
+C4_NO_UBSAN_IOVRFLW
+C4_ALWAYS_INLINE auto read_bin(csubstr s, I *C4_RESTRICT v) noexcept
+    -> typename std::enable_if<std::is_signed<I>::value, bool>::type
+{
+    C4_STATIC_ASSERT(std::is_integral<I>::value);
+    C4_ASSERT(!s.empty());
+    *v = 0;
+    for(char c : s)
+    {
+        *v <<= 1;
+        if C4_LIKELY (c == '0' || c == '1')
+        {
+            if C4_LIKELY (*v >= 0)
+                *v |= I(c - '0');
+            else
+                goto ovf; // NOLINT
+        }
+        else
+        {
+            return false;
+        }
+    }
+    return true;
+ovf:
+    if C4_LIKELY (s.triml('0') == detail::charconv_digits<I>::min_value_bin())
+    {
+        *v = std::numeric_limits<I>::min();
+        return true;
+    }
+    return false;
+}
+#endif
+
 
 /** read an octal integer from a string. This is the
  * lowest level (and the fastest) function to do this task.
@@ -965,9 +1057,10 @@ C4_ALWAYS_INLINE bool read_oct(csubstr s, I *C4_RESTRICT v) noexcept
     *v = 0;
     for(char c : s)
     {
-        if C4_UNLIKELY(c < '0' || c > '7')
+        if C4_LIKELY(c >= '0' && c <= '7')
+            *v = ((*v) * I(8)) + (I(c) - I('0'));
+        else
             return false;
-        *v = ((*v) * I(8)) + (I(c) - I('0'));
     }
     return true;
 }
@@ -1649,7 +1742,6 @@ auto overflows(csubstr str) noexcept
     -> typename std::enable_if<std::is_unsigned<T>::value, bool>::type
 {
     C4_STATIC_ASSERT(std::is_integral<T>::value);
-
     if C4_UNLIKELY(str.len == 0)
     {
         return false;
@@ -1674,7 +1766,7 @@ auto overflows(csubstr str) noexcept
                 size_t fno = str.first_not_of('0', 2);
                 if (fno == csubstr::npos)
                     return false;
-                return !(str.len <= fno +(sizeof(T) * 8));
+                return !(str.len <= fno + (sizeof(T) * 8));
             }
             case 'o':
             case 'O':
@@ -2106,9 +2198,10 @@ C4_ALWAYS_INLINE size_t dtoa(substr str, double v, int precision=-1, RealFormat_
  *
  * @{ */
 
-/** Convert a string to a single precision real number.
- * The input string must be trimmed to the value, ie
- * no leading or trailing whitespace can be present.
+/** Convert a string to a single precision real number. The input
+ * string must be a non-empty string, and the string trimmed to the
+ * value, ie no leading or trailing whitespace can be present.
+ *
  * @return true iff the conversion succeeded
  * @see atof_first() if the string is not trimmed
  */
@@ -2167,9 +2260,10 @@ inline size_t atof_first(csubstr str, float * C4_RESTRICT v) noexcept
  *
  * @{ */
 
-/** Convert a string to a double precision real number.
- * The input string must be trimmed to the value, ie
- * no leading or trailing whitespace can be present.
+/** Convert a string to a double precision real number. The input
+ * string must be a non-empty string, and the string trimmed to the
+ * value, ie no leading or trailing whitespace can be present.
+ *
  * @return true iff the conversion succeeded
  * @see atod_first() if the string is not trimmed
  */

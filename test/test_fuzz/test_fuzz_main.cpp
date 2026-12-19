@@ -1,6 +1,12 @@
-#include <stdio.h>
-#include <c4/fs/fs.hpp>
+#include <cstdio>
 #include <chrono>
+#ifndef C4_FS_FS_HPP_
+#include <c4/fs/fs.hpp>
+#endif
+#ifndef TEST_FUZZ_COMMON_H
+#include "test_fuzz_common.hpp"
+#endif
+
 
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t *str, size_t len);
 
@@ -69,6 +75,10 @@ void test_directory_files(const char *dirname, cvec *buf)
     c4::fs::maybe_buf<char> scratch;
     c4::fs::EntryList entries;
     printf("%s: reading directory...\n", dirname);
+    #ifdef RYML_DBG
+    bool enabled_prev = c4::yml::dbg_enabled_();
+    c4::yml::dbg_set_enabled_(false);
+    #endif
 retry:
     {
         stopwatch sw;
@@ -94,6 +104,9 @@ retry:
         usecsnum t = sw.get();
         printf("%s: tested %zu files (%u.%03ums)\n", dirname, entries.names.required_size, t.integral.count(), t.mantissa.count());
     }
+    #ifdef RYML_DBG
+    c4::yml::dbg_set_enabled_(enabled_prev);
+    #endif
 }
 } // namespace
 

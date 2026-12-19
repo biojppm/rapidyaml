@@ -668,6 +668,89 @@ TEST(serialize, auto_plain)
     test_serialized_as_not_plain(substr, buf);
 }
 
+
+//-----------------------------------------------------------------------------
+
+template<class T>
+static void test_roundtrip_int_min()
+{
+    T val = std::numeric_limits<T>::min();
+    {
+        SCOPED_TRACE("char[]");
+        char buf[32];
+        {
+            SCOPED_TRACE("itoa/atoi");
+            size_t len = itoa(buf, val);
+            ASSERT_LT(len, sizeof(buf));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(atoi(result, &out));
+            EXPECT_EQ(out, val);
+        }
+        {
+            SCOPED_TRACE("to/from_chars");
+            size_t len = c4::to_chars(buf, val);
+            ASSERT_LT(len, sizeof(buf));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(from_chars(result, &out));
+            EXPECT_EQ(out, val);
+        }
+        {
+            SCOPED_TRACE("(de)serialize");
+            size_t len = scalar_serialize(buf, val);
+            ASSERT_LT(len, sizeof(buf));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(scalar_deserialize(result, &out));
+            EXPECT_EQ(out, val);
+        }
+    }
+    {
+        SCOPED_TRACE("std::string");
+        {
+            SCOPED_TRACE("itoa/atoi");
+            std::string buf;
+            size_t len = itoa(to_substr(buf), val);
+            buf.resize(len);
+            ASSERT_EQ(len, itoa(to_substr(buf), val));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(atoi(result, &out));
+            EXPECT_EQ(out, val);
+        }
+        {
+            SCOPED_TRACE("to/from_chars");
+            std::string buf;
+            size_t len = c4::to_chars(to_substr(buf), val);
+            buf.resize(len);
+            ASSERT_EQ(len, c4::to_chars(to_substr(buf), val));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(from_chars(result, &out));
+            EXPECT_EQ(out, val);
+        }
+        {
+            SCOPED_TRACE("(de)serialize");
+            std::string buf;
+            size_t len = scalar_serialize(to_substr(buf), val);
+            buf.resize(len);
+            ASSERT_EQ(len, scalar_serialize(to_substr(buf), val));
+            csubstr result = to_csubstr(buf).first(len);
+            T out = val + 1;
+            ASSERT_TRUE(scalar_deserialize(result, &out));
+            EXPECT_EQ(out, val);
+        }
+    }
+}
+TEST(serialize, roundtrip_INT_MIN)
+{
+    SCOPED_CALL(test_roundtrip_int_min<int8_t>, ());
+    SCOPED_CALL(test_roundtrip_int_min<int16_t>, ());
+    SCOPED_CALL(test_roundtrip_int_min<int32_t>, ());
+    SCOPED_CALL(test_roundtrip_int_min<int64_t>, ());
+}
+
 } // namespace yml
 } // namespace c4
 
