@@ -48,6 +48,17 @@
 #endif
 
 
+#ifndef RYML_QUERY_STY_LONG_THRESHOLD
+/// minimum length in bytes of a scalar for the scalar style queries to
+/// search its interior in a way that pays off only on long scalars,
+/// instead of looking at each byte. Only
+/// scalar_style_query_plain_block() does so for now. Define it as an
+/// integer when building the library; values are clamped to
+/// [3, PTRDIFF_MAX].
+#define RYML_QUERY_STY_LONG_THRESHOLD (32)
+#endif
+
+
 #ifndef RYML_ERRMSG_SIZE
 /// size for the error message buffer
 #define RYML_ERRMSG_SIZE (1024)

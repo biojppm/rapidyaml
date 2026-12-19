@@ -527,6 +527,111 @@ TEST(emit, null_ints)
 
 //-----------------------------------------------------------------------------
 
+/** RYML_QUERY_STY_LONG_THRESHOLD as in scalar_style.cpp, with values
+ * below 3 as 3, but at most 1024: checking each position of each
+ * length takes time in proportion to the square of the length, and
+ * the test need not cross larger thresholds. */
+template<class I>
+size_t plain_block_test_threshold(I value)
+{
+    return value <= 3 ? static_cast<size_t>(3)
+        : value >= 1024 ? static_cast<size_t>(1024)
+        : static_cast<size_t>(value);
+}
+
+TEST(scalar_style, plain_block_colon_and_hash)
+{
+    // a trace is formatted when it is created, so s is traced at each
+    // check, after it changes
+    auto check = [](std::string const& s, bool plain) {
+        RYML_TRACE_FMT("s={}", escaped_scalar(to_csubstr(s)));
+        EXPECT_EQ(scalar_style_query_plain_block(to_csubstr(s)), plain);
+    };
+    // the shortest scalars, with one byte or none between the first
+    // and the last
+    for(const char *s : {"a", "aa", "aaa", "a:a", "a#a"})
+        check(s, true);
+    // from the threshold on, the loop starts at the first ':' or '#'.
+    // The lengths go from 8 under t to 16 over it, or from 1 when t is
+    // 24 or less.
+    const size_t t = plain_block_test_threshold(RYML_QUERY_STY_LONG_THRESHOLD);
+    // ':' and '#' at each position from the second to the
+    // third-to-last, alone and followed by an invalid one near the end
+    for(size_t len = (t > 24 ? t - 8 : 1); len <= t + 16; ++len)
+    {
+        RYML_TRACE_FMT("len={}", len);
+        if(len >= 5)
+        {
+            check(std::string(len - 3u, 'a') + " #a", false);
+            check(std::string(len - 5u, 'a') + " #a:b", false);
+            check(std::string(len - 5u, 'a') + ": a#b", false);
+        }
+        for(size_t i = 1; i + 3 <= len; ++i)
+        {
+            RYML_TRACE_FMT("i={}", i);
+            std::string s(len, 'a');
+            s[i] = ':';
+            check(s, true);
+            s[i + 1] = ' ';
+            check(s, false);
+            s[i + 1] = 'a';
+            s[i] = '#';
+            check(s, true);
+            s[i - 1] = ' ';
+            check(s, false);
+            s[i - 1] = 'a';
+            // a valid ':' or '#', then an invalid one before the end
+            const size_t j = len - 3u;
+            if(i + 1 < j)
+            {
+                for(const char c : {':', '#'})
+                {
+                    s[i] = c;
+                    check(s, true);
+                    s[j] = ':';
+                    s[j + 1] = ' ';
+                    check(s, false);
+                    s[j] = ' ';
+                    s[j + 1] = '#';
+                    check(s, false);
+                    s[j] = 'a';
+                    s[j + 1] = 'a';
+                }
+            }
+            if(testing::Test::HasFailure())
+                return;
+        }
+    }
+    // the end of scalars of 2 bytes under t to 1 over it (from 4 to 7
+    // when t is 6 or less), which have no other ':' or '#' before it
+    struct EndCase { csubstr tail; bool plain; };
+    const EndCase end_cases[] = {
+        {"a", true},
+        {":", false},
+        {"#", false},
+        {":a", true},
+        {"#a", true},
+        {" #a", false},
+        {"\t#a", false},
+        {"\n#a", false},
+        {":\ta", false},
+        {":\na", false},
+        // no ':' or '#', but not valid in a single-quoted scalar either
+        {" \na", false},
+    };
+    const size_t e = t > 6 ? t : 6;
+    for(size_t len = e - 2; len <= e + 1; ++len)
+    {
+        for(size_t k = 0; k < C4_COUNTOF(end_cases); ++k)
+        {
+            RYML_TRACE_FMT("len={} case={}", len, k);
+            std::string s(len - end_cases[k].tail.len, 'a');
+            s.append(end_cases[k].tail.str, end_cases[k].tail.len);
+            check(s, end_cases[k].plain);
+        }
+    }
+}
+
 TEST(emit_block_seq, ambiguous_plain_emitted_as_squo)
 {
     EXPECT_EQ(scalar_style_query_plain_flow(": odd"), false);
