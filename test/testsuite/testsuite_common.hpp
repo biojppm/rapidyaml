@@ -67,7 +67,7 @@ C4_NO_INLINE void tsfmt_(DumpFn &&dumpfn, csubstr fmt, Args&& ...args)
         // in a child scope to free it in case the buffer is too small
         // for any of the arguments.
         char writebuf[RYML_LOGBUF_SIZE];
-        results = c4::format_dump_resume(std::forward<DumpFn>(dumpfn), writebuf, fmt, std::forward<Args>(args)...);
+        results = c4::format_dump_resume(dumpfn, writebuf, fmt, std::forward<Args>(args)...);
     }
     // if any of the arguments failed to fit the buffer, allocate a
     // larger buffer (with alloca(), up to a limit) and resume writing.
@@ -95,7 +95,7 @@ C4_NO_INLINE void tsdmp_(DumpFn &&dumpfn, Args&& ...args)
         // in a child scope to free it in case the buffer is too small
         // for any of the arguments.
         char writebuf[RYML_LOGBUF_SIZE];
-        results = c4::cat_dump_resume(std::forward<DumpFn>(dumpfn), writebuf, std::forward<Args>(args)...);
+        results = c4::cat_dump_resume(dumpfn, writebuf, std::forward<Args>(args)...);
     }
     // if any of the arguments failed to fit the buffer, allocate a
     // larger buffer (with alloca(), up to a limit) and resume writing.

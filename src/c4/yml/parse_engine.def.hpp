@@ -529,28 +529,28 @@ C4_NO_INLINE void ParseEngine<EventHandler>::_fmt_msg(DumpFn &&dumpfn) const
         csubstr m_file = m_evt_handler->m_curr->pos.name;
         if(m_file.len)
         {
-            dbg_dump_(std::forward<DumpFn>(dumpfn), "{}:", m_file);
+            dbg_dump_(dumpfn, "{}:", m_file);
             offs += m_file.len + 1;
         }
-        dbg_dump_(std::forward<DumpFn>(dumpfn), "{}:{}: ", st->pos.line, st->pos.col);
+        dbg_dump_(dumpfn, "{}:{}: ", st->pos.line, st->pos.col);
         csubstr maybe_full_content = (contents.len < 80u ? contents : contents.first(80u));
         csubstr maybe_ellipsis = (contents.len < 80u ? csubstr{} : csubstr("..."));
-        dbg_dump_(std::forward<DumpFn>(dumpfn), "{}{}  (size={})\n", escaped_scalar(maybe_full_content, /*escape*/true), maybe_ellipsis, contents.len);
+        dbg_dump_(dumpfn, "{}{}  (size={})\n", escaped_scalar(maybe_full_content, /*escape*/true), maybe_ellipsis, contents.len);
         // highlight the remaining portion of the previous line
         size_t firstcol = (size_t)(lc.rem.str - lc.full.str);
         size_t lastcol = firstcol + lc.rem.len;
         size_t firstcol_adj = adjust_pos_with_escapes(lc.full, firstcol);
         size_t len = adjust_pos_with_escapes(lc.rem, lc.rem.len);
         for(size_t i = 0; i < offs + firstcol_adj; ++i)
-            std::forward<DumpFn>(dumpfn)(" ");
-        std::forward<DumpFn>(dumpfn)("^");
+            dumpfn(" ");
+        dumpfn("^");
         for(size_t i = 1, e = (len < 80u ? len : 80u); i < e; ++i)
-            std::forward<DumpFn>(dumpfn)("~");
-        dbg_dump_(std::forward<DumpFn>(dumpfn), "{}  (cols {}-{})\n", maybe_ellipsis, firstcol+1, lastcol+1);
+            dumpfn("~");
+        dbg_dump_(dumpfn, "{}  (cols {}-{})\n", maybe_ellipsis, firstcol+1, lastcol+1);
     }
     else
     {
-        std::forward<DumpFn>(dumpfn)("\n");
+        dumpfn("\n");
     }
     // next line: print the state flags
     {

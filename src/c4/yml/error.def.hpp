@@ -9,8 +9,6 @@
 
 #include <cassert>
 
-// NOLINTBEGIN(bugprone-use-after-move,hicpp-invalid-access-moved)
-
 namespace c4 {
 namespace yml {
 
@@ -24,8 +22,8 @@ C4_NO_INLINE size_t location_format(DumpFn &&dumpfn, Location const& loc)
     size_t count = 0;
     if(!loc.name.empty())
     {
-        std::forward<DumpFn>(dumpfn)(loc.name);
-        std::forward<DumpFn>(dumpfn)(":");
+        dumpfn(loc.name);
+        dumpfn(":");
         count += loc.name.len + 1;
     }
     if(loc.line != npos)
@@ -33,19 +31,19 @@ C4_NO_INLINE size_t location_format(DumpFn &&dumpfn, Location const& loc)
         csubstr val = detail::_to_chars_limited(buf, loc.line);
         if(loc.name.empty())
         {
-            std::forward<DumpFn>(dumpfn)("line=");
-            std::forward<DumpFn>(dumpfn)(val);
+            dumpfn("line=");
+            dumpfn(val);
             if(loc.col == npos)
             {
-                std::forward<DumpFn>(dumpfn)(":");
+                dumpfn(":");
                 ++count;
             }
             count += val.len + 5;
         }
         else
         {
-            std::forward<DumpFn>(dumpfn)(val);
-            std::forward<DumpFn>(dumpfn)(":");
+            dumpfn(val);
+            dumpfn(":");
             count += val.len + 1;
         }
     }
@@ -54,15 +52,15 @@ C4_NO_INLINE size_t location_format(DumpFn &&dumpfn, Location const& loc)
         csubstr val = detail::_to_chars_limited(buf, loc.col);
         if(loc.line != npos || !loc.name.empty())
         {
-            std::forward<DumpFn>(dumpfn)(" ");
+            dumpfn(" ");
             ++count;
         }
-        std::forward<DumpFn>(dumpfn)("col=");
-        std::forward<DumpFn>(dumpfn)(val);
+        dumpfn("col=");
+        dumpfn(val);
         count += val.len + 4;
         if(loc.offset == npos)
         {
-            std::forward<DumpFn>(dumpfn)(":");
+            dumpfn(":");
             ++count;
         }
     }
@@ -71,11 +69,11 @@ C4_NO_INLINE size_t location_format(DumpFn &&dumpfn, Location const& loc)
         csubstr val = detail::_to_chars_limited(buf, loc.offset);
         if(loc.line != npos || loc.col != npos || !loc.name.empty())
         {
-            std::forward<DumpFn>(dumpfn)(" ");
+            dumpfn(" ");
             ++count;
         }
-        std::forward<DumpFn>(dumpfn)("(");
-        std::forward<DumpFn>(dumpfn)(val);
+        dumpfn("(");
+        dumpfn(val);
         std::forward<DumpFn>(dumpfn)("B):");
         count += val.len + 5;
     }
@@ -97,10 +95,9 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
         return;
     char buf_[32];
     substr buf(buf_);
-    auto pr = [&](csubstr s){ std::forward<DumpFn>(dumpfn)(s); };
     auto prn = [&](csubstr s, size_t num_times){
         for(size_t i = 0; i < num_times; ++i)
-            std::forward<DumpFn>(dumpfn)(s);
+            dumpfn(s);
     };
     csubstr line = detail::_get_text_region(source_buffer, location.offset, 0, 0);
     size_t target_col = location.col != npos ? location.col : (last_col_highlight > first_col_highlight ? first_col_highlight : npos);
@@ -112,30 +109,30 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
         {
             if(first_col_to_show == 0)
             {
-                pr(contents);
+                dumpfn(contents);
             }
             else if(first_col_to_show < contents.len)
             {
                 csubstr show = contents.sub(first_col_to_show);
-                pr("[...]");
-                pr(show);
+                dumpfn("[...]");
+                dumpfn(show);
                 if(maxlen > show.len)
                     prn(" ", maxlen - show.len + 5);
-                pr(" (showing columns ");
-                pr(detail::_to_chars_limited(buf, first_col_to_show));
-                pr("-");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr("/");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn(" (showing columns ");
+                dumpfn(detail::_to_chars_limited(buf, first_col_to_show));
+                dumpfn("-");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn("/");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
             else
             {
-                pr("[...]");
+                dumpfn("[...]");
                 prn(" ", maxlen + 5);
-                pr(" (not showing, columns=");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn(" (not showing, columns=");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
         }
         else
@@ -143,70 +140,70 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
             if(first_col_to_show == 0)
             {
                 csubstr show = contents.first(maxlen);
-                pr(show);
-                pr("[...] (showing columns 0-");
-                pr(detail::_to_chars_limited(buf, show.len));
-                pr("/");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn(show);
+                dumpfn("[...] (showing columns 0-");
+                dumpfn(detail::_to_chars_limited(buf, show.len));
+                dumpfn("/");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
             else if(first_col_to_show < contents.len && first_col_to_show + maxlen <= contents.len)
             {
                 csubstr show = contents.sub(first_col_to_show, maxlen);
-                pr("[...]");
-                pr(show);
-                pr("[...] (showing columns ");
-                pr(detail::_to_chars_limited(buf, first_col_to_show));
-                pr("-");
-                pr(detail::_to_chars_limited(buf, first_col_to_show + maxlen));
-                pr("/");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn("[...]");
+                dumpfn(show);
+                dumpfn("[...] (showing columns ");
+                dumpfn(detail::_to_chars_limited(buf, first_col_to_show));
+                dumpfn("-");
+                dumpfn(detail::_to_chars_limited(buf, first_col_to_show + maxlen));
+                dumpfn("/");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
             else if(first_col_to_show < contents.len)
             {
                 csubstr show = contents.sub(first_col_to_show);
-                pr("[...]");
-                pr(show);
+                dumpfn("[...]");
+                dumpfn(show);
                 if(maxlen > show.len)
                     prn(" ", maxlen - show.len + 5);
-                pr(" (showing columns ");
-                pr(detail::_to_chars_limited(buf, first_col_to_show));
-                pr("-");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr("/");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn(" (showing columns ");
+                dumpfn(detail::_to_chars_limited(buf, first_col_to_show));
+                dumpfn("-");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn("/");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
             else
             {
-                pr("[...]");
+                dumpfn("[...]");
                 prn(" ", maxlen + 5);
-                pr(" (not showing, columns=");
-                pr(detail::_to_chars_limited(buf, contents.len));
-                pr(")");
+                dumpfn(" (not showing, columns=");
+                dumpfn(detail::_to_chars_limited(buf, contents.len));
+                dumpfn(")");
             }
         }
     };
     // print the location, and compute how many cols it took
-    size_t locsize = location_format(pr, location);
+    size_t locsize = location_format(dumpfn, location);
     // print line
     if(locsize)
     {
-        pr(" ");
+        dumpfn(" ");
         //++locsize;
     }
     auto print_call = [&](csubstr after){
-        pr(call);
-        pr(":");
+        dumpfn(call);
+        dumpfn(":");
         if(after.len)
-            pr(after);
+            dumpfn(after);
     };
     size_t jump;
     if(call.empty())
     {
         print_line_maybe_truncated(line);
-        pr("\n");
+        dumpfn("\n");
         jump = locsize + location.col - first_col_to_show;
     }
     else
@@ -214,9 +211,9 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
         print_call("\n");
         print_call("\n");
         print_call(" ");
-        pr("    ");
+        dumpfn("    ");
         print_line_maybe_truncated(line);
-        pr("\n");
+        dumpfn("\n");
         jump = call.len + 2;
     }
     // when skipping to the first col, add 5 to adjust for the [...]
@@ -231,21 +228,21 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
             if(nocall_jump != npos)
             {
                 prn(" ", nocall_jump + first_col_jump);
-                pr("|\n");
+                dumpfn("|\n");
                 prn(" ", nocall_jump + first_col_jump);
-                pr("(here)\n");
+                dumpfn("(here)\n");
             }
         }
         else if(location.col != npos)
         {
             print_call(" ");
-            pr("    ");
+            dumpfn("    ");
             prn(" ", location.col - first_col_to_show + first_col_jump);
-            pr("|\n");
+            dumpfn("|\n");
             print_call(" ");
-            pr("    ");
+            dumpfn("    ");
             prn(" ", location.col - first_col_to_show + first_col_jump);
-            pr("(here)\n");
+            dumpfn("(here)\n");
         }
     };
     // maybe highlighted zone
@@ -258,22 +255,22 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
         if(!call.empty())
         {
             print_call(" ");
-            pr("    ");
+            dumpfn("    ");
         }
         else
         {
             for(size_t i = 0; i < locsize + firstcol; ++i)
-                pr(" ");
+                dumpfn(" ");
         }
         for(size_t i = locsize + firstcol; i < locsize + lastcol; ++i)
-            pr("~");
-        pr("  (cols ");
-        pr(detail::_to_chars_limited(buf, firstcol));
-        pr("-");
-        pr(detail::_to_chars_limited(buf, lastcol));
-        pr("/");
-        pr(detail::_to_chars_limited(buf, line.len));
-        pr(")\n");
+            dumpfn("~");
+        dumpfn("  (cols ");
+        dumpfn(detail::_to_chars_limited(buf, firstcol));
+        dumpfn("-");
+        dumpfn(detail::_to_chars_limited(buf, lastcol));
+        dumpfn("/");
+        dumpfn(detail::_to_chars_limited(buf, line.len));
+        dumpfn(")\n");
     }
     if(location.col != npos)
     {
@@ -286,17 +283,17 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
         {
             print_call("\n");
             print_call(" ");
-            pr("see region:\n");
+            dumpfn("see region:\n");
             print_call("\n");
         }
         else
         {
             if(location)
             {
-                location_format(pr, location);
-                pr(" ");
+                location_format(dumpfn, location);
+                dumpfn(" ");
             }
-            pr("see region:\n");
+            dumpfn("see region:\n");
         }
         csubstr region = detail::_get_text_region(source_buffer, location.offset, num_lines_before, num_lines_after);
         for(csubstr contents : region.split('\n'))
@@ -306,7 +303,7 @@ C4_NO_INLINE void location_format_with_context(DumpFn &&dumpfn,
                 print_call("     ");
             }
             print_line_maybe_truncated(contents);
-            pr("\n");
+            std::forward<DumpFn>(dumpfn)("\n");
         }
         assert(location.col == npos || location.col >= first_col_to_show); // NOLINT
         print_cursor(location.col - first_col_to_show);
@@ -320,9 +317,9 @@ C4_NO_INLINE void err_basic_format(DumpFn &&dumpfn, csubstr msg, ErrorDataBasic 
     if(errdata.location)
     {
         location_format(dumpfn, errdata.location);
-        std::forward<DumpFn>(dumpfn)(" ");
+        dumpfn(" ");
     }
-    std::forward<DumpFn>(dumpfn)("ERROR: [basic] ");
+    dumpfn("ERROR: [basic] ");
     std::forward<DumpFn>(dumpfn)(msg);
 }
 
@@ -332,15 +329,15 @@ C4_NO_INLINE void err_parse_format(DumpFn &&dumpfn, csubstr msg, ErrorDataParse 
 {
     if(errdata.ymlloc)
     {
-        location_format(std::forward<DumpFn>(dumpfn), errdata.ymlloc);
-        std::forward<DumpFn>(dumpfn)(" ");
+        location_format(dumpfn, errdata.ymlloc);
+        dumpfn(" ");
     }
-    std::forward<DumpFn>(dumpfn)("ERROR: [parse] ");
-    std::forward<DumpFn>(dumpfn)(msg);
+    dumpfn("ERROR: [parse] ");
+    dumpfn(msg);
     if(errdata.cpploc)
     {
-        std::forward<DumpFn>(dumpfn)("\n");
-        location_format(std::forward<DumpFn>(dumpfn), errdata.cpploc);
+        dumpfn("\n");
+        location_format(dumpfn, errdata.cpploc);
         std::forward<DumpFn>(dumpfn)(" (detected here)");
     }
 }
@@ -354,30 +351,30 @@ C4_NO_INLINE void err_visit_format(DumpFn &&dumpfn, csubstr msg, ErrorDataVisit 
     if(errdata.cpploc)
     {
         location_format(dumpfn, errdata.cpploc);
-        std::forward<DumpFn>(dumpfn)(" ");
+        dumpfn(" ");
     }
-    std::forward<DumpFn>(dumpfn)("ERROR: [visit] ");
-    std::forward<DumpFn>(dumpfn)(msg);
+    dumpfn("ERROR: [visit] ");
+    dumpfn(msg);
     if(errdata.node != NONE && errdata.tree != nullptr)
     {
         if(errdata.cpploc)
         {
-            std::forward<DumpFn>(dumpfn)("\n");
+            dumpfn("\n");
             location_format(dumpfn, errdata.cpploc);
-            std::forward<DumpFn>(dumpfn)(" ");
+            dumpfn(" ");
         }
-        std::forward<DumpFn>(dumpfn)("ERROR: (");
+        dumpfn("ERROR: (");
         if(errdata.node != NONE)
         {
-            std::forward<DumpFn>(dumpfn)("node=");
-            std::forward<DumpFn>(dumpfn)(detail::_to_chars_limited(buf, errdata.node));
+            dumpfn("node=");
+            dumpfn(detail::_to_chars_limited(buf, errdata.node));
             if(errdata.tree != nullptr)
-                std::forward<DumpFn>(dumpfn)(" ");
+                dumpfn(" ");
         }
         if(errdata.tree != nullptr)
         {
-            std::forward<DumpFn>(dumpfn)("tree=");
-            std::forward<DumpFn>(dumpfn)(detail::_to_chars_limited(buf, static_cast<void const*>(errdata.tree)));
+            dumpfn("tree=");
+            dumpfn(detail::_to_chars_limited(buf, static_cast<void const*>(errdata.tree)));
         }
         std::forward<DumpFn>(dumpfn)(")");
     }
@@ -385,7 +382,5 @@ C4_NO_INLINE void err_visit_format(DumpFn &&dumpfn, csubstr msg, ErrorDataVisit 
 
 } // namespace yml
 } // namespace c4
-
-// NOLINTEND(bugprone-use-after-move,hicpp-invalid-access-moved)
 
 #endif /* C4_YML_ERROR_HPP_ */

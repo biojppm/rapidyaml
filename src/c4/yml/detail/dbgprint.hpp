@@ -83,7 +83,7 @@ C4_NO_INLINE void dbg_dump_(DumpFn &&dumpfn, csubstr fmt, Args&& ...args)
         // in a child scope to free it in case the buffer is too small
         // for any of the arguments.
         char writebuf[RYML_LOGBUF_SIZE];
-        results = format_dump_resume(std::forward<DumpFn>(dumpfn), writebuf, fmt, std::forward<Args>(args)...);
+        results = format_dump_resume(dumpfn, writebuf, fmt, std::forward<Args>(args)...);
     }
     // if any of the arguments failed to fit the buffer, allocate a
     // larger buffer (with alloca(), up to a limit) and resume writing.
@@ -199,24 +199,24 @@ C4_NO_INLINE size_t dump(SinkPfn &&sinkfn, substr buf, prs_ const& v)
                 s = s.first(v.maxsize);
                 ellipsis = "...";
             }
-            std::forward<SinkPfn>(sinkfn)("[");
-            std::forward<SinkPfn>(sinkfn)(buf.first(sz));
-            std::forward<SinkPfn>(sinkfn)("]~~~");
+            sinkfn("[");
+            sinkfn(buf.first(sz));
+            sinkfn("]~~~");
             if(!v.escape)
             {
-                std::forward<SinkPfn>(sinkfn)(s);
+                sinkfn(s);
             }
             else
             {
-                dump(std::forward<SinkPfn>(sinkfn), buf, escaped_scalar(s, v.keep_newlines));
+                dump(sinkfn, buf, escaped_scalar(s, v.keep_newlines));
             }
-            std::forward<SinkPfn>(sinkfn)(ellipsis);
+            sinkfn(ellipsis);
             std::forward<SinkPfn>(sinkfn)("~~~");
         }
         else
         {
-            std::forward<SinkPfn>(sinkfn)("[");
-            std::forward<SinkPfn>(sinkfn)(buf.first(sz));
+            sinkfn("[");
+            sinkfn(buf.first(sz));
             std::forward<SinkPfn>(sinkfn)("](out of size)");
         }
     }
