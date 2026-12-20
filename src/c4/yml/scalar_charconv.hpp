@@ -158,6 +158,13 @@ C4_NODISCARD C4_NO_INLINE bool from_chars_float_yaml_special(csubstr buf, T *C4_
 ok:
     return true;
 }
+
+template<class T>
+C4_NODISCARD C4_NO_INLINE size_t to_chars_float_yaml_special(substr buf, T val) RYML_NOEXCEPT
+{
+    csubstr ret = csubstr(std::isnan(val) ? ".nan" : (val > T(0) ? ".inf" : "-.inf"));
+    return to_chars(buf, ret);
+}
 } // namespace detail
 /** @endcond */
 
@@ -185,16 +192,15 @@ template<class T>
 C4_NODISCARD bool from_chars_float(csubstr scalar, T *C4_RESTRICT val) RYML_NOEXCEPT
 {
     static_assert(std::is_floating_point<T>::value, "must be floating point");
-    if C4_LIKELY(scalar.len > 0)
-    {
-        if(scalar.str[0] == '+')
-            scalar = scalar.sub(1);
-        if C4_LIKELY(from_chars(scalar, val))
-            return true;
-        else if(scalar.len == 4 || scalar.len == 5)
-            return detail::from_chars_float_yaml_special(scalar, val);
-    }
-    return false;
+    scalar = scalar.triml('+');
+    if C4_LIKELY (scalar.len
+                  && !scalar.begins_with_any(" \t\n\r")
+                  && from_chars(scalar, val))
+        return true;
+    else if(scalar.len == 4 || scalar.len == 5)
+        return detail::from_chars_float_yaml_special(scalar, val);
+    else
+        return false;
 }
 
 
@@ -204,15 +210,10 @@ template<class T>
 size_t to_chars_float(substr buf, T val) RYML_NOEXCEPT
 {
     static_assert(std::is_floating_point<T>::value, "must be floating point");
-    C4_SUPPRESS_WARNING_GCC_CLANG_WITH_PUSH("-Wfloat-equal");
-    if C4_UNLIKELY(std::isnan(val))
-        return to_chars(buf, csubstr(".nan"));
-    else if C4_UNLIKELY(val == std::numeric_limits<T>::infinity())
-        return to_chars(buf, csubstr(".inf"));
-    else if C4_UNLIKELY(val == -std::numeric_limits<T>::infinity())
-        return to_chars(buf, csubstr("-.inf"));
-    return to_chars(buf, val);
-    C4_SUPPRESS_WARNING_GCC_CLANG_POP
+    if C4_LIKELY (!std::isnan(val) && !std::isinf(val))
+        return to_chars(buf, val);
+    else
+        return detail::to_chars_float_yaml_special(buf, val);
 }
 
 
@@ -228,13 +229,8 @@ size_t to_chars_float(substr buf, T val) RYML_NOEXCEPT
 template<class T>
 C4_NODISCARD C4_ALWAYS_INLINE bool from_chars_integral(csubstr scalar, T *val) RYML_NOEXCEPT
 {
-    if C4_LIKELY(scalar.len > 0)
-    {
-        if(scalar.str[0] == '+')
-            scalar = scalar.sub(1);
-        return from_chars(scalar, val);
-    }
-    return false;
+    scalar = scalar.triml('+');
+    return scalar.len > 0 && from_chars(scalar, val);
 }
 
 

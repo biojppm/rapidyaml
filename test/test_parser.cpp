@@ -717,8 +717,9 @@ TEST(Parser, estimate_capacity_flag)
 #define RYML_NODBG_SCOPED() nodbg nodbg_{}
 struct nodbg
 {
-    nodbg() { dbg_set_enabled_(false); }
-    ~nodbg() { dbg_set_enabled_(true); }
+    bool prev;
+    nodbg() : prev(dbg_enabled_()) { dbg_set_enabled_(false); }
+    ~nodbg() { dbg_set_enabled_(prev); }
 };
 #endif
 

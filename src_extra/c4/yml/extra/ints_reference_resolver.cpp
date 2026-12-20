@@ -357,9 +357,12 @@ auto ReferenceResolver::find_anchor_data_(evt_size pos, csubstr anchor) const ->
             return &kv.val;
         }
     }
+    // we can't reach this because it can only be
+    // called for anchors that were added before.
+    // but we still assert this understanding:
     rymlassertb_(false); // LCOV_EXCL_LINE
-    C4_NEVER_REACH(); // we can't reach this because it can only be
-                      // called for anchors that were added before
+    C4_NEVER_REACH(); // LCOV_EXCL_LINE
+
 }
 
 bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
@@ -369,9 +372,11 @@ bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
     AnchorData_ const *anch = find_anchor_data_(pos, getstr(pos));
     if C4_LIKELY (!!anch)
         return ! is_merge_elm_(anch->rng.beg);
+    // we can't reach this because it can only be
+    // called for anchors that were added before.
+    // but we still assert this understanding:
     rymlassertb_(false); // LCOV_EXCL_LINE
-    C4_NEVER_REACH(); // we can't reach this because it can only be
-                      // called for anchors that were added before
+    C4_NEVER_REACH(); // LCOV_EXCL_LINE
 }
 C4_SUPPRESS_WARNING_MSVC_POP
 
@@ -1343,46 +1348,45 @@ bool ReferenceResolver::is_any_merge_elm_alia_missing_(evt_size pos) const
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD evt_size ReferenceResolver::send_map_merge_(evt_size parent, keymap_id keymap, evt_bits mask, bool send_shell)
+C4_NODISCARD evt_size ReferenceResolver::send_map_merge_(evt_size parent, const keymap_id keymap, evt_bits mask, bool send_shell)
 {
     rymldbgprints_();
     _c4dbgpf("resolve[{}]: start merge", parent); (void)parent;
     rymlassertb_(detail::hasall(evts.ptr[parent], ievt::BMAP));
     rymlassertb_(!m_opts.keep_repeated_keys());
     rymlassertb_(keymap != nosibling);
+    auto km = [this,keymap]{ return m_keymaps.cget(keymap); };
+    auto kv = [this,keymap](id_type id){ return m_keymaps.cget(keymap).kv(id); };
     // iterate by unique key
-    for(id_type i = 0; i < m_keymaps.cget(keymap).m_unique_keys.m_size; ++i)
+    for(id_type i = 0; i < km().m_unique_keys.m_size; ++i)
     {
-        KnownKeys::KnownKeyRange_ keyentries;
-        KnownKeys::Entry const* selected = m_keymaps.cget(keymap).select(i, &keyentries);
+        KnownKeys::KnownKeyIdRange_ keyentries;
+        id_type selected_id = km().select(i, &keyentries);
         rymlassertb_(keyentries.lo < keyentries.hi);
-        rymlassertb_(selected);
-        _c4dbgpf("resolve[{}]: key {}/{}: #entries={} sel_id={}: {}", parent, i, m_keymaps.cget(keymap).m_unique_keys.m_size, keyentries.hi-keyentries.lo, selected->id, prs_(keyentries.lo->key, true));
+        rymlassertb_(selected_id != NONE);
+        _c4dbgpf("resolve[{}]: key {}/{}: #entries={} sel_entry={} sel_anchor={}: {}", parent, i, km().m_unique_keys.m_size, keyentries.hi-keyentries.lo, selected_id, kv(selected_id).val.id, prs_(kv(selected_id).key, true));
         // iterate all the key's candidate entries
-        for(auto const& kv : keyentries)
+        for(id_type r = keyentries.lo; r < keyentries.hi; ++r)
         {
-            evt_size id = static_cast<evt_size>(kv.val.id);
+            evt_size id = static_cast<evt_size>(kv(r).val.id);
             rymlassertb_(detail::hasall(evts.ptr[id], ievt::KEY_|ievt::SCLR) || detail::hasall(evts.ptr[id], ievt::KEY_|ievt::ALIA));
-            _c4dbgpf("resolve[{}]: key {}/{}: entry[{}/{}] id={}", parent, i, m_keymaps.cget(keymap).m_unique_keys.m_size, &kv-keyentries.lo, keyentries.hi-keyentries.lo, id);
-            if(&kv.val == selected)
+            _c4dbgpf("resolve[{}]: key {}/{}: entry[{}/{}] id={}", parent, i, km().m_unique_keys.m_size, r, keyentries.hi-keyentries.lo, id);
+            if(r == selected_id)
             {
-                if(kv.val.status & KnownKeys::ORIGINAL)
+                if(kv(r).val.status & KnownKeys::ORIGINAL)
                 {
                     _c4dbgpf("resolve[{}]: key id={} ... selected, original", parent, id);
-                    send_keyval_(id, mask);
+                    send_keyval_(id, mask); // this can cause a relocation of known_keys
                 }
                 else
                 {
                     _c4dbgpf("resolve[{}]: key id={} ... selected, mergedin", parent, id);
-                    send_keyval_(id, mask & ~ievt::ANCH);
+                    send_keyval_(id, mask & ~ievt::ANCH); // this can cause a relocation of known_keys
                 }
             }
-            #ifdef RYML_DBG
-            else // not selected!
-            {
+            rymlwithdbg_(else { // not selected!
                 _c4dbgpf("resolve[{}]: key id={} ... not selected, ignore", parent, id);
-            }
-            #endif
+            })
         }
         rymldbgprints_();
     }
@@ -1402,6 +1406,7 @@ void ReferenceResolver::send_keyval_(evt_size id, evt_bits extend_mask)
                  || detail::hasall(evts.ptr[id], ievt::KEY_|ievt::ALIA));
     const Range_ r = keyval_range_(id, extend_mask);
     _c4dbgpf("send_keyval[{}]: key={} extend_mask: anch={} tag={} -> rng={}", id, prs_(getstr(id)), !!(extend_mask & ievt::ANCH), !!(extend_mask & ievt::TAG_), r.beg, r.end);
+    // this can cause a relocation of known_keys
     evt_size _ = send_range_(r.beg, r.end, /*stopbits*/0, extend_mask, /*send_shell*/true);(void)_;
 }
 

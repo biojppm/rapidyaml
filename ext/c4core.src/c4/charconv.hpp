@@ -618,19 +618,26 @@ void write_dec_unchecked(substr buf, T v, unsigned digits_v) noexcept
         quo /= T(100);
         const auto num = (v - quo * T(100)) << 1u; // NOLINT
         v = quo;
-        buf.str[--digits_v] = detail::digits0099[num + 1];
-        buf.str[--digits_v] = detail::digits0099[num];
+        C4_XASSERT(num+1 < (decltype(num))C4_COUNTOF(detail::digits0099));
+        C4_XASSERT(digits_v >= 2);
+        digits_v -= 2;
+        C4_XASSERT(digits_v < buf.len);
+        buf.str[digits_v    ] = detail::digits0099[num    ];
+        buf.str[digits_v + 1] = detail::digits0099[num + 1];
     }
     if(v >= T(10))
     {
-        C4_ASSERT(digits_v == 2);
+        C4_XASSERT(digits_v == 2);
         const auto num = v << 1u;
+        C4_XASSERT(num+1 < (decltype(num))C4_COUNTOF(detail::digits0099));
+        C4_XASSERT(1 < buf.len);
+        buf.str[0] = detail::digits0099[num    ];
         buf.str[1] = detail::digits0099[num + 1];
-        buf.str[0] = detail::digits0099[num];
     }
     else
     {
         C4_ASSERT(digits_v == 1);
+        C4_XASSERT(0 < buf.len);
         buf.str[0] = (char)('0' + v);
     }
 }
@@ -872,9 +879,10 @@ C4_ALWAYS_INLINE bool read_dec(csubstr s, I *C4_RESTRICT v) noexcept
     *v = 0;
     for(char c : s)
     {
-        if C4_UNLIKELY(c < '0' || c > '9')
+        if C4_LIKELY(c >= '0' && c <= '9')
+            *v = ((*v) * I(10)) + (I(c) - I('0'));
+        else
             return false;
-        *v = ((*v) * I(10)) + (I(c) - I('0'));
     }
     return true;
 }
@@ -914,16 +922,24 @@ C4_ALWAYS_INLINE bool read_hex(csubstr s, I *C4_RESTRICT v) noexcept
     return true;
 }
 
+
+#if C4_CPP >= 17
 /** read a binary integer from a string. This is the
  * lowest level (and the fastest) function to do this task.
- * @note does not accept negative numbers
- * @note does not accept leading 0b or 0B
- * @note the string must not be empty
+ * @note does not accept negative numbers.
+ * @note does not accept leading 0b or 0B.
+ * @note the string must not be empty.
  * @note the string must be trimmed. Whitespace is not accepted.
- * @note there is no check for overflow; the value wraps around
- * in a way similar to the standard C/C++ overflow behavior.
- * For example, `read_bin<int8_t>("10000000", &val)` returns true
- * and val will be set to 0 because 1111111 is the max i8 value.
+ * @note with unsigned types, this function does not check for
+ * overflow; the value wraps around in a way similar to the standard
+ * C/C++ overflow behavior. With signed types, the function returns
+ * false on overflow, because overflowing wraps around to negative
+ * values and it would be undefined behaviour to left-shift the
+ * negative value. For example, `read_bin<uint8_t>("100000000", &val)`
+ * returns true and `val` will be set to 0 because 11111111 is the max
+ * u8 value. In contrast, `read_bin<int8_t>("10000000", &val)` returns
+ * false.
+ *
  * @see overflows<T>() to find out if a number string overflows a type range
  * @return true if the conversion was successful (no overflow check) */
 template<class I>
@@ -933,16 +949,99 @@ C4_ALWAYS_INLINE bool read_bin(csubstr s, I *C4_RESTRICT v) noexcept
     C4_STATIC_ASSERT(std::is_integral<I>::value);
     C4_ASSERT(!s.empty());
     *v = 0;
+    if C4_IF_CONSTEXPR (std::is_unsigned<I>::value)
+    {
+        for(char c : s)
+        {
+            *v <<= 1;
+            if C4_LIKELY (c == '0' || c == '1')
+                *v |= I(c - '0');
+            else
+                return false;
+        }
+        return true;
+    }
+    else
+    {
+        for(char c : s)
+        {
+            *v <<= 1;
+            if C4_LIKELY (c == '0' || c == '1')
+            {
+                // shifting a negative value is UB.
+                // so we need to bail out:
+                if C4_UNLIKELY (*v < 0)
+                    goto neg; // NOLINT
+                *v |= I(c - '0');
+            }
+            else
+            {
+                return false;
+            }
+        }
+        return true;
+    neg:
+        if C4_LIKELY (s.triml('0') == detail::charconv_digits<I>::min_value_bin())
+        {
+            *v = std::numeric_limits<I>::min();
+            return true;
+        }
+        return false;
+    }
+}
+#else
+template<class I>
+C4_NO_UBSAN_IOVRFLW
+C4_ALWAYS_INLINE auto read_bin(csubstr s, I *C4_RESTRICT v) noexcept
+    -> typename std::enable_if<std::is_unsigned<I>::value, bool>::type
+{
+    C4_STATIC_ASSERT(std::is_integral<I>::value);
+    C4_ASSERT(!s.empty());
+    *v = 0;
     for(char c : s)
     {
         *v <<= 1;
-        if(c == '1')
-            *v |= 1;
-        else if(c != '0')
+        if C4_LIKELY (c == '0' || c == '1')
+            *v |= I(c - '0');
+        else
             return false;
     }
     return true;
 }
+template<class I>
+C4_NO_UBSAN_IOVRFLW
+C4_ALWAYS_INLINE auto read_bin(csubstr s, I *C4_RESTRICT v) noexcept
+    -> typename std::enable_if<std::is_signed<I>::value, bool>::type
+{
+    C4_STATIC_ASSERT(std::is_integral<I>::value);
+    C4_ASSERT(!s.empty());
+    *v = 0;
+    for(char c : s)
+    {
+        *v <<= 1;
+        if C4_LIKELY (c == '0' || c == '1')
+        {
+            if C4_LIKELY (*v >= 0)
+                *v |= I(c - '0');
+            else
+                goto ovf; // NOLINT
+        }
+        else
+        {
+            return false;
+        }
+    }
+    return true;
+ovf:
+    if C4_LIKELY (s.triml('0') == detail::charconv_digits<I>::min_value_bin())
+    {
+        *v = std::numeric_limits<I>::min();
+        return true;
+    }
+    return false;
+}
+#endif
+
 
 /** read an octal integer from a string. This is the
  * lowest level (and the fastest) function to do this task.
@@ -965,9 +1064,10 @@ C4_ALWAYS_INLINE bool read_oct(csubstr s, I *C4_RESTRICT v) noexcept
     *v = 0;
     for(char c : s)
     {
-        if C4_UNLIKELY(c < '0' || c > '7')
+        if C4_LIKELY(c >= '0' && c <= '7')
+            *v = ((*v) * I(8)) + (I(c) - I('0'));
+        else
             return false;
-        *v = ((*v) * I(8)) + (I(c) - I('0'));
     }
     return true;
 }
@@ -1121,11 +1221,11 @@ C4_ALWAYS_INLINE size_t itoa(substr buf, T v) noexcept
     }
     // when T is the min value (eg i8: -128), negating it
     // will overflow, so treat the min as a special case
-    if C4_LIKELY(v != std::numeric_limits<T>::min())
+    if C4_LIKELY (v != std::numeric_limits<T>::min())
     {
         v = (T)-v;
         unsigned digits = digits_dec(v);
-        if C4_LIKELY(buf.len >= digits + 1u)
+        if C4_LIKELY (buf.len >= digits + 1u)
         {
             buf.str[0] = '-';
             write_dec_unchecked(buf.sub(1), v, digits);
@@ -1649,7 +1749,6 @@ auto overflows(csubstr str) noexcept
     -> typename std::enable_if<std::is_unsigned<T>::value, bool>::type
 {
     C4_STATIC_ASSERT(std::is_integral<T>::value);
-
     if C4_UNLIKELY(str.len == 0)
     {
         return false;
@@ -1674,7 +1773,7 @@ auto overflows(csubstr str) noexcept
                 size_t fno = str.first_not_of('0', 2);
                 if (fno == csubstr::npos)
                     return false;
-                return !(str.len <= fno +(sizeof(T) * 8));
+                return !(str.len <= fno + (sizeof(T) * 8));
             }
             case 'o':
             case 'O':
@@ -1921,44 +2020,63 @@ inline size_t scan_one(csubstr str, const char *type_fmt, T *v)
 
 
 #if C4CORE_HAVE_STD_TOCHARS
+// std::to_chars() is flawed when the buffer is too small: it returns
+// the original end pointer, which is useless because here we need to
+// know _exactly_ how many characters the buffer must have to fit the
+// result.
+//
+// So we take the pessimistic view, and return as many digits as could
+// ever be required, both in rtoa10 and rtoa16. That is taken to be
+// max_digits10, to which we add 1 to account for a possible sign
+// character. We use this also for hex floats, because there is no
+// max_digits16, and the decimal version is larger anyway, which
+// therefore is enough to accomodate the result.
 template<class T>
-C4_ALWAYS_INLINE size_t rtoa(substr buf, T v, int precision=-1, RealFormat_e formatting=FTOA_FLEX) noexcept
+size_t rtoa_maxchars(size_t len) noexcept
+{
+    enum : size_t { maxchars_ = static_cast<size_t>(1 + 2 * std::numeric_limits<T>::max_digits10) };
+    return maxchars_ > len ? maxchars_ : len;
+}
+template<class T>
+C4_ALWAYS_INLINE size_t rtoa10(substr buf, T v, int precision=-1, RealFormat_e formatting=FTOA_FLEX) noexcept
 {
     std::to_chars_result result;
-    size_t pos = 0;
-    if(formatting == FTOA_HEXA)
-    {
-        if(buf.len > size_t(2))
-        {
-            buf.str[0] = '0';
-            buf.str[1] = 'x';
-        }
-        pos += size_t(2);
-    }
     if(precision == -1)
-        result = std::to_chars(buf.str + pos, buf.str + buf.len, v, (std::chars_format)formatting);
+        result = std::to_chars(buf.str, buf.str + buf.len, v, (std::chars_format)formatting);
     else
-        result = std::to_chars(buf.str + pos, buf.str + buf.len, v, (std::chars_format)formatting, precision);
-    if(result.ec == std::errc())
+        result = std::to_chars(buf.str, buf.str + buf.len, v, (std::chars_format)formatting, precision);
+    if C4_LIKELY (result.ec == std::errc()) // all good.
     {
-        // all good, no errors.
-        C4_ASSERT(result.ptr >= buf.str);
-        ptrdiff_t delta = result.ptr - buf.str;
-        return static_cast<size_t>(delta);
+        C4_XASSERT(result.ptr >= buf.str);
+        return static_cast<size_t>(result.ptr - buf.str);
     }
-    C4_ASSERT(result.ec == std::errc::value_too_large);
-    // This is unfortunate.
-    //
-    // When the result can't fit in the given buffer,
-    // std::to_chars() returns the end pointer it was originally
-    // given, which is useless because here we would like to know
-    // _exactly_ how many characters the buffer must have to fit
-    // the result.
-    //
-    // So we take the pessimistic view, and assume as many digits
-    // as could ever be required:
-    size_t ret = static_cast<size_t>(std::numeric_limits<T>::max_digits10);
-    return ret > buf.len ? ret : buf.len + 1;
+    else // unhappy path: see comment above.
+    {
+        C4_XASSERT(result.ec == std::errc::value_too_large);
+        return rtoa_maxchars<T>(buf.len);
+    }
+}
+template<class T>
+size_t rtoa16(substr buf, T v, int precision=-1) noexcept
+{
+    std::to_chars_result result;
+    // start at 2 because we need to leave room for leading 0x
+    if(precision == -1)
+        result = std::to_chars(buf.str + 2, buf.str + buf.len, v, std::chars_format::hex);
+    else
+        result = std::to_chars(buf.str + 2, buf.str + buf.len, v, std::chars_format::hex, precision);
+    if C4_LIKELY (result.ec == std::errc()) // all good.
+    {
+        C4_XASSERT(result.ptr > buf.str + 2);
+        buf.str[0] = '0';
+        buf.str[1] = 'x';
+        return static_cast<size_t>(result.ptr - buf.str);
+    }
+    else // unhappy path: see comment above.
+    {
+        C4_XASSERT(result.ec == std::errc::value_too_large);
+        return rtoa_maxchars<T>(buf.len);
+    }
 }
 #endif // C4CORE_HAVE_STD_TOCHARS
 
@@ -2065,7 +2183,10 @@ power:
 C4_ALWAYS_INLINE size_t ftoa(substr str, float v, int precision=-1, RealFormat_e formatting=FTOA_FLEX) noexcept
 {
 #if C4CORE_HAVE_STD_TOCHARS
-    return detail::rtoa(str, v, precision, formatting);
+    return formatting != FTOA_HEXA ?
+        detail::rtoa10(str, v, precision, formatting)
+        :
+        detail::rtoa16(str, v, precision);
 #else
     char fmt[16];
     detail::get_real_format_str(fmt, precision, formatting, /*length_modifier*/"");
@@ -2091,7 +2212,10 @@ C4_ALWAYS_INLINE size_t ftoa(substr str, float v, int precision=-1, RealFormat_e
 C4_ALWAYS_INLINE size_t dtoa(substr str, double v, int precision=-1, RealFormat_e formatting=FTOA_FLEX) noexcept
 {
 #if C4CORE_HAVE_STD_TOCHARS
-    return detail::rtoa(str, v, precision, formatting);
+    return formatting != FTOA_HEXA ?
+        detail::rtoa10(str, v, precision, formatting)
+        :
+        detail::rtoa16(str, v, precision);
 #else
     char fmt[16];
     detail::get_real_format_str(fmt, precision, formatting, /*length_modifier*/"l");
@@ -2106,9 +2230,10 @@ C4_ALWAYS_INLINE size_t dtoa(substr str, double v, int precision=-1, RealFormat_
  *
  * @{ */
 
-/** Convert a string to a single precision real number.
- * The input string must be trimmed to the value, ie
- * no leading or trailing whitespace can be present.
+/** Convert a string to a single precision real number. The input
+ * string must be a non-empty string, and the string trimmed to the
+ * value, ie no leading or trailing whitespace can be present.
+ *
  * @return true iff the conversion succeeded
  * @see atof_first() if the string is not trimmed
  */
@@ -2167,9 +2292,10 @@ inline size_t atof_first(csubstr str, float * C4_RESTRICT v) noexcept
  *
  * @{ */
 
-/** Convert a string to a double precision real number.
- * The input string must be trimmed to the value, ie
- * no leading or trailing whitespace can be present.
+/** Convert a string to a double precision real number. The input
+ * string must be a non-empty string, and the string trimmed to the
+ * value, ie no leading or trailing whitespace can be present.
+ *
  * @return true iff the conversion succeeded
  * @see atod_first() if the string is not trimmed
  */
