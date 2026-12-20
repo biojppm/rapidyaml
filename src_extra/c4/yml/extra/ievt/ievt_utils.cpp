@@ -8,11 +8,14 @@
     #endif
 #endif
 
-#ifndef C4_YML_EXTRA_INTS_UTILS_HPP_
-#include "c4/yml/extra/ints_utils.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_UTILS_HPP_
+#include "c4/yml/extra/ievt/ievt_utils.hpp"
 #endif
-#ifndef C4_YML_EXTRA_INTS_FORMAT_HPP_
-#include "c4/yml/extra/ints_format.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_FORMAT_HPP_
+#include "c4/yml/extra/ievt/ievt_format.hpp"
+#endif
+#ifndef C4_YML_EXTRA_IEVT_IEVT_FORMAT_DEF_HPP_
+#include "c4/yml/extra/ievt/ievt_format.def.hpp"
 #endif
 #ifndef C4_YML_WRITER_FILE_HPP_
 #include "c4/yml/writer_file.hpp"
@@ -20,9 +23,7 @@
 
 
 C4_SUPPRESS_WARNING_PUSH
-C4_SUPPRESS_WARNING_GCC("-Wold-style-cast")
-C4_SUPPRESS_WARNING_CLANG("-Wold-style-cast")
-// NOLINTBEGIN(*-signed-bitwise,*avoid-c-style-cast)
+// NOLINTBEGIN(*-signed-bitwise)
 
 
 namespace c4 {
@@ -102,10 +103,10 @@ csubstr to_str_sub(substr buf, evt_bits flags)
     return buf.first(reqsize);
 }
 
-void events_ints_print(csubstr parsed_yaml, csubstr arena, evt_bits const* evts, evt_size evts_sz, bool indent, FILE *file)
+void ievt_print(cievtbufs const& C4_RESTRICT bufs, bool indent, FILE *file)
 {
     WriterFile writer(file);
-    format_ints(writer, parsed_yaml, arena, evts, evts_sz, indent);
+    format_ints(writer, bufs, indent);
 }
 
 } // namespace ievt

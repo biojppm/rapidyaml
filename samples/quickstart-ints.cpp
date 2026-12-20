@@ -12,13 +12,13 @@
     #include <ryml_ints.hpp>
 #else
 #include <c4/yml/parse_engine.def.hpp>
-#include <c4/yml/extra/event_handler_ints.hpp>
-#include <c4/yml/extra/ints_utils.hpp> // estimate size, print
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
+#include <c4/yml/extra/ievt/ievt_utils.hpp> // estimate size, print
 #include <c4/std/vector.hpp>
 #include <c4/yml/file.hpp>
 #include <c4/yml/writer_buf.hpp>
-#include <c4/yml/extra/emitter_ints.hpp>
-#include <c4/yml/extra/emitter_ints.def.hpp>
+#include <c4/yml/extra/ievt/ievt_emitter.hpp>
+#include <c4/yml/extra/ievt/ievt_emitter.def.hpp>
 #include <c4/yml/std/string.hpp>
 #endif
 
@@ -37,9 +37,9 @@ struct IntsParserFixedBuffers;
 // a helper to parse the YAML
 struct IntsParserDynamicBuffers
 {
-    using handler_type = ievt::EventHandlerInts<dynamic_buffers>;
+    using handler_type = ievt::ParseHandlerIevt<dynamic_buffers>;
     using parser_type = c4::yml::ParseEngine<handler_type>;
-    using Result = ievt::Buffers;
+    using Result = ievt::ievtbufs;
 
 public:
 
@@ -64,7 +64,7 @@ public:
 // a helper to parse the YAML
 struct IntsParserFixedBuffers
 {
-    using handler_type = ievt::EventHandlerInts<fixed_buffers>;
+    using handler_type = ievt::ParseHandlerIevt<fixed_buffers>;
     using parser_type = c4::yml::ParseEngine<handler_type>;
     // holds the buffers necessary for getting the int events
     struct Result
@@ -297,10 +297,10 @@ int compare_to_expected(c4::csubstr src,
 size_t emit_yaml(c4::substr yaml,
                  c4::csubstr src,
                  c4::csubstr arena,
-                 ievt::evtbuf evts,
+                 ievt::ievtbuf evts,
                  c4::yml::EmitOptions const& opts={})
 {
-    ievt::EmitterInts<c4::yml::WriterBuf> emitter(opts, yaml);
+    ievt::IevtEmitter<c4::yml::WriterBuf> emitter(opts, yaml);
     emitter.emit_as(c4::yml::EMIT_YAML, evts.ptr, evts.len, src, arena);
     return emitter.get_result(/*error_on_excess*/false).len;
 }
@@ -309,7 +309,7 @@ template<class CharContainer>
 void emit_yaml(CharContainer *cont,
                c4::csubstr src,
                c4::csubstr arena,
-               ievt::evtbuf evts,
+               ievt::ievtbuf evts,
                c4::yml::EmitOptions const& opts={})
 {
     const size_t cap = cont->capacity();
@@ -323,7 +323,7 @@ void emit_yaml(CharContainer *cont,
 template<class CharContainer>
 CharContainer emit_yaml(c4::csubstr src,
                         c4::csubstr arena,
-                        ievt::evtbuf evts,
+                        ievt::ievtbuf evts,
                         c4::yml::EmitOptions const& opts={})
 {
     CharContainer c;
@@ -496,9 +496,7 @@ int main(int argc, const char *argv[])
         {
             if( ! args.quiet)
             {
-                ievt::events_ints_print(result.src,
-                                        result.arena,
-                                        result.evts.ptr, result.evts.len);
+                ievt::ievt_print(result);
             }
         }
         else
@@ -546,10 +544,11 @@ int main(int argc, const char *argv[])
         {
             if( ! args.quiet)
             {
-                c4::csubstr actual_buffer = args.retry ? yaml : c4::to_csubstr(result.yaml);
-                ievt::events_ints_print(actual_buffer, c4::to_csubstr(result.arena),
-                                        result.events.data(),
-                                        static_cast<ievt::evt_size>(result.events.size()));
+                ievt::cievtbufs bufs(
+                    ievt::cievtbuf{result.events.data(), static_cast<ievt::evt_size>(result.events.size())},
+                    args.retry ? yaml : c4::to_csubstr(result.yaml),
+                    c4::to_csubstr(result.arena));
+                ievt::ievt_print(bufs);
             }
         }
         else
@@ -564,7 +563,7 @@ int main(int argc, const char *argv[])
 
         if( ! args.quiet)
         {
-            ievt::evtbuf evts;
+            ievt::ievtbuf evts;
             evts.ptr = result.events.data();
             evts.len = static_cast<ievt::evt_size>(result.events.size());
             evts.cap = static_cast<ievt::evt_size>(result.events.capacity());

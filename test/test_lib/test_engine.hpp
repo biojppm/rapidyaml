@@ -53,10 +53,10 @@ private:
 
 //-----------------------------------------------------------------------------
 
-#define ENGINE_TEST_ERR(name, refyaml)                              ENGINE_TEST_ERRLOCOPT_(name, ParserOptions{}, TestCaseFlags_e{}, Location{}, refyaml)
-#define ENGINE_TEST_ERR_(name, testcaseflags, refyaml)              ENGINE_TEST_ERRLOCOPT_(name, ParserOptions{}, testcaseflags    , Location{}, refyaml)
-#define ENGINE_TEST_ERRLOC(name, location, refyaml)                 ENGINE_TEST_ERRLOCOPT_(name, ParserOptions{}, TestCaseFlags_e{}, location  , refyaml)
-#define ENGINE_TEST_ERRLOC_(name, testcaseflags, location, refyaml) ENGINE_TEST_ERRLOCOPT_(name, ParserOptions{}, testcaseflags    , location  , refyaml)
+#define ENGINE_TEST_ERR(name, refyaml)                              ENGINE_TEST_ERRLOCOPT_(name, ParseOptions{}, TestCaseFlags_e{}, Location{}, refyaml)
+#define ENGINE_TEST_ERR_(name, testcaseflags, refyaml)              ENGINE_TEST_ERRLOCOPT_(name, ParseOptions{}, testcaseflags    , Location{}, refyaml)
+#define ENGINE_TEST_ERRLOC(name, location, refyaml)                 ENGINE_TEST_ERRLOCOPT_(name, ParseOptions{}, TestCaseFlags_e{}, location  , refyaml)
+#define ENGINE_TEST_ERRLOC_(name, testcaseflags, location, refyaml) ENGINE_TEST_ERRLOCOPT_(name, ParseOptions{}, testcaseflags    , location  , refyaml)
 #define ENGINE_TEST_ERROPT(name, parseoptions, refyaml)             ENGINE_TEST_ERRLOCOPT_(name, parseoptions   , TestCaseFlags_e{}, Location{}, refyaml)
 #define ENGINE_TEST_ERROPT_(name, parseoptions, location, refyaml)  ENGINE_TEST_ERRLOCOPT_(name, parseoptions   , TestCaseFlags_e{}, location  , refyaml)
 #define ENGINE_TEST_ERRLOCOPT_(name, parseoptions, testcaseflags, location, refyaml) \
@@ -130,7 +130,7 @@ static void events_##name(EvtHandlerClass &ps)
 
 /* declare a parse engine test for the existing event handlers.
  * The extra arguments are for the ctor of EngineEvtTestCase */
-#define ENGINE_TEST(name, ...) ENGINE_TEST_(name, ParserOptions{}, __VA_ARGS__)
+#define ENGINE_TEST(name, ...) ENGINE_TEST_(name, ParseOptions{}, __VA_ARGS__)
 
 
 /* declare a parse engine test for the existing event handlers.

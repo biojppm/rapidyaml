@@ -283,7 +283,7 @@ ParseEngine<EventHandler>::~ParseEngine() noexcept
 }
 
 template<class EventHandler>
-ParseEngine<EventHandler>::ParseEngine(EventHandler *evt_handler, ParserOptions const& opts)
+ParseEngine<EventHandler>::ParseEngine(EventHandler *evt_handler, ParseOptions const& opts)
     : m_options(opts)
     , m_evt_handler(evt_handler)
     , m_pending_anchors()

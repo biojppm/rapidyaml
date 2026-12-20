@@ -2165,7 +2165,7 @@ const IntEventsCase test_cases[] = {
     // make the declarations shorter
     #define e(...) IntEventWithScalar{__VA_ARGS__}
     #define tc_(opts, ys, ...) IntEventsCase{__FILE__, __LINE__, opts.resolve_tags(true), ys, std::initializer_list<IntEventWithScalar>(__VA_ARGS__)}
-    #define tc(ys, ...) tc_(ParserOptions{}.resolve_tags(true), ys, __VA_ARGS__)
+    #define tc(ys, ...) tc_(ParseOptions{}.resolve_tags(true), ys, __VA_ARGS__)
     // case -------------------------------------------------
     tc("!yamlscript/v0/bare\n--- !code\n42\n",
        {

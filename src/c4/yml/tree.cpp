@@ -7,8 +7,8 @@
 #ifndef C4_YML_NODE_HPP_
 #include "c4/yml/node.hpp"
 #endif
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/reference_resolver.hpp"
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#include "c4/yml/tree_resolver.hpp"
 #endif
 
 
@@ -1186,11 +1186,11 @@ void Tree::resolve(ResolveOptions const& opts, ResolveParams const& params)
 {
     if(m_size == 0)
         return;
-    ReferenceResolver rr(callbacks());
+    TreeResolver rr(callbacks());
     resolve(&rr, opts, params);
 }
 
-void Tree::resolve(ReferenceResolver *C4_RESTRICT rr, ResolveOptions const& opts, ResolveParams const& params)
+void Tree::resolve(TreeResolver *C4_RESTRICT rr, ResolveOptions const& opts, ResolveParams const& params)
 {
     if(m_size == 0)
         return;
@@ -1921,7 +1921,7 @@ void Tree::_check_next_flags(id_type node, type_bits f)
 //-----------------------------------------------------------------------------
 
 #ifndef C4_YML_EVENT_HANDLER_TREE_HPP_
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #endif
 #ifndef C4_YML_PARSE_ENGINE_DEF_HPP_
 #include "c4/yml/parse_engine.def.hpp"

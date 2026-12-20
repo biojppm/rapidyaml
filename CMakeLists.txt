@@ -61,8 +61,6 @@ c4_add_library(ryml
         c4/yml/error.hpp
         c4/yml/error.def.hpp
         c4/yml/escape_scalar.hpp
-        c4/yml/event_handler_stack.hpp
-        c4/yml/event_handler_tree.hpp
         c4/yml/file.hpp
         c4/yml/filter_processor.hpp
         c4/yml/fwd.hpp
@@ -75,9 +73,9 @@ c4_add_library(ryml
         c4/yml/parse.cpp
         c4/yml/parse_engine.hpp
         c4/yml/parse_engine.def.hpp
+        c4/yml/parse_handler_stack.hpp
+        c4/yml/parse_handler_tree.hpp
         c4/yml/parse_options.hpp
-        c4/yml/reference_resolver.hpp
-        c4/yml/reference_resolver.cpp
         c4/yml/resolve_options.hpp
         c4/yml/scalar_charconv.hpp
         c4/yml/scalar_style.hpp
@@ -90,6 +88,8 @@ c4_add_library(ryml
         c4/yml/tag.cpp
         c4/yml/tree.hpp
         c4/yml/tree.cpp
+        c4/yml/tree_resolver.hpp
+        c4/yml/tree_resolver.cpp
         c4/yml/version.hpp
         c4/yml/version.cpp
         c4/yml/writer.hpp
@@ -175,28 +175,29 @@ if(RYML_EXTRA_ALL
     # test the extra facilities as well
     if(RYML_EXTRA_INTS OR RYML_EXTRA_ALL)
         list(APPEND RYML_EXTRA_SRC
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/emitter_ints.def.hpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/emitter_ints.hpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/event_handler_ints.hpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/event_handler_ints_no_resize.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/event_handler_ints_resize.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/event_ints.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/event_ints.hpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_reference_resolver.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_reference_resolver.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_emitter.def.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_emitter.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler_noresize.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler_resize.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_event.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_event.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_resolver.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_resolver.hpp"
         )
     endif()
     if(RYML_EXTRA_INTS_UTILS OR RYML_EXTRA_ALL)
         list(APPEND RYML_EXTRA_SRC
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_format.hpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_utils.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_utils.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_format.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_format.def.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_utils.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_utils.hpp"
         )
     endif()
     if(RYML_EXTRA_TESTSUITE OR RYML_EXTRA_ALL)
         list(APPEND RYML_EXTRA_SRC
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_to_testsuite.cpp"
-            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ints_to_testsuite.hpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_to_testsuite.cpp"
+            "${CMAKE_CURRENT_LIST_DIR}/src_extra/c4/yml/extra/ievt/ievt_to_testsuite.hpp"
         )
     endif()
     target_include_directories(ryml PUBLIC

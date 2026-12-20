@@ -1,13 +1,13 @@
-#ifndef C4_YML_EXTRA_EMITTER_INTS_HPP_
-#define C4_YML_EXTRA_EMITTER_INTS_HPP_
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EMITTER_HPP_
+#define C4_YML_EXTRA_IEVT_IEVT_EMITTER_HPP_
 
-/** @file emitter_ints.hpp */
+/** @file ievt_emitter.hpp */
 
 #ifndef C4_YML_EMIT_OPTIONS_HPP_
 #include "c4/yml/emit_options.hpp"
 #endif
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#include "c4/yml/extra/event_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include "c4/yml/extra/ievt/ievt_event.hpp"
 #endif
 #ifndef C4_YML_EXTRA_DETAIL_STACK_HPP_
 #include "c4/yml/detail/stack.hpp"
@@ -24,7 +24,7 @@ namespace ievt {
  * @ingroup doc_emit
  */
 template<class Writer>
-class EmitterInts : public Writer
+class IevtEmitter : public Writer
 {
 public:
 
@@ -34,7 +34,7 @@ public:
      * @param args arguments to be forwarded to the constructor of the writer.
      */
     template<class ...WriterArgs>
-    EmitterInts(EmitOptions const& opts, WriterArgs &&...args) noexcept // NOLINT(*explicit*)
+    IevtEmitter(EmitOptions const& opts, WriterArgs &&...args) noexcept // NOLINT(*explicit*)
         : Writer(std::forward<WriterArgs>(args)...)
         , m_evts()
         , m_evts_size()
@@ -295,4 +295,4 @@ private:
 } // namespace yml
 } // namespace c4
 
-#endif /* C4_YML_EXTRA_EMITTER_INTS_HPP_ */
+#endif /* C4_YML_EXTRA_IEVT_IEVT_EMITTER_HPP_ */

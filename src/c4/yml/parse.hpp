@@ -14,7 +14,7 @@ namespace yml {
 class Tree;
 class NodeRef;
 template<class EventHandler> class ParseEngine;
-struct EventHandlerTree;
+struct ParseHandlerTree;
 RYML_EXPORT id_type estimate_tree_capacity(csubstr src); // NOLINT
 
 
@@ -26,16 +26,16 @@ RYML_EXPORT id_type estimate_tree_capacity(csubstr src); // NOLINT
  *
  * @warning This class cannot parse YAML which has container
  * keys. This is not a limitation of the @ref ParseEngine itself, but of the
- * @ref EventHandlerTree, which is present because the @ref Tree does
+ * @ref ParseHandlerTree, which is present because the @ref Tree does
  * not accept containers as keys. However, the @ref ParseEngine *can*
  * parse container keys; consult its documentation for more details.
  *
- * @see @ref ParserOptions
+ * @see @ref ParseOptions
  * @see @ref ParseEngine
- * @see @ref EventHandlerTree
+ * @see @ref ParseHandlerTree
  * @see @ref doc_event_handlers
  * */
-using Parser = ParseEngine<EventHandlerTree>;
+using Parser = ParseEngine<ParseHandlerTree>;
 
 
 //-----------------------------------------------------------------------------
@@ -49,7 +49,7 @@ using Parser = ParseEngine<EventHandlerTree>;
  * call). These overloads accept an existing parser object, and
  * provide the opportunity to use special parser options.
  *
- * @see ParserOptions
+ * @see ParseOptions
  *
  * @{
  */
@@ -114,24 +114,24 @@ RYML_EXPORT Tree parse_json_in_place(Parser *parser,                   substr js
  */
 
 // this is vertically aligned to highlight the parameter differences.
-RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (1) parse YAML into an existing tree node. The filename will be used in any error messages arising during the parse.
-RYML_EXPORT void parse_in_place(                  substr yaml, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (2) like (1) but no filename will be reported
-RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, Tree *t                 , ParserOptions const& opts={}); ///< (3) parse YAML into an existing tree, into its root node.
-RYML_EXPORT void parse_in_place(                  substr yaml, Tree *t                 , ParserOptions const& opts={}); ///< (4) like (3) but no filename will be reported
-RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, NodeRef node            , ParserOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
-RYML_EXPORT void parse_in_place(                  substr yaml, NodeRef node            , ParserOptions const& opts={}); ///< (6) like (5) but no filename will be reported
-RYML_EXPORT Tree parse_in_place(csubstr filename, substr yaml                          , ParserOptions const& opts={}); ///< (7) create a new tree, and parse YAML into its root node.
-RYML_EXPORT Tree parse_in_place(                  substr yaml                          , ParserOptions const& opts={}); ///< (8) like (7) but no filename will be reported
+RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (1) parse YAML into an existing tree node. The filename will be used in any error messages arising during the parse.
+RYML_EXPORT void parse_in_place(                  substr yaml, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (2) like (1) but no filename will be reported
+RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, Tree *t                 , ParseOptions const& opts={}); ///< (3) parse YAML into an existing tree, into its root node.
+RYML_EXPORT void parse_in_place(                  substr yaml, Tree *t                 , ParseOptions const& opts={}); ///< (4) like (3) but no filename will be reported
+RYML_EXPORT void parse_in_place(csubstr filename, substr yaml, NodeRef node            , ParseOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
+RYML_EXPORT void parse_in_place(                  substr yaml, NodeRef node            , ParseOptions const& opts={}); ///< (6) like (5) but no filename will be reported
+RYML_EXPORT Tree parse_in_place(csubstr filename, substr yaml                          , ParseOptions const& opts={}); ///< (7) create a new tree, and parse YAML into its root node.
+RYML_EXPORT Tree parse_in_place(                  substr yaml                          , ParseOptions const& opts={}); ///< (8) like (7) but no filename will be reported
 
 // this is vertically aligned to highlight the parameter differences.
-RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (1) parse JSON into an existing tree node. The filename will be used in any error messages arising during the parse.
-RYML_EXPORT void parse_json_in_place(                  substr json, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (2) like (1) but no filename will be reported
-RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, Tree *t                 , ParserOptions const& opts={}); ///< (3) parse JSON into an existing tree, into its root node.
-RYML_EXPORT void parse_json_in_place(                  substr json, Tree *t                 , ParserOptions const& opts={}); ///< (4) like (3) but no filename will be reported
-RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, NodeRef node            , ParserOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
-RYML_EXPORT void parse_json_in_place(                  substr json, NodeRef node            , ParserOptions const& opts={}); ///< (6) like (5) but no filename will be reported
-RYML_EXPORT Tree parse_json_in_place(csubstr filename, substr json                          , ParserOptions const& opts={}); ///< (7) create a new tree, and parse JSON into its root node.
-RYML_EXPORT Tree parse_json_in_place(                  substr json                          , ParserOptions const& opts={}); ///< (8) like (7) but no filename will be reported
+RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (1) parse JSON into an existing tree node. The filename will be used in any error messages arising during the parse.
+RYML_EXPORT void parse_json_in_place(                  substr json, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (2) like (1) but no filename will be reported
+RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, Tree *t                 , ParseOptions const& opts={}); ///< (3) parse JSON into an existing tree, into its root node.
+RYML_EXPORT void parse_json_in_place(                  substr json, Tree *t                 , ParseOptions const& opts={}); ///< (4) like (3) but no filename will be reported
+RYML_EXPORT void parse_json_in_place(csubstr filename, substr json, NodeRef node            , ParseOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
+RYML_EXPORT void parse_json_in_place(                  substr json, NodeRef node            , ParseOptions const& opts={}); ///< (6) like (5) but no filename will be reported
+RYML_EXPORT Tree parse_json_in_place(csubstr filename, substr json                          , ParseOptions const& opts={}); ///< (7) create a new tree, and parse JSON into its root node.
+RYML_EXPORT Tree parse_json_in_place(                  substr json                          , ParseOptions const& opts={}); ///< (8) like (7) but no filename will be reported
 
 /** @} */
 
@@ -148,7 +148,7 @@ RYML_EXPORT Tree parse_json_in_place(                  substr json              
  * existing parser object, and provide the opportunity to use special
  * parser options.
  *
- * @see ParserOptions
+ * @see ParseOptions
  *
  *
  * @note These freestanding functions use a temporary parser object,
@@ -276,24 +276,24 @@ RYML_DEPRECATED(RYML_DONT_PARSE_SUBSTR_IN_ARENA) Tree parse_json_in_arena(Parser
  */
 
 // this is vertically aligned to highlight the parameter differences.
-RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (1) parse YAML into an existing tree node. The filename will be used in any error messages arising during the parse.
-RYML_EXPORT void parse_in_arena(                  csubstr yaml, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (2) like (1) but no filename will be reported
-RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, Tree *t                 , ParserOptions const& opts={}); ///< (3) parse YAML into an existing tree, into its root node.
-RYML_EXPORT void parse_in_arena(                  csubstr yaml, Tree *t                 , ParserOptions const& opts={}); ///< (4) like (3) but no filename will be reported
-RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, NodeRef node            , ParserOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
-RYML_EXPORT void parse_in_arena(                  csubstr yaml, NodeRef node            , ParserOptions const& opts={}); ///< (6) like (5) but no filename will be reported
-RYML_EXPORT Tree parse_in_arena(csubstr filename, csubstr yaml                          , ParserOptions const& opts={}); ///< (7) create a new tree, and parse YAML into its root node.
-RYML_EXPORT Tree parse_in_arena(                  csubstr yaml                          , ParserOptions const& opts={}); ///< (8) like (7) but no filename will be reported
+RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (1) parse YAML into an existing tree node. The filename will be used in any error messages arising during the parse.
+RYML_EXPORT void parse_in_arena(                  csubstr yaml, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (2) like (1) but no filename will be reported
+RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, Tree *t                 , ParseOptions const& opts={}); ///< (3) parse YAML into an existing tree, into its root node.
+RYML_EXPORT void parse_in_arena(                  csubstr yaml, Tree *t                 , ParseOptions const& opts={}); ///< (4) like (3) but no filename will be reported
+RYML_EXPORT void parse_in_arena(csubstr filename, csubstr yaml, NodeRef node            , ParseOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
+RYML_EXPORT void parse_in_arena(                  csubstr yaml, NodeRef node            , ParseOptions const& opts={}); ///< (6) like (5) but no filename will be reported
+RYML_EXPORT Tree parse_in_arena(csubstr filename, csubstr yaml                          , ParseOptions const& opts={}); ///< (7) create a new tree, and parse YAML into its root node.
+RYML_EXPORT Tree parse_in_arena(                  csubstr yaml                          , ParseOptions const& opts={}); ///< (8) like (7) but no filename will be reported
 
 // this is vertically aligned to highlight the parameter differences.
-RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (1) parse JSON into an existing tree node. The filename will be used in any error messages arising during the parse.
-RYML_EXPORT void parse_json_in_arena(                  csubstr json, Tree *t, id_type node_id, ParserOptions const& opts={}); ///< (2) like (1) but no filename will be reported
-RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, Tree *t                 , ParserOptions const& opts={}); ///< (3) parse JSON into an existing tree, into its root node.
-RYML_EXPORT void parse_json_in_arena(                  csubstr json, Tree *t                 , ParserOptions const& opts={}); ///< (4) like (3) but no filename will be reported
-RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, NodeRef node            , ParserOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
-RYML_EXPORT void parse_json_in_arena(                  csubstr json, NodeRef node            , ParserOptions const& opts={}); ///< (6) like (5) but no filename will be reported
-RYML_EXPORT Tree parse_json_in_arena(csubstr filename, csubstr json                          , ParserOptions const& opts={}); ///< (7) create a new tree, and parse JSON into its root node.
-RYML_EXPORT Tree parse_json_in_arena(                  csubstr json                          , ParserOptions const& opts={}); ///< (8) like (7) but no filename will be reported
+RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (1) parse JSON into an existing tree node. The filename will be used in any error messages arising during the parse.
+RYML_EXPORT void parse_json_in_arena(                  csubstr json, Tree *t, id_type node_id, ParseOptions const& opts={}); ///< (2) like (1) but no filename will be reported
+RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, Tree *t                 , ParseOptions const& opts={}); ///< (3) parse JSON into an existing tree, into its root node.
+RYML_EXPORT void parse_json_in_arena(                  csubstr json, Tree *t                 , ParseOptions const& opts={}); ///< (4) like (3) but no filename will be reported
+RYML_EXPORT void parse_json_in_arena(csubstr filename, csubstr json, NodeRef node            , ParseOptions const& opts={}); ///< (5) like (1) but the node is given as a NodeRef
+RYML_EXPORT void parse_json_in_arena(                  csubstr json, NodeRef node            , ParseOptions const& opts={}); ///< (6) like (5) but no filename will be reported
+RYML_EXPORT Tree parse_json_in_arena(csubstr filename, csubstr json                          , ParseOptions const& opts={}); ///< (7) create a new tree, and parse JSON into its root node.
+RYML_EXPORT Tree parse_json_in_arena(                  csubstr json                          , ParseOptions const& opts={}); ///< (8) like (7) but no filename will be reported
 
 
 /* READ THE DEPRECATION NOTE!

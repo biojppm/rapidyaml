@@ -1,8 +1,8 @@
-#ifndef C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_
-#define C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_
+#ifndef C4_YML_EXTRA_IEVT_IEVT_RESOLVER_HPP_
+#define C4_YML_EXTRA_IEVT_IEVT_RESOLVER_HPP_
 
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#include "c4/yml/extra/event_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include "c4/yml/extra/ievt/ievt_event.hpp"
 #endif
 #ifndef C4_YML_DETAIL_KNOWN_KEYS_HPP_
 #include "c4/yml/detail/known_keys.hpp"
@@ -23,27 +23,27 @@ namespace ievt {
 /** @addtogroup doc_event_handlers_ints
  * @{ */
 
-struct RYML_EXPORT ReferenceResolver : private ConstBuffers
+struct RYML_EXPORT IevtResolver : private cievtbufs
 {
 public:
 
-    evt_size resolve_resize(ConstBuffers const& evt, evtbuf *evts_out,
+    evt_size resolve_resize(cievtbufs const& evt, ievtbuf *evts_out,
                             ResolveOptions const& opts={}, ResolveParams const& params={});
 
-    evt_size resolve_noresize(ConstBuffers const& evt, evtbuf evts_out,
+    evt_size resolve_noresize(cievtbufs const& evt, ievtbuf evts_out,
                               ResolveOptions const& opts={}, ResolveParams const& params={});
-    evt_size resolve_noresize_retry(evtbuf evts_out);
+    evt_size resolve_noresize_retry(ievtbuf evts_out);
     evt_size required_capacity_dst() const { return dst.len + !!dst.len; } // either 0 or wpos+1
 
 public:
 
-    explicit ReferenceResolver(Callbacks const& cb) noexcept;
-    ReferenceResolver() noexcept : ReferenceResolver(get_callbacks()) {}
-    ReferenceResolver(ReferenceResolver&&) = delete; // TODO
-    ReferenceResolver(ReferenceResolver const&) = delete;
-    ReferenceResolver& operator= (ReferenceResolver&&) = delete; // TODO
-    ReferenceResolver& operator= (ReferenceResolver const&) = delete;
-    ~ReferenceResolver() noexcept;
+    explicit IevtResolver(Callbacks const& cb) noexcept;
+    IevtResolver() noexcept : IevtResolver(get_callbacks()) {}
+    IevtResolver(IevtResolver&&) = delete; // TODO
+    IevtResolver(IevtResolver const&) = delete;
+    IevtResolver& operator= (IevtResolver&&) = delete; // TODO
+    IevtResolver& operator= (IevtResolver const&) = delete;
+    ~IevtResolver() noexcept;
 
 public:
 
@@ -79,8 +79,8 @@ private:
 
 private:
 
-    evtbuf  dst;                   // output buffer
-    evtbuf *out;                   // output buffer, to be returned to user when resizing
+    ievtbuf  dst;                   // output buffer
+    ievtbuf *out;                   // output buffer, to be returned to user when resizing
     AnchorMap m_anchor_map;        // anchor lookup helper
     Keymaps   m_keymaps;           // stacked maps of known keys
     vec<evt_size> m_parents;       // parents in a call stack: needed to detect cyclic refs
@@ -94,7 +94,7 @@ private:
 private: // copy utils (the workhorses)
 
     void copy_range_(evt_size beg, evt_size end);
-    void copy_mem_(cevtbuf const& mem, evt_size beg, evt_size end);
+    void copy_mem_(cievtbuf const& mem, evt_size beg, evt_size end);
     void copy_evt_(evt_size pos);
     void copy_evt_adapt_(evt_size pos, evt_size refpos);
     void copy_ex2_adapt_(evt_size pos, evt_size refpos);
@@ -113,7 +113,7 @@ private:
     void send_stream_();
     C4_NODISCARD evt_size send_range_(evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask, bool send_shell);
     void send_range_from_alia_(evt_size posref, evt_size beg, evt_size end, evt_bits stopbits, evt_bits mask);
-    void reset_(ConstBuffers const& evts_, evtbuf evts_out_, ResolveOptions const& opts_, ResolveParams const& params);
+    void reset_(cievtbufs const& evts_, ievtbuf evts_out_, ResolveOptions const& opts_, ResolveParams const& params);
     void reset_siblings_range_(evt_size beg, evt_size end);
     bool gather_anchors_and_check_has_refs_();
     void clear_anchors_(evt_size beg, evt_size end);
@@ -184,7 +184,7 @@ public:
 
 /** @cond dev */
 // extract pos to be used in the stable sort
-C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData_ const& val) noexcept
+C4_ALWAYS_INLINE id_type getpos(IevtResolver::AnchorData_ const& val) noexcept
 {
     return val.visit_count;
 }
@@ -197,4 +197,4 @@ C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData_ const& val) noexc
 
 C4_SUPPRESS_WARNING_MSVC_POP
 
-#endif /* C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_ */
+#endif /* C4_YML_EXTRA_IEV_IEVT_RESOLVER_HPP_ */

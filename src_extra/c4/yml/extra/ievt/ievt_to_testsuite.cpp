@@ -12,36 +12,22 @@
 #include "c4/yml/escape_scalar.hpp"
 #endif
 
-#ifndef C4_YML_EXTRA_INTS_UTILS_HPP_
-#include "c4/yml/extra/ints_utils.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_TO_TESTSUITE_HPP_
+#include "c4/yml/extra/ievt/ievt_to_testsuite.hpp"
 #endif
 
-
-C4_SUPPRESS_WARNING_GCC_WITH_PUSH("-Wold-style-cast")
-C4_SUPPRESS_WARNING_CLANG_WITH_PUSH("-Wold-style-cast")
-// NOLINTBEGIN(*-signed-bitwise,*avoid-c-style-cast)
-
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
-//-----------------------------------------------------------------------------
 
 namespace c4 {
 namespace yml {
 namespace extra {
 namespace ievt {
 
+// NOLINTBEGIN(*-signed-bitwise)
+
 C4_NODISCARD RYML_EXPORT
-size_t events_ints_to_testsuite(csubstr parsed_yaml, // NOLINT(*-use-internal-linkage)
-                                csubstr arena,
-                                evt_bits const* evts_ints,
-                                evt_bits evts_ints_sz,
-                                substr evts_test_suite)
+size_t ievt_to_testsuite(cievtbufs const& C4_RESTRICT bufs, // NOLINT(*-use-internal-linkage)
+                         substr evts_test_suite)
 {
-    auto getstr = [&](evt_bits i){
-        bool in_arena = evts_ints[i] & ievt::AREN;
-        csubstr region = !in_arena ? parsed_yaml : arena;
-        return region.sub((size_t)evts_ints[i+1], (size_t)evts_ints[i+2]);
-    };
     size_t sz = 0;
     auto append = [&](csubstr s){
         size_t next = sz + s.len;
@@ -104,12 +90,12 @@ size_t events_ints_to_testsuite(csubstr parsed_yaml, // NOLINT(*-use-internal-li
         append_esc(val);
     };
     evt_bits evt = 0;
-    for(evt_bits i = 0; i < evts_ints_sz; i += (evt & ievt::WSTR) ? 3 : 1)
+    for(evt_bits i = 0; i < bufs.evts.len; i += (evt & ievt::WSTR) ? 3 : 1)
     {
-        evt = evts_ints[i];
+        evt = bufs.evts.ptr[i];
         if(evt & ievt::SCLR)
         {
-            csubstr s = getstr(i);
+            csubstr s = bufs.getstr(i);
             if(evt & ievt::SQUO)
                 append_val("'", s);
             else if(evt & ievt::DQUO)
@@ -146,18 +132,18 @@ size_t events_ints_to_testsuite(csubstr parsed_yaml, // NOLINT(*-use-internal-li
         else if(evt & ievt::ALIA)
         {
             append("=ALI *");
-            append(getstr(i));
+            append(bufs.getstr(i));
             append("\n");
         }
         else if(evt & ievt::TAG_)
         {
             has_tag = true;
-            tag = getstr(i);
+            tag = bufs.getstr(i);
         }
         else if(evt & ievt::ANCH)
         {
             has_anchor = true;
-            anchor = getstr(i);
+            anchor = bufs.getstr(i);
         }
         else if((evt & ievt::BDOC) == ievt::BDOC)
         {
@@ -185,11 +171,9 @@ size_t events_ints_to_testsuite(csubstr parsed_yaml, // NOLINT(*-use-internal-li
     return sz;
 }
 
+// NOLINTEND(*-signed-bitwise)
+
 } // namespace ievt
 } // namespace extra
 } // namespace yml
 } // namespace c4
-
-// NOLINTEND(*-signed-bitwise,*avoid-c-style-cast)
-C4_SUPPRESS_WARNING_CLANG_POP
-C4_SUPPRESS_WARNING_GCC_POP

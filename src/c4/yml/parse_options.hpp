@@ -18,7 +18,7 @@ namespace c4 {
 namespace yml {
 
 /** Options to give to the @ref ParseEngine to control its behavior. */
-struct RYML_EXPORT ParserOptions
+struct RYML_EXPORT ParseOptions
 {
 private:
 
@@ -36,7 +36,7 @@ private:
     type_bits m_flow_ml_style = FLOW_ML1;
     size_t m_estimate_capacity_min_size = 131072u; // 128 KiB
 
-    ParserOptions& set_flags_(bool enabled, Flags_e f)
+    ParseOptions& set_flags_(bool enabled, Flags_e f)
     {
         if(enabled)
             m_flags |= f;
@@ -47,7 +47,7 @@ private:
 
 public:
 
-    ParserOptions() noexcept = default;
+    ParseOptions() noexcept = default;
 
 public:
 
@@ -59,9 +59,9 @@ public:
      * or @ref FLOW_MLN flow multiline style as the style of flow
      * containers which have the terminating bracket on a line
      * different from that of the opening bracket. Default is to
-     * detect flow multiline. Use @ref ParserOptions::flow_ml_style()
+     * detect flow multiline. Use @ref ParseOptions::flow_ml_style()
      * to choose between the @ref FLOW_ML1 or @ref FLOW_MLN styles. */
-    ParserOptions& detect_flow_ml(bool enabled) noexcept
+    ParseOptions& detect_flow_ml(bool enabled) noexcept
     {
         return set_flags_(enabled, DETECT_FLOW_ML);
     }
@@ -72,7 +72,7 @@ public:
      * container is detected as flow multiline. Input should be @ref
      * FLOW_ML1 or @ref FLOW_MLN . Default is @ref FLOW_ML1 (the old
      * behavior). */
-    ParserOptions& flow_ml_style(NodeType style) noexcept
+    ParseOptions& flow_ml_style(NodeType style) noexcept
     {
         RYML_ASSERT_BASIC_(style & (FLOW_ML1|FLOW_MLN));
         m_flow_ml_style = style & (FLOW_ML1|FLOW_MLN);
@@ -90,8 +90,8 @@ public:
     /** enable/disable resolution of YAML tags during parsing. When
      * enabled, tags are resolved according to existing tag
      * directives. Disabled by default. See also @ref
-     * ParserOptions::resolve_tags_all(). */
-    ParserOptions& resolve_tags(bool enabled) noexcept
+     * ParseOptions::resolve_tags_all(). */
+    ParseOptions& resolve_tags(bool enabled) noexcept
     {
         return set_flags_(enabled, RESOLVE_TAGS);
     }
@@ -101,7 +101,7 @@ public:
     /** When resolve_tags() is enabled, resolve not just prefixed tags
      * of the form <pre>!handle!tag</pre>, but also non-prefixed tags
      * (<pre>!!tag</pre> and <pre>!tag!</pre>). Disabled by default. */
-    ParserOptions& resolve_tags_all(bool enabled) noexcept
+    ParseOptions& resolve_tags_all(bool enabled) noexcept
     {
         return set_flags_(enabled, RESOLVE_TAGS_ALL);
     }
@@ -116,7 +116,7 @@ public:
     /** @{ */
 
     /** enable/disable source location tracking. Disabled by default. */
-    ParserOptions& locations(bool enabled) noexcept
+    ParseOptions& locations(bool enabled) noexcept
     {
         return set_flags_(enabled, LOCATIONS);
     }
@@ -141,7 +141,7 @@ public:
      * event handlers, see @ref
      * extra::ievt::estimate_events_size().
      * Enabled by default. */
-    ParserOptions& estimate_capacity(bool enabled) noexcept
+    ParseOptions& estimate_capacity(bool enabled) noexcept
     {
         return set_flags_(enabled, ESTIMATE_CAPACITY);
     }
@@ -151,7 +151,7 @@ public:
     /** set the smallest source for which @ref estimate_capacity()
      * reserves the tree. Below it, the estimate costs about as much
      * as the growth it saves. Default is 128 KiB. */
-    ParserOptions& estimate_capacity_min_size(size_t num_bytes) noexcept
+    ParseOptions& estimate_capacity_min_size(size_t num_bytes) noexcept
     {
         m_estimate_capacity_min_size = num_bytes;
         return *this;
@@ -168,7 +168,7 @@ public:
     /** @{ */
 
     /** enable/disable scalar filtering while parsing. Enabled by default. */
-    ParserOptions& scalar_filtering(bool enabled) noexcept
+    ParseOptions& scalar_filtering(bool enabled) noexcept
     {
         return set_flags_(enabled, SCALAR_FILTERING);
     }
@@ -177,6 +177,10 @@ public:
 
     /** @} */
 };
+
+/** @cond dev */
+using ParserOptions RYML_DEPRECATED("use ParseOptions") = ParseOptions;
+/** @endcond */
 
 } // namespace yml
 } // namespace c4

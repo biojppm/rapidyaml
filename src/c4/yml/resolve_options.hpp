@@ -20,8 +20,8 @@ struct ResolveParams
 
 
 /** Options to control map key merging and anchor/reference
- * resolving. See @ref c4::yml::ReferenceResolver (for tree) and @ref
- * c4::yml::extra::ievt::ReferenceResolver (for ints) */
+ * resolving. See @ref c4::yml::TreeResolver (for tree) and @ref
+ * c4::yml::extra::ievt::IevtResolver (for ievt) */
 struct ResolveOptions
 {
 private:
@@ -273,7 +273,7 @@ public:
     /** @name ievt: use @ref extr::iext::RREF elements instead of
      * doing a full copy of the original.
      *
-     * Controls whether the @ref extra::ievt::ReferenceResolver ,
+     * Controls whether the @ref extra::ievt::IevtResolver ,
      * upon finding an alias element, should use an @ref
      * extra::ievt::RREF elements pointing to the original elements'
      * copy in the destination buffer, or if it should copy the

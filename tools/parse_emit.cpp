@@ -7,10 +7,10 @@
 #include <c4/yml/emit.hpp>
 #include <c4/yml/file.hpp>
 #include <c4/yml/common.hpp>
-#include <c4/yml/extra/event_handler_ints.hpp>
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
 #include <c4/yml/parse_engine.hpp>
-#include <c4/yml/extra/ints_utils.hpp>
-#include <c4/yml/extra/ints_to_testsuite.hpp>
+#include <c4/yml/extra/ievt/ievt_utils.hpp>
+#include <c4/yml/extra/ievt/ievt_to_testsuite.hpp>
 #include <c4/yml/error.def.hpp>
 #endif
 #include <testsuite/testsuite_events.hpp>
@@ -267,7 +267,7 @@ struct timed_section
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-void process_file_tree(Args const& args, ParserOptions opts, substr contents)
+void process_file_tree(Args const& args, ParseOptions opts, substr contents)
 {
     TSB(process_file_tree, contents.len);
     Tree tree(get_callbacks());
@@ -361,10 +361,10 @@ void process_file_tree(Args const& args, ParserOptions opts, substr contents)
 }
 
 
-void process_file_ints(Args const& args, ParserOptions opts, substr contents)
+void process_file_ints(Args const& args, ParseOptions opts, substr contents)
 {
     TS(process_file_ints);
-    using handler_type = extra::ievt::EventHandlerInts<true>;
+    using handler_type = extra::ievt::ParseHandlerIevt<true>;
     handler_type handler;
     ParseEngine<handler_type> parser(&handler, opts);
     handler.reset(contents);
@@ -383,18 +383,18 @@ void process_file_ints(Args const& args, ParserOptions opts, substr contents)
             fprintf(stderr, "reserving capacity=%zu\n", (size_t)cap); // NOLINT
     }
     parser.parse_in_place_ev(args.filename, contents);
-    extra::ievt::Buffers buf = handler.get_buffers();
+    extra::ievt::ievtbufs buf = handler.get_buffers();
     if(!args.quiet && !args.testsuite)
     {
         TSB(print_events, contents.len);
-        extra::ievt::events_ints_print(buf.src, buf.arena, buf.evts.ptr, buf.evts.len);
+        extra::ievt::ievt_print(buf);
     }
     if(args.testsuite)
     {
         std::vector<char> tsevts;
         {
             TSB(tsevts, contents.len);
-            extra::ievt::events_ints_to_testsuite(buf.src, buf.arena, buf.evts.ptr, buf.evts.len, &tsevts);
+            extra::ievt::ievt_to_testsuite(buf, &tsevts);
         }
         if(!args.quiet)
         {
@@ -413,7 +413,7 @@ int main(int argc, const char *argv[])
         Args args;
         if(!parse_args(argc, argv, args))
             return 0;
-        ParserOptions opts;
+        ParseOptions opts;
         if(args.resolve_tags)
             opts = opts.resolve_tags(true).resolve_tags_all(true);
         std::vector<char> contents;

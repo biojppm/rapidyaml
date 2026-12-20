@@ -1,5 +1,5 @@
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/reference_resolver.hpp"
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#include "c4/yml/tree_resolver.hpp"
 #endif
 #ifndef C4_YML_TREE_HPP_
 #include "c4/yml/tree.hpp"
@@ -28,7 +28,7 @@ namespace yml {
 
 /** @cond dev */
 
-ReferenceResolver::ReferenceResolver(Callbacks const& cb)
+TreeResolver::TreeResolver(Callbacks const& cb)
     : m_anchors(cb)
     , m_known_keys(cb)
     , m_tree(nullptr)
@@ -44,7 +44,7 @@ ReferenceResolver::ReferenceResolver(Callbacks const& cb)
     #endif
 }
 
-void ReferenceResolver::reset_(Tree *t_, ResolveOptions const& opts, ResolveParams const& p)
+void TreeResolver::reset_(Tree *t_, ResolveOptions const& opts, ResolveParams const& p)
 {
     m_tree = t_;
     m_opts = opts;
@@ -55,7 +55,7 @@ void ReferenceResolver::reset_(Tree *t_, ResolveOptions const& opts, ResolvePara
     grow_branch_size_mem_();
 }
 
-void ReferenceResolver::grow_branch_size_mem_()
+void TreeResolver::grow_branch_size_mem_()
 {
     id_type curr = m_branch_size.size();
     id_type next = m_tree->capacity();
@@ -64,7 +64,7 @@ void ReferenceResolver::grow_branch_size_mem_()
         m_branch_size[i] = 0;
 }
 
-id_type ReferenceResolver::branch_size_(id_type node)
+id_type TreeResolver::branch_size_(id_type node)
 {
     C4_SUPPRESS_WARNING_GCC_WITH_PUSH("-Wuseless-cast")
     RYML_ASSERT_BASIC_CB_(m_tree->m_callbacks, node < m_branch_size.size());
@@ -80,7 +80,7 @@ id_type ReferenceResolver::branch_size_(id_type node)
     C4_SUPPRESS_WARNING_GCC_POP
 }
 
-void ReferenceResolver::check_size_limit_(id_type node_to_dup)
+void TreeResolver::check_size_limit_(id_type node_to_dup)
 {
     if(!m_size_limit)
         return;
@@ -91,7 +91,7 @@ void ReferenceResolver::check_size_limit_(id_type node_to_dup)
          RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, node_to_dup, "aliasing would exceed max size limit");
 }
 
-bool ReferenceResolver::is_merge_elm_(id_type child) const
+bool TreeResolver::is_merge_elm_(id_type child) const
 {
     NodeType ty = m_tree->type(child);
     if(ty.is_key_quoted() || m_tree->key(child) != "<<")
@@ -117,7 +117,7 @@ bool ReferenceResolver::is_merge_elm_(id_type child) const
     return false;
 }
 
-id_type ReferenceResolver::insert_merge_node_(id_type dst_map, id_type ref_node, id_type after, id_type visit_count)
+id_type TreeResolver::insert_merge_node_(id_type dst_map, id_type ref_node, id_type after, id_type visit_count)
 {
     C4_SUPPRESS_WARNING_PUSH
     C4_SUPPRESS_WARNING_CLANG("-Wnull-dereference")
@@ -140,7 +140,7 @@ id_type ReferenceResolver::insert_merge_node_(id_type dst_map, id_type ref_node,
     C4_SUPPRESS_WARNING_POP
 }
 
-bool ReferenceResolver::add_keys_mergedin_(id_type ref_node, id_type visit_count)
+bool TreeResolver::add_keys_mergedin_(id_type ref_node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_val_ref(ref_node), m_tree, ref_node);
     AnchorData const* anchor = lookup_anchor_(ref_node, visit_count, m_tree->val_ref(ref_node));
@@ -155,7 +155,7 @@ bool ReferenceResolver::add_keys_mergedin_(id_type ref_node, id_type visit_count
     RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, anchor->node, "merge elements must be maps");
 }
 
-void ReferenceResolver::insert_without_merge_(id_type node, id_type visit_count)
+void TreeResolver::insert_without_merge_(id_type node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
     // when set to keep all keys, it's simpler: just insert the full
@@ -190,7 +190,7 @@ void ReferenceResolver::insert_without_merge_(id_type node, id_type visit_count)
     }
 }
 
-bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
+bool TreeResolver::requires_merge_(id_type node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
     _c4dbgpf("reqmerge[{}]: ...", node);
@@ -271,7 +271,7 @@ bool ReferenceResolver::requires_merge_(id_type node, id_type visit_count)
     RYML_ERR_VISIT_CB_(m_tree->m_callbacks, m_tree, node, "repeated keys. first={}", m_tree->key(static_cast<id_type>(first_badkey->id)));
 }
 
-bool ReferenceResolver::has_merge_elms_(id_type node) const
+bool TreeResolver::has_merge_elms_(id_type node) const
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
     for(id_type ch = m_tree->first_child(node); ch != NONE; ch = m_tree->next_sibling(ch))
@@ -280,7 +280,7 @@ bool ReferenceResolver::has_merge_elms_(id_type node) const
     return false;
 }
 
-void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
+void TreeResolver::maybe_merge_keys_(id_type node, id_type visit_count)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, m_tree->is_map(node), m_tree, node);
     if(!requires_merge_(node, visit_count))
@@ -377,7 +377,7 @@ void ReferenceResolver::maybe_merge_keys_(id_type node, id_type visit_count)
     _c4dbgpf("merge[{}]: merge finished.", node);
 }
 
-void ReferenceResolver::remove_anchors_tree_only_(id_type node)
+void TreeResolver::remove_anchors_tree_only_(id_type node)
 {
     if(m_tree->has_val_anchor(node))
         m_tree->rem_val_anchor(node);
@@ -387,7 +387,7 @@ void ReferenceResolver::remove_anchors_tree_only_(id_type node)
         remove_anchors_tree_only_(ch);
 }
 
-void ReferenceResolver::remove_anchors_(id_type node)
+void TreeResolver::remove_anchors_(id_type node)
 {
     NodeType ty = m_tree->type(node);
     if(ty.has_val_anchor())
@@ -406,13 +406,13 @@ void ReferenceResolver::remove_anchors_(id_type node)
         remove_anchors_(ch);
 }
 
-void ReferenceResolver::remove_(id_type node)
+void TreeResolver::remove_(id_type node)
 {
     remove_anchors_(node);
     m_tree->remove(node);
 }
 
-id_type ReferenceResolver::gather_anchors_(id_type node, id_type visit_count, bool *hasrefs)
+id_type TreeResolver::gather_anchors_(id_type node, id_type visit_count, bool *hasrefs)
 {
     NodeType ty = m_tree->type(node);
     if(ty.has_key_anchor())
@@ -441,7 +441,7 @@ id_type ReferenceResolver::gather_anchors_(id_type node, id_type visit_count, bo
     return visit_count;
 }
 
-void ReferenceResolver::clear_anchors_(id_type node)
+void TreeResolver::clear_anchors_(id_type node)
 {
     _c4dbgpf("clearing anchors: {}", node);
     NodeType ty = m_tree->type(node);
@@ -455,7 +455,7 @@ void ReferenceResolver::clear_anchors_(id_type node)
     }
 }
 
-id_type ReferenceResolver::resolve_(id_type node, id_type visit_count)
+id_type TreeResolver::resolve_(id_type node, id_type visit_count)
 {
     NodeType ty = m_tree->type(node);
     _c4dbgpf("resolve[{}]: enter, vcount={}", node, visit_count);
@@ -494,8 +494,8 @@ id_type ReferenceResolver::resolve_(id_type node, id_type visit_count)
     return visit_count;
 }
 
-auto ReferenceResolver::lookup_anchor_(id_type ref_node, id_type visit_count, csubstr ref) // NOLINT(*-member-function-const)
-    -> ReferenceResolver::AnchorData const*
+auto TreeResolver::lookup_anchor_(id_type ref_node, id_type visit_count, csubstr ref) // NOLINT(*-member-function-const)
+    -> TreeResolver::AnchorData const*
 {
     _c4dbgpf("lookup anchor: refnode={}, vcount={}", ref_node, visit_count);
     AnchorData const* anchor = detail::lookup_anchor(m_anchors, visit_count, ref, m_opts);
@@ -527,7 +527,7 @@ auto ReferenceResolver::lookup_anchor_(id_type ref_node, id_type visit_count, cs
     }
 }
 
-void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anchor)
+void TreeResolver::handle_val_ref_(id_type ref_node, AnchorData const& anchor)
 {
     _c4dbgpf("node[{}] is val ref. anchor at {}", ref_node, anchor.node);
     NodeType aty = m_tree->type(anchor.node);
@@ -560,7 +560,7 @@ void ReferenceResolver::handle_val_ref_(id_type ref_node, AnchorData const& anch
         remove_anchors_tree_only_(ch);
 }
 
-void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anchor) // NOLINT(*-member-function-const)
+void TreeResolver::handle_key_ref_(id_type ref_node, AnchorData const& anchor) // NOLINT(*-member-function-const)
 {
     _c4dbgpf("node[{}] is key ref. anchor={}", ref_node, anchor.node);
     NodeType aty = m_tree->type(anchor.node);
@@ -597,7 +597,7 @@ void ReferenceResolver::handle_key_ref_(id_type ref_node, AnchorData const& anch
     }
 }
 
-void ReferenceResolver::resolve(Tree *tree, ResolveOptions const& opts, ResolveParams const& params)
+void TreeResolver::resolve(Tree *tree, ResolveOptions const& opts, ResolveParams const& params)
 {
     _c4dbgp("resolving references...");
 

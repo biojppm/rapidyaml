@@ -1,9 +1,9 @@
-#ifndef C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/extra/ints_reference_resolver.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_RESOLVER_HPP_
+#include "c4/yml/extra/ievt/ievt_resolver.hpp"
 #endif
 
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#include "c4/yml/extra/event_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include "c4/yml/extra/ievt/ievt_event.hpp"
 #endif
 #ifndef C4_YML_DETAIL_LOOKUP_ANCHOR_HPP_
 #include "c4/yml/detail/lookup_anchor.hpp"
@@ -34,8 +34,8 @@
         dst.len -= (extra);                      \
     }
 #endif
-#ifndef C4_YML_EXTRA_INTS_UTILS_HPP_
-#include "c4/yml/extra/ints_utils.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_UTILS_HPP_
+#include "c4/yml/extra/ievt/ievt_utils.hpp"
 #endif
 #endif
 
@@ -97,11 +97,11 @@ C4_ALWAYS_INLINE bool overlaps_(void const *mema_, I lena, void const *memb_, I 
     const char* memb = reinterpret_cast<const char*>(memb_);//NOLINT
     return (mema+lena) > memb && mema < (memb+lenb);
 }
-C4_ALWAYS_INLINE ReferenceResolver::Range_ rng_none_() noexcept
+C4_ALWAYS_INLINE IevtResolver::Range_ rng_none_() noexcept
 {
     return {nosibling, nosibling};
 }
-C4_ALWAYS_INLINE bool rng_is_set_(ReferenceResolver::Range_ rng) noexcept
+C4_ALWAYS_INLINE bool rng_is_set_(IevtResolver::Range_ rng) noexcept
 {
     return rng.beg != nosibling;
 }
@@ -110,13 +110,13 @@ C4_ALWAYS_INLINE bool rng_is_set_(ReferenceResolver::Range_ rng) noexcept
 
 //-----------------------------------------------------------------------------
 
-ReferenceResolver::~ReferenceResolver() noexcept
+IevtResolver::~IevtResolver() noexcept
 {
     m_keymaps.destroy_(m_anchor_map.m_arr.m_callbacks);
 }
 
-ReferenceResolver::ReferenceResolver(Callbacks const& cb) noexcept
-    : ConstBuffers()
+IevtResolver::IevtResolver(Callbacks const& cb) noexcept
+    : cievtbufs()
     , dst()
     , out()
     , m_anchor_map(cb)
@@ -135,14 +135,14 @@ ReferenceResolver::ReferenceResolver(Callbacks const& cb) noexcept
     #endif
 }
 
-void ReferenceResolver::reset_(ConstBuffers const& evts_, evtbuf evts_out_,
+void IevtResolver::reset_(cievtbufs const& evts_, ievtbuf evts_out_,
                                ResolveOptions const& opts_, ResolveParams const& params)
 {
     if C4_UNLIKELY (overlaps_(evts_out_.ptr, evts_out_.cap, evts_.evts.ptr, evts_.evts.len))
         RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "input and output event memory overlaps");
     if C4_UNLIKELY (evts_.evts.len > evts_.evts.cap)
         RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "invalid input events");
-    this->ConstBuffers::operator=(evts_);
+    this->cievtbufs::operator=(evts_);
     dst = evts_out_;
     dst.len = 0;
     m_params = params;
@@ -160,7 +160,7 @@ void ReferenceResolver::reset_(ConstBuffers const& evts_, evtbuf evts_out_,
 
 //-----------------------------------------------------------------------------
 
-evt_size ReferenceResolver::resolve_resize(ConstBuffers const& evt_, evtbuf *dst_,
+evt_size IevtResolver::resolve_resize(cievtbufs const& evt_, ievtbuf *dst_,
                                            ResolveOptions const& opts, ResolveParams const& params)
 {
     if(!evt_.evts.len)
@@ -180,7 +180,7 @@ evt_size ReferenceResolver::resolve_resize(ConstBuffers const& evt_, evtbuf *dst
     return dst.len;
 }
 
-evt_size ReferenceResolver::resolve_noresize(ConstBuffers const& evt_, evtbuf dst_,
+evt_size IevtResolver::resolve_noresize(cievtbufs const& evt_, ievtbuf dst_,
                                              ResolveOptions const& opts, ResolveParams const& params)
 {
     if(!evt_.evts.len)
@@ -191,7 +191,7 @@ evt_size ReferenceResolver::resolve_noresize(ConstBuffers const& evt_, evtbuf ds
     return dst.len;
 }
 
-void ReferenceResolver::resolve_()
+void IevtResolver::resolve_()
 {
     _c4dbgp("------------\nresolving... -------------------");
 rymldbgprints_orig_();
@@ -211,7 +211,7 @@ rymldbgprints_orig_();
     send_stream_();
 }
 
-evt_size ReferenceResolver::resolve_noresize_retry(evtbuf dst_)
+evt_size IevtResolver::resolve_noresize_retry(ievtbuf dst_)
 {
     if(!dst_.cap || !evts.len || dst_.cap < required_capacity_dst())
         return 0;
@@ -225,21 +225,21 @@ evt_size ReferenceResolver::resolve_noresize_retry(evtbuf dst_)
 
 //-----------------------------------------------------------------------------
 
-C4_ALWAYS_INLINE C4_NODISCARD evt_size ReferenceResolver::next_sibling_memoized_(evt_size pos)
+C4_ALWAYS_INLINE C4_NODISCARD evt_size IevtResolver::next_sibling_memoized_(evt_size pos)
 {
     rymlassertb_(pos < evts.len);
     evt_size sib = m_siblings[pos];
     return sib != nosibling ? sib : next_sibling_memoized_fill_(pos);
 }
 
-C4_NO_INLINE C4_NODISCARD evt_size ReferenceResolver::next_sibling_memoized_fill_(evt_size pos)
+C4_NO_INLINE C4_NODISCARD evt_size IevtResolver::next_sibling_memoized_fill_(evt_size pos)
 {
     return (m_siblings[pos] = !(evts.ptr[pos] & ievt::BEG_) ?
             ievt::nextpos(evts.ptr, pos) :
             (1 + matching_close_memoized_fill_(pos)));
 }
 
-C4_NODISCARD evt_size ReferenceResolver::matching_close_memoized_(evt_size pos)
+C4_NODISCARD evt_size IevtResolver::matching_close_memoized_(evt_size pos)
 {
     rymlassertb_(pos < evts.len);
     rymlassertb_(evts.ptr[pos] & ievt::BEG_);
@@ -250,7 +250,7 @@ C4_NODISCARD evt_size ReferenceResolver::matching_close_memoized_(evt_size pos)
     return sib;
 }
 
-C4_NODISCARD evt_size ReferenceResolver::matching_close_memoized_fill_(evt_size pos)
+C4_NODISCARD evt_size IevtResolver::matching_close_memoized_fill_(evt_size pos)
 {
     rymlassertb_(evts.ptr[pos] & ievt::BEG_);
     const evt_bits open = evts.ptr[pos] & detail::mask_open_close;
@@ -273,7 +273,7 @@ C4_NODISCARD evt_size ReferenceResolver::matching_close_memoized_fill_(evt_size 
     return pos;
 }
 
-void ReferenceResolver::reset_siblings_range_(evt_size beg, evt_size end)
+void IevtResolver::reset_siblings_range_(evt_size beg, evt_size end)
 {
     id_type sbeg = static_cast<id_type>(beg);
     id_type send = static_cast<id_type>(end);
@@ -287,7 +287,7 @@ void ReferenceResolver::reset_siblings_range_(evt_size beg, evt_size end)
 
 //-----------------------------------------------------------------------------
 
-bool ReferenceResolver::gather_anchors_and_check_has_refs_()
+bool IevtResolver::gather_anchors_and_check_has_refs_()
 {
     bool has_refs = false;
     for(evt_size pos = 0; pos < evts.len; pos = nextpos(evts.ptr, pos))
@@ -313,7 +313,7 @@ bool ReferenceResolver::gather_anchors_and_check_has_refs_()
     return has_refs;
 }
 
-void ReferenceResolver::add_anchor_(evt_size pos)
+void IevtResolver::add_anchor_(evt_size pos)
 {
     _c4dbgpf("ANCH[{}]: found anch='{}'!", pos, getstr(pos));
     rymlassertb_(evts.ptr[pos] & ievt::ANCH);
@@ -343,7 +343,7 @@ void ReferenceResolver::add_anchor_(evt_size pos)
 
 
 C4_SUPPRESS_WARNING_MSVC_WITH_PUSH(4702) // unreachable code
-auto ReferenceResolver::find_anchor_data_(evt_size pos, csubstr anchor) const -> AnchorData_ const*
+auto IevtResolver::find_anchor_data_(evt_size pos, csubstr anchor) const -> AnchorData_ const*
 {
     auto rng = m_anchor_map.equal_range(anchor);
     rymlassertb_(rng.hi > rng.lo);
@@ -365,7 +365,7 @@ auto ReferenceResolver::find_anchor_data_(evt_size pos, csubstr anchor) const ->
 
 }
 
-bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
+bool IevtResolver::is_vanilla_anchor_(evt_size pos) const
 {
     C4_SUPPRESS_WARNING_MSVC_WITH_PUSH(4702) // unreachable code
     rymlassertb_(evts.ptr[pos] & ievt::ANCH);
@@ -381,7 +381,7 @@ bool ReferenceResolver::is_vanilla_anchor_(evt_size pos) const
 C4_SUPPRESS_WARNING_MSVC_POP
 
 
-C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
+C4_NODISCARD auto IevtResolver::lookup_anchor_(evt_size pos) const
     -> AnchorData_*
 {
     _c4dbgpf("lookup anchor: {}", pos);
@@ -418,7 +418,7 @@ C4_NODISCARD auto ReferenceResolver::lookup_anchor_(evt_size pos) const
     }
 }
 
-C4_NODISCARD bool ReferenceResolver::is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT
+C4_NODISCARD bool IevtResolver::is_cyclic_ref_(evt_size anchor) const RYML_NOEXCEPT
 {
     rymlassertb_(detail::hasall(evts.ptr[anchor], ievt::ANCH));
     const evt_size elm = detail::find_next_entry_(evts.ptr, evts.len, anchor, ievt::KEY_|ievt::VAL_);
@@ -431,7 +431,7 @@ C4_NODISCARD bool ReferenceResolver::is_cyclic_ref_(evt_size anchor) const RYML_
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD auto ReferenceResolver::elm_range_(evt_size elm) -> Range_
+C4_NODISCARD auto IevtResolver::elm_range_(evt_size elm) -> Range_
 {
     rymlassertb_(detail::isentry(evts.ptr[elm]));
     Range_ rng;
@@ -448,7 +448,7 @@ C4_NODISCARD auto ReferenceResolver::elm_range_(evt_size elm) -> Range_
     return rng;
 }
 
-C4_NODISCARD auto ReferenceResolver::keyval_range_(evt_size beg, evt_bits mask_anchtag) -> Range_
+C4_NODISCARD auto IevtResolver::keyval_range_(evt_size beg, evt_bits mask_anchtag) -> Range_
 {
     rymlassertb_(evts.ptr[beg] & (ievt::KEY_|ievt::SCLR));
     rymlassertb_(detail::isentry(evts.ptr[beg]));
@@ -457,14 +457,14 @@ C4_NODISCARD auto ReferenceResolver::keyval_range_(evt_size beg, evt_bits mask_a
     return r;
 }
 
-C4_NODISCARD auto ReferenceResolver::keyval_range_val_(evt_size beg) -> Range_
+C4_NODISCARD auto IevtResolver::keyval_range_val_(evt_size beg) -> Range_
 {
     rymlassertb_(evts.ptr[beg] & ievt::KEY_);
     rymlassertb_(detail::isentry(evts.ptr[beg]));
     return elm_range_(detail::find_next_entry_(evts.ptr, evts.len, beg, ievt::VAL_));
 }
 
-evt_size ReferenceResolver::extend_left_to_anchtag_(evt_size pos, evt_bits mask_anchtag) const
+evt_size IevtResolver::extend_left_to_anchtag_(evt_size pos, evt_bits mask_anchtag) const
 {
     rymlassertb_(detail::isentry(evts.ptr[pos]));
     rymlassertb_(0 == (mask_anchtag & ~(ievt::ANCH|ievt::TAG_)));
@@ -508,7 +508,7 @@ void pr(WTF const& wtf, evt_size m_wpos, evt_size more, int line)
 }
 #endif
 
-C4_ALWAYS_INLINE bool ReferenceResolver::rrefsz_resize_(evt_size cap)
+C4_ALWAYS_INLINE bool IevtResolver::rrefsz_resize_(evt_size cap)
 {
     if(m_sz_limit && m_opts.ievt_use_rref())
     {
@@ -518,14 +518,14 @@ C4_ALWAYS_INLINE bool ReferenceResolver::rrefsz_resize_(evt_size cap)
     return false;
 }
 
-C4_ALWAYS_INLINE void ReferenceResolver::rrefsz_check_(evt_size rrefsz) const
+C4_ALWAYS_INLINE void IevtResolver::rrefsz_check_(evt_size rrefsz) const
 {
     if C4_UNLIKELY (dst.len + rrefsz > m_sz_limit)
         RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "size exceeds limit={}", m_sz_limit);
 }
 
 // extend and keep rref size
-C4_ALWAYS_INLINE void ReferenceResolver::rrefsz_xtkeep_(evt_size num)
+C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtkeep_(evt_size num)
 {
     if(m_sz_limit)
     {
@@ -542,7 +542,7 @@ C4_ALWAYS_INLINE void ReferenceResolver::rrefsz_xtkeep_(evt_size num)
 }
 
 // extend and add rref to size
-C4_ALWAYS_INLINE void ReferenceResolver::rrefsz_xtrref_(evt_size refbeg, evt_size refend)
+C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtrref_(evt_size refbeg, evt_size refend)
 {
     rymlassertb_(m_opts.ievt_use_rref());
     if(m_sz_limit)
@@ -557,7 +557,7 @@ C4_ALWAYS_INLINE void ReferenceResolver::rrefsz_xtrref_(evt_size refbeg, evt_siz
 
 //-----------------------------------------------------------------------------
 
-bool ReferenceResolver::dst_resize_(evt_size cap)
+bool IevtResolver::dst_resize_(evt_size cap)
 {
     evt_size nextcap = (3 * dst.cap) / 2; // don't grow too quick
     cap = cap > nextcap ? cap : nextcap;
@@ -568,7 +568,7 @@ bool ReferenceResolver::dst_resize_(evt_size cap)
     if( ! m_resize)
         return false; // fail to grow
     rymlassertb_(dst.len < dst.cap || dst.cap == 0); // there's a sentinel at dst.len
-    evtbuf tmp = dst;
+    ievtbuf tmp = dst;
     evt_size extra = (dst.cap != 0); // ensure copying the sentinel
     tmp.len += extra;
     dst = detail::resize(tmp, cap, m_anchor_map.m_arr.m_callbacks);
@@ -579,7 +579,7 @@ bool ReferenceResolver::dst_resize_(evt_size cap)
     return true;
 }
 
-void ReferenceResolver::copy_evt_(evt_size pos)
+void IevtResolver::copy_evt_(evt_size pos)
 {
     _c4dbgpf("write_evt! [{}->{}] {}", pos, dst.len, c4::fmt::hex(evts.ptr[pos]));
     if(dst_grow_(1))
@@ -595,7 +595,7 @@ void ReferenceResolver::copy_evt_(evt_size pos)
     ++dst.len;
 }
 
-void ReferenceResolver::copy_evt_adapt_(evt_size pos, evt_size refpos)
+void IevtResolver::copy_evt_adapt_(evt_size pos, evt_size refpos)
 {
     _c4dbgpf("write_evt! [{}->{}] {}", pos, dst.len, c4::fmt::hex(evts.ptr[pos]));
     if(dst_grow_(1))
@@ -612,7 +612,7 @@ void ReferenceResolver::copy_evt_adapt_(evt_size pos, evt_size refpos)
     ++dst.len;
 }
 
-void ReferenceResolver::copy_ex2_adapt_(evt_size pos, evt_size refpos)
+void IevtResolver::copy_ex2_adapt_(evt_size pos, evt_size refpos)
 {
     _c4dbgpf("write_ex2! [{}->{}] {}+{}:{}", pos, dst.len, c4::fmt::hex(evts.ptr[pos]), evts.ptr[pos+1], evts.ptr[pos+2]);
     if(dst_grow_(3))
@@ -633,7 +633,7 @@ void ReferenceResolver::copy_ex2_adapt_(evt_size pos, evt_size refpos)
 
 // must pass mem by ref! otherwise it may become stale when it is the
 // dst and it grows.
-void ReferenceResolver::copy_mem_(cevtbuf const& mem, evt_size beg, evt_size end)
+void IevtResolver::copy_mem_(cievtbuf const& mem, evt_size beg, evt_size end)
 {
     const evt_size num = end - beg;
     _c4dbgpf("copy [{}->dst]! sz={} {}:{} -> {}:{}", &mem == &evts ? "src" : "dst", num, beg, end, dst.len, dst.len+num);
@@ -667,12 +667,12 @@ void ReferenceResolver::copy_mem_(cevtbuf const& mem, evt_size beg, evt_size end
     }
 }
 
-C4_ALWAYS_INLINE void ReferenceResolver::copy_range_(evt_size beg, evt_size end)
+C4_ALWAYS_INLINE void IevtResolver::copy_range_(evt_size beg, evt_size end)
 {
     copy_mem_(evts, beg, end);
 }
 
-void ReferenceResolver::write_rref_(evt_size beg, evt_size end)
+void IevtResolver::write_rref_(evt_size beg, evt_size end)
 {
     _c4dbgpf("write_rref[{}]: RREF:{}:{}", dst.len, beg, end);
     if(dst_grow_(3))
@@ -693,7 +693,7 @@ void ReferenceResolver::write_rref_(evt_size beg, evt_size end)
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD bool ReferenceResolver::has_anchors_(evt_size beg, evt_size end) const noexcept
+C4_NODISCARD bool IevtResolver::has_anchors_(evt_size beg, evt_size end) const noexcept
 {
     while(beg < end)
     {
@@ -707,7 +707,7 @@ C4_NODISCARD bool ReferenceResolver::has_anchors_(evt_size beg, evt_size end) co
     return false;
 }
 
-void ReferenceResolver::send_anchor_container_bulk_(AnchorData_ const* anch)
+void IevtResolver::send_anchor_container_bulk_(AnchorData_ const* anch)
 {
     rymlassertb_(anch);
     _c4dbgpf("ANCH[{}] bulk: enter anch={}", anch->visit_count, prs_(getstr(static_cast<evt_size>(anch->visit_count))));
@@ -763,7 +763,7 @@ void ReferenceResolver::send_anchor_container_bulk_(AnchorData_ const* anch)
     _c4dbgpf("ANCH[{}] bulk: exit", anch->visit_count);
 }
 
-void ReferenceResolver::send_anchor_data_ann_(evt_size pos, evt_size start, evt_size beg)
+void IevtResolver::send_anchor_data_ann_(evt_size pos, evt_size start, evt_size beg)
 {
     _c4dbgpf("ANCH: send annotations {}:{}", start, beg);
     rymlassertb_(beg > start);
@@ -780,7 +780,7 @@ void ReferenceResolver::send_anchor_data_ann_(evt_size pos, evt_size start, evt_
     }
 }
 
-void ReferenceResolver::send_anchor_data_(AnchorData_ const* anch, evt_size pos, evt_size start)
+void IevtResolver::send_anchor_data_(AnchorData_ const* anch, evt_size pos, evt_size start)
 {
     _c4dbgpf("ANCH[{}]: send data, container pos={} start={}", anch->visit_count, pos, start);
     rymlassertb_(anch);
@@ -795,7 +795,7 @@ void ReferenceResolver::send_anchor_data_(AnchorData_ const* anch, evt_size pos,
     copy_evt_(rng.end - 1); // end the container
 }
 
-evt_size ReferenceResolver::send_anchor_elm_(evt_size pos, evt_bits mask)
+evt_size IevtResolver::send_anchor_elm_(evt_size pos, evt_bits mask)
 {
     _c4dbgpf("[{}->{}]: ANCH '{}'", pos, dst.len, prs_(getstr(pos)));
     rymlassertb_(evts.ptr[pos] & ievt::ANCH);
@@ -810,7 +810,7 @@ evt_size ReferenceResolver::send_anchor_elm_(evt_size pos, evt_bits mask)
     return anch->rng.end;
 }
 
-evt_size ReferenceResolver::send_alia_resolved_(evt_size pos)
+evt_size IevtResolver::send_alia_resolved_(evt_size pos)
 {
     _c4dbgpf("[{}->{}]: ALIA '{}'", pos, dst.len, prs_(getstr(pos)));
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
@@ -839,7 +839,7 @@ evt_size ReferenceResolver::send_alia_resolved_(evt_size pos)
     return pos + 3;
 }
 
-void ReferenceResolver::send_merge_ref_repeat_(evt_size pos)
+void IevtResolver::send_merge_ref_repeat_(evt_size pos)
 {
     _c4dbgpf("[{}->{}]: mergeref repeat '{}'", pos, dst.len, prs_(getstr(pos)));
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
@@ -853,7 +853,7 @@ void ReferenceResolver::send_merge_ref_repeat_(evt_size pos)
 
 //-----------------------------------------------------------------------------
 
-void ReferenceResolver::send_stream_()
+void IevtResolver::send_stream_()
 {
     _c4dbgp("send_stream!");
     rymlassertb_(!evts.len || detail::hasall(evts.ptr[0], ievt::BSTR));
@@ -905,7 +905,7 @@ void ReferenceResolver::send_stream_()
     copy_evt_(pos-1);
 }
 
-evt_size ReferenceResolver::send_range_(evt_size pos, evt_size end, evt_bits stopbits, evt_bits mask, bool send_shell)
+evt_size IevtResolver::send_range_(evt_size pos, evt_size end, evt_bits stopbits, evt_bits mask, bool send_shell)
 {
     rymlwithdbg_(evt_size beg = pos;)
     _c4dbgpf("send_range[{}:{}{}]: enter", beg, end, end < evts.len ? "" : "(to stopbits)");
@@ -949,7 +949,7 @@ evt_size ReferenceResolver::send_range_(evt_size pos, evt_size end, evt_bits sto
     return pos;
 }
 
-C4_NODISCARD evt_size ReferenceResolver::send_map_repeat_(evt_size pos, evt_bits mask, bool send_shell)
+C4_NODISCARD evt_size IevtResolver::send_map_repeat_(evt_size pos, evt_bits mask, bool send_shell)
 {
     _c4dbgpf("send_map_repeat[{}]: enter. mask={} shell={}", pos, !!mask, send_shell);
     rymlwithdbg_(evt_size map = pos;)
@@ -1010,7 +1010,7 @@ C4_NODISCARD evt_size ReferenceResolver::send_map_repeat_(evt_size pos, evt_bits
     return pos;
 }
 
-C4_NODISCARD evt_size ReferenceResolver::descend_(evt_size pos, evt_bits mask, bool send_shell)
+C4_NODISCARD evt_size IevtResolver::descend_(evt_size pos, evt_bits mask, bool send_shell)
 {
     rymlwithdbg_(evt_size cont=pos;)
     _c4dbgpf("descend[{}]: mask={} shell={}", cont, !!mask, send_shell);
@@ -1037,7 +1037,7 @@ C4_NODISCARD evt_size ReferenceResolver::descend_(evt_size pos, evt_bits mask, b
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD evt_size ReferenceResolver::send_map_(evt_size pos, evt_bits mask, bool send_shell)
+C4_NODISCARD evt_size IevtResolver::send_map_(evt_size pos, evt_bits mask, bool send_shell)
 {
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::BMAP));
     rymlwithdbg_(evt_size map=pos;)
@@ -1064,7 +1064,7 @@ C4_NODISCARD evt_size ReferenceResolver::send_map_(evt_size pos, evt_bits mask, 
 
 //-----------------------------------------------------------------------------
 
-evt_size ReferenceResolver::send_merge_elm_repeat_(evt_size pos)
+evt_size IevtResolver::send_merge_elm_repeat_(evt_size pos)
 {
     _c4dbgpf("send_merge_elm_repeat_: enter={}", pos);
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR));
@@ -1106,7 +1106,7 @@ evt_size ReferenceResolver::send_merge_elm_repeat_(evt_size pos)
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos, keymap_id *keymap_)
+C4_NODISCARD bool IevtResolver::requires_merge_(evt_size pos, keymap_id *keymap_)
 {
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::BMAP));
     rymlassertb_(pos + 1 < evts.len);
@@ -1196,7 +1196,7 @@ C4_NODISCARD bool ReferenceResolver::requires_merge_(evt_size pos, keymap_id *ke
     RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "map at pos={} has repeated keys. first={}", pos, getstr(static_cast<evt_size>(first_badkey->id)));
 }
 
-auto ReferenceResolver::push_keymap_() -> keymap_id
+auto IevtResolver::push_keymap_() -> keymap_id
 {
     _c4dbgpf("keymap push! depth={}", m_keymaps.m_num_actv);
     keymap_id id = m_keymaps.push(m_anchor_map.m_arr.m_callbacks);
@@ -1206,14 +1206,14 @@ auto ReferenceResolver::push_keymap_() -> keymap_id
     return id;
 }
 
-void ReferenceResolver::pop_keymap_(keymap_id id)
+void IevtResolver::pop_keymap_(keymap_id id)
 {
     _c4dbgpf("keymap pop! depth={}", m_keymaps.m_num_actv);
     m_keymaps.pop(id);
 }
 
 
-C4_NODISCARD evt_size ReferenceResolver::skip_tag_or_anchor_(evt_size pos) const
+C4_NODISCARD evt_size IevtResolver::skip_tag_or_anchor_(evt_size pos) const
 {
     rymlassertb_(pos < evts.len);
     while(pos < evts.len && (evts.ptr[pos] & (ievt::TAG_|ievt::ANCH)))
@@ -1222,7 +1222,7 @@ C4_NODISCARD evt_size ReferenceResolver::skip_tag_or_anchor_(evt_size pos) const
     return pos;
 }
 
-void ReferenceResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size beg, evt_size end, key_status status)
+void IevtResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size beg, evt_size end, key_status status)
 {
     _c4dbgpf("add_knownkeys: add merge_elm rng={}:{}", beg, end);
     while(beg < end)
@@ -1241,7 +1241,7 @@ void ReferenceResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size 
     }
 }
 
-void ReferenceResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size alia, key_status status)
+void IevtResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size alia, key_status status)
 {
     _c4dbgpf("add_knownkeys: alia={} '{}'", alia, getstr(alia));
     rymlassertb_(detail::hasall(evts.ptr[alia], ievt::VAL_|ievt::ALIA));
@@ -1256,7 +1256,7 @@ void ReferenceResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size 
     }
 }
 
-C4_NODISCARD bool ReferenceResolver::has_merge_elms_(evt_size pos)
+C4_NODISCARD bool IevtResolver::has_merge_elms_(evt_size pos)
 {
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::BMAP));
     rymlassertb_(pos + 1 < evts.len);
@@ -1273,14 +1273,14 @@ C4_NODISCARD bool ReferenceResolver::has_merge_elms_(evt_size pos)
 }
 
 // is it an element like `<<: *ref` or `<<: [*ref1,*ref2]`?
-bool ReferenceResolver::is_merge_elm_(evt_size pos) const
+bool IevtResolver::is_merge_elm_(evt_size pos) const
 {
     return detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR)
         && is_merge_elm_(pos, getstr(pos));
 }
 
 // is it an element like `<<: *ref` or `<<: [*ref1,*ref2]`?
-bool ReferenceResolver::is_merge_elm_(evt_size pos, csubstr key) const
+bool IevtResolver::is_merge_elm_(evt_size pos, csubstr key) const
 {
     rymlassertb_(pos < evts.len);
     rymlassertb_(detail::hasall(evts.ptr[pos], ievt::KEY_|ievt::SCLR));
@@ -1321,7 +1321,7 @@ bool ReferenceResolver::is_merge_elm_(evt_size pos, csubstr key) const
     return false;
 }
 
-bool ReferenceResolver::is_any_merge_elm_alia_missing_(evt_size pos) const
+bool IevtResolver::is_any_merge_elm_alia_missing_(evt_size pos) const
 {
     rymlassertb_(is_merge_elm_(pos));
     if(!m_opts.ignore_missing_anchors())
@@ -1348,7 +1348,7 @@ bool ReferenceResolver::is_any_merge_elm_alia_missing_(evt_size pos) const
 
 //-----------------------------------------------------------------------------
 
-C4_NODISCARD evt_size ReferenceResolver::send_map_merge_(evt_size parent, const keymap_id keymap, evt_bits mask, bool send_shell)
+C4_NODISCARD evt_size IevtResolver::send_map_merge_(evt_size parent, const keymap_id keymap, evt_bits mask, bool send_shell)
 {
     rymldbgprints_();
     _c4dbgpf("resolve[{}]: start merge", parent); (void)parent;
@@ -1400,7 +1400,7 @@ C4_NODISCARD evt_size ReferenceResolver::send_map_merge_(evt_size parent, const 
 }
 
 
-void ReferenceResolver::send_keyval_(evt_size id, evt_bits extend_mask)
+void IevtResolver::send_keyval_(evt_size id, evt_bits extend_mask)
 {
     rymlassertb_(detail::hasall(evts.ptr[id], ievt::KEY_|ievt::SCLR)
                  || detail::hasall(evts.ptr[id], ievt::KEY_|ievt::ALIA));

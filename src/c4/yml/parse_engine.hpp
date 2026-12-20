@@ -40,12 +40,12 @@ namespace yml {
  *
  * The following handlers are implemented in this project:
  *
- * - @ref EventHandlerTree is the handler responsible for creating the
+ * - @ref ParseHandlerTree is the handler responsible for creating the
  *   ryml @ref Tree . This is part of the library.
  *
  * - Extra handlers (not part of the library, but provided as extra classes):
  *
- *   - @ref extra::ievt::EventHandlerIntsResize parses YAML into a contiguous
+ *   - @ref extra::ievt::ParseHandlerIevtResize parses YAML into a contiguous
  *     integer array representing the YAML structure. It is used in:
  *       - [play.yaml.com](https://play.yaml.com/)
  *       - [matrix.yaml.info/](https://matrix.yaml.info/)
@@ -108,8 +108,8 @@ namespace yml {
  * cases. They are called by the parser when a just-handled
  * value/container is actually the first key of a new map:
  *
- *   - `actually_val_is_first_key_of_new_map_flow()` (@ref EventHandlerTree::actually_val_is_first_key_of_new_map_flow() "see implementation in EventHandlerTree" / @ref extra::ievt::EventHandlerIntsNoResize::actually_val_is_first_key_of_new_map_flow() "see implementation in EventHandlerInts")
- *   - `actually_val_is_first_key_of_new_map_block()` (@ref EventHandlerTree::actually_val_is_first_key_of_new_map_block() "see implementation in EventHandlerTree" / @ref extra::ievt::EventHandlerIntsNoResize::actually_val_is_first_key_of_new_map_block() "see implementation in EventHandlerInts")
+ *   - `actually_val_is_first_key_of_new_map_flow()` (@ref ParseHandlerTree::actually_val_is_first_key_of_new_map_flow() "see implementation in ParseHandlerTree" / @ref extra::ievt::ParseHandlerIevtNoResize::actually_val_is_first_key_of_new_map_flow() "see implementation in ParseHandlerIevt")
+ *   - `actually_val_is_first_key_of_new_map_block()` (@ref ParseHandlerTree::actually_val_is_first_key_of_new_map_block() "see implementation in ParseHandlerTree" / @ref extra::ievt::ParseHandlerIevtNoResize::actually_val_is_first_key_of_new_map_block() "see implementation in ParseHandlerIevt")
  *
  * For example, consider an implicit map inside a seq: `[a: b, c:
  * d]` which is parsed as `[{a: b}, {c: d}]`. The standard event
@@ -159,8 +159,8 @@ namespace yml {
  * ```
  * This also applies to container keys (although ryml's tree
  * cannot accomodate these): the parser can preemptively set a
- * container as a val, and call this event to turn that container
- * into a key. For example, consider this yaml:
+ * container as a val, and subsequently call this event to turn
+ * that container into a key. For example, consider this yaml:
  * ```yaml
  *   [aa, bb]: [cc, dd]
  * # ^       ^ ^
@@ -276,11 +276,11 @@ struct Annotation
  * There are two implemented handlers (see @ref doc_event_handlers,
  * which has important notes about the event model):
  *
- * - @ref EventHandlerTree (see @ref doc_event_handlers_tree) is the
+ * - @ref ParseHandlerTree (see @ref doc_event_handlers_tree) is the
  *   handler responsible for creating the ryml @ref Tree
  *
- * - @ref extra::ievt::EventHandlerIntsResize and
- *   extra::ievt::EventHandlerIntsNoResize (see @ref
+ * - @ref extra::ievt::ParseHandlerIevtResize and
+ *   extra::ievt::ParseHandlerIevtNoResize (see @ref
  *   doc_event_handlers_ints) are the handlers responsible for emitting
  *   integer-coded events. They is intended for implementing
  *   fully-conformant parsing in other programming languages
@@ -302,7 +302,7 @@ public:
     /** @name construction and assignment */
     /** @{ */
 
-    ParseEngine(EventHandler *evt_handler, ParserOptions const& opts={}); // NOLINT
+    ParseEngine(EventHandler *evt_handler, ParseOptions const& opts={}); // NOLINT
     ~ParseEngine() noexcept;
 
     ParseEngine(ParseEngine &&) noexcept;
@@ -355,7 +355,7 @@ public:
     /** @{ */
 
     /** Get the options used to build this parser object. */
-    ParserOptions const& options() const { return m_options; }
+    ParseOptions const& options() const { return m_options; }
 
     /** Get the current callbacks in the parser. */
     Callbacks const& callbacks() const { RYML_ASSERT_BASIC_(m_evt_handler); return m_evt_handler->m_stack.m_callbacks; }
@@ -699,7 +699,7 @@ private:
 
 private:
 
-    ParserOptions m_options;
+    ParseOptions m_options;
 
 public:
 

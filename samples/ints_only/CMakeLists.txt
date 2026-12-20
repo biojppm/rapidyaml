@@ -9,6 +9,7 @@ project(quickstart-ints_only
 set(RAPIDYAML_DIR ../..)
 set(C4CORE_DIR ${RAPIDYAML_DIR}/ext/c4core.src)
 
+option(WITH_RESOLVER "enable resolver for resolving references" ON)
 
 # create a mini-library with only the integer parsing,
 # and without any tree facilities.
@@ -28,13 +29,24 @@ add_library(ryml-ints
     ${RAPIDYAML_DIR}/src/c4/yml/scalar_style.cpp
     ${RAPIDYAML_DIR}/src/c4/yml/tag.hpp
     ${RAPIDYAML_DIR}/src/c4/yml/tag.cpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/event_ints.hpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/event_ints.cpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/event_handler_ints.hpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/event_handler_ints_no_resize.cpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/event_handler_ints_resize.cpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/emitter_ints.hpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/emitter_ints.def.hpp
+    #
+    # ievt files
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_emitter.hpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_emitter.def.hpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_event.hpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_event.cpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler.hpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler_noresize.cpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_parse_handler_resize.cpp
+    #
+    # files required to resolve references
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src/c4/yml/detail/small_map.hpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src/c4/yml/detail/lower_bound.hpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src/c4/yml/detail/lookup_anchor.hpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src/c4/yml/detail/known_keys.hpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src/c4/yml/detail/known_keys.cpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_resolver.hpp>
+    $<$<BOOL:${WITH_RESOLVER}>:${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_resolver.cpp>
     #
     # files required from c4core
     ${C4CORE_DIR}/c4/charconv.hpp
@@ -73,8 +85,8 @@ target_include_directories(ryml-ints PUBLIC
 # the util source files directly to the executable.
 add_executable(ryml-quickstart-ints
     ../quickstart-ints.cpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ints_utils.hpp
-    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ints_utils.cpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_utils.hpp
+    ${RAPIDYAML_DIR}/src_extra/c4/yml/extra/ievt/ievt_utils.cpp
 )
 target_link_libraries(ryml-quickstart-ints ryml-ints)
 

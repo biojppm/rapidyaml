@@ -196,8 +196,8 @@ void bm_ryml_yaml_arena_nofilter(bm::State& st)
     for(auto _ : st)
     {
         st.PauseTiming();
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         st.ResumeTiming();
         ryml::Tree tree = ryml::parse_in_arena(&parser, s_bm_case->filename, src);
     }
@@ -211,8 +211,8 @@ void bm_ryml_yaml_arena_nofilter_reserve(bm::State& st)
     for(auto _ : st)
     {
         st.PauseTiming();
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         ryml::Tree tree(s_resident_callbacks);
         tree.reserve(cap);
         st.ResumeTiming();
@@ -258,8 +258,8 @@ void bm_ryml_json_arena_nofilter(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         st.ResumeTiming();
         ryml::Tree tree = ryml::parse_json_in_arena(&parser, s_bm_case->filename, src);
     }
@@ -274,8 +274,8 @@ void bm_ryml_json_arena_nofilter_reserve(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         ryml::Tree tree(s_resident_callbacks);
         tree.reserve(cap);
         st.ResumeTiming();
@@ -304,13 +304,13 @@ void bm_rymlints_yaml_noresize_inplace(bm::State& st)
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
     {
-        IntObjectsNoResize obj;
+        IevtObjectsNoResize obj;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         if(obj.again())
         {
             s_bm_case->prepare(st, kResetInPlace);
-            parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+            parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         }
         bm::DoNotOptimize(obj);
     }
@@ -322,10 +322,10 @@ void bm_rymlints_yaml_resize_inplace(bm::State& st)
     for(auto _ : st)
     {
         st.PauseTiming();
-        IntObjectsResize obj;
+        IevtObjectsResize obj;
         s_bm_case->prepare(st, kResetInPlace);
         st.ResumeTiming();
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -338,10 +338,10 @@ void bm_rymlints_yaml_noresize_inplace_reserve(bm::State& st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        IntObjectsNoResize obj;
+        IevtObjectsNoResize obj;
         obj.data.resize(src);
         st.ResumeTiming();
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -349,14 +349,14 @@ void bm_rymlints_yaml_noresize_inplace_reserve(bm::State& st)
 void bm_rymlints_yaml_resize_inplace_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    IntObjectsResize obj;
+    IevtObjectsResize obj;
     obj.reserve(src);
     for(auto _ : st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
         st.ResumeTiming();
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -368,14 +368,14 @@ void bm_rymlints_yaml_noresize_inplace_nofilter(bm::State& st)
     for(auto _ : st)
     {
         st.PauseTiming();
-        IntObjectsNoResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsNoResize obj(ryml::ParseOptions().scalar_filtering(false));
         s_bm_case->prepare(st, kResetInPlace);
         st.ResumeTiming();
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         if(obj.again())
         {
             s_bm_case->prepare(st, kResetInPlace);
-            parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+            parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         }
         bm::DoNotOptimize(obj);
     }
@@ -387,10 +387,10 @@ void bm_rymlints_yaml_resize_inplace_nofilter(bm::State& st)
     for(auto _ : st)
     {
         st.PauseTiming();
-        IntObjectsResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsResize obj(ryml::ParseOptions().scalar_filtering(false));
         s_bm_case->prepare(st, kResetInPlace);
         st.ResumeTiming();
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -399,14 +399,14 @@ void bm_rymlints_yaml_resize_inplace_nofilter(bm::State& st)
 void bm_rymlints_yaml_noresize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
+    IevtObjectsNoResize obj(ryml::ParseOptions().scalar_filtering(false));
+    obj.data.resize(src);
     for(auto _ : st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        IntObjectsNoResize obj(ryml::ParserOptions().scalar_filtering(false));
-        obj.data.resize(src);
         st.ResumeTiming();
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -414,14 +414,14 @@ void bm_rymlints_yaml_noresize_inplace_nofilter_reserve(bm::State& st)
 void bm_rymlints_yaml_resize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    IntObjectsResize obj(ryml::ParserOptions().scalar_filtering(false));
+    IevtObjectsResize obj(ryml::ParseOptions().scalar_filtering(false));
     obj.reserve(src);
     for(auto _ : st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
         st.ResumeTiming();
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -436,13 +436,13 @@ void bm_rymlints_json_noresize_inplace(bm::State& st)
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
-        IntObjectsNoResize obj;
+        IevtObjectsNoResize obj;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         if(obj.again())
         {
             s_bm_case->prepare(st, kResetInPlace);
-            parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+            parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         }
         bm::DoNotOptimize(obj);
     }
@@ -455,10 +455,10 @@ void bm_rymlints_json_resize_inplace(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        IntObjectsResize obj;
+        IevtObjectsResize obj;
         s_bm_case->prepare(st, kResetInPlace);
         st.ResumeTiming();
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -473,10 +473,10 @@ void bm_rymlints_json_noresize_inplace_reserve(bm::State& st)
         ONLY_FOR_JSON;
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        IntObjectsNoResize obj;
+        IevtObjectsNoResize obj;
         obj.data.resize(sz, src.len);
         st.ResumeTiming();
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -488,11 +488,11 @@ void bm_rymlints_json_resize_inplace_reserve(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        IntObjectsResize obj;
+        IevtObjectsResize obj;
         obj.reserve(src);
         s_bm_case->prepare(kResetInPlace);
         st.ResumeTiming();
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -504,13 +504,13 @@ void bm_rymlints_json_noresize_inplace_nofilter(bm::State& st)
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
-        IntObjectsNoResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsNoResize obj(ryml::ParseOptions().scalar_filtering(false));
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         if(obj.again())
         {
             s_bm_case->prepare(st, kResetInPlace);
-            parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+            parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         }
         bm::DoNotOptimize(obj);
     }
@@ -523,10 +523,10 @@ void bm_rymlints_json_resize_inplace_nofilter(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        IntObjectsResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsResize obj(ryml::ParseOptions().scalar_filtering(false));
         s_bm_case->prepare(st, kResetInPlace);
         st.ResumeTiming();
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -541,10 +541,10 @@ void bm_rymlints_json_noresize_inplace_nofilter_reserve(bm::State& st)
         ONLY_FOR_JSON;
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        IntObjectsNoResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsNoResize obj(ryml::ParseOptions().scalar_filtering(false));
         obj.data.resize(sz, src.len);
         st.ResumeTiming();
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -556,11 +556,11 @@ void bm_rymlints_json_resize_inplace_nofilter_reserve(bm::State& st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        IntObjectsResize obj(ryml::ParserOptions().scalar_filtering(false));
+        IevtObjectsResize obj(ryml::ParseOptions().scalar_filtering(false));
         obj.reserve(src);
         s_bm_case->prepare(kResetInPlace);
         st.ResumeTiming();
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, obj.parser, &obj.data);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, obj.parser, &obj);
         bm::DoNotOptimize(obj);
     }
     s_bm_case->report(st);
@@ -603,8 +603,8 @@ void bm_ryml_yaml_inplace_nofilter(bm::State& st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         st.ResumeTiming();
         ryml::Tree tree = ryml::parse_in_place(&parser, s_bm_case->filename, src);
     }
@@ -619,8 +619,8 @@ void bm_ryml_yaml_inplace_nofilter_reserve(bm::State& st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         ryml::Tree tree(s_resident_callbacks);
         tree.reserve(cap);
         st.ResumeTiming();
@@ -671,8 +671,8 @@ void bm_ryml_json_inplace_nofilter(bm::State& st)
         ONLY_FOR_JSON;
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         st.ResumeTiming();
         ryml::Tree tree = ryml::parse_json_in_place(&parser, s_bm_case->filename, src);
     }
@@ -688,8 +688,8 @@ void bm_ryml_json_inplace_nofilter_reserve(bm::State& st)
         ONLY_FOR_JSON;
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::EventHandlerTree evth;
-        ryml::Parser parser(&evth, ryml::ParserOptions().scalar_filtering(false));
+        ryml::ParseHandlerTree evth;
+        ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
         ryml::Tree tree(s_resident_callbacks);
         tree.reserve(cap);
         st.ResumeTiming();
@@ -806,24 +806,24 @@ void bm_ryml_json_arena_reuse_nofilter_reserve(bm::State& st)
 void bm_rymlints_yaml_noresize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_noresize.data.resize(src);
+    s_bm_case->ievt_obj_noresize.data.resize(src);
     for(auto _ : st)
     {
         s_bm_case->prepare(st, kResetInPlace);
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_noresize.parser, &s_bm_case->int_obj_noresize.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_noresize);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_noresize.parser, &s_bm_case->ievt_obj_noresize.data);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_noresize);
     }
     s_bm_case->report(st);
 }
 void bm_rymlints_yaml_resize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_resize.reserve(src);
+    s_bm_case->ievt_obj_resize.reserve(src);
     for(auto _ : st)
     {
         s_bm_case->prepare(st, kResetInPlace);
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_resize.parser, &s_bm_case->int_obj_resize.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_resize);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_resize.parser, &s_bm_case->ievt_obj_resize);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_resize);
     }
     s_bm_case->report(st);
 }
@@ -831,24 +831,24 @@ void bm_rymlints_yaml_resize_inplace_reuse(bm::State& st)
 void bm_rymlints_yaml_noresize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_noresize_nofilter.data.resize(src);
+    s_bm_case->ievt_obj_noresize_nofilter.data.resize(src);
     for(auto _ : st)
     {
         s_bm_case->prepare(st, kResetInPlace);
-        parse_yaml_ints_noresize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_noresize_nofilter.parser, &s_bm_case->int_obj_noresize_nofilter.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_noresize_nofilter);
+        parse_yaml_ievt_noresize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_noresize_nofilter.parser, &s_bm_case->ievt_obj_noresize_nofilter.data);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_noresize_nofilter);
     }
     s_bm_case->report(st);
 }
 void bm_rymlints_yaml_resize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_resize_nofilter.reserve(src);
+    s_bm_case->ievt_obj_resize_nofilter.reserve(src);
     for(auto _ : st)
     {
         s_bm_case->prepare(st, kResetInPlace);
-        parse_yaml_ints_resize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_resize_nofilter.parser, &s_bm_case->int_obj_resize_nofilter.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_resize_nofilter);
+        parse_yaml_ievt_resize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_resize_nofilter.parser, &s_bm_case->ievt_obj_resize_nofilter);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_resize_nofilter);
     }
     s_bm_case->report(st);
 }
@@ -859,26 +859,26 @@ void bm_rymlints_yaml_resize_inplace_reuse_nofilter(bm::State& st)
 void bm_rymlints_json_noresize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_noresize.data.resize(src);
+    s_bm_case->ievt_obj_noresize.data.resize(src);
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_noresize.parser, &s_bm_case->int_obj_noresize.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_noresize);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_noresize.parser, &s_bm_case->ievt_obj_noresize.data);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_noresize);
     }
     s_bm_case->report(st);
 }
 void bm_rymlints_json_resize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_resize.reserve(src);
+    s_bm_case->ievt_obj_resize.reserve(src);
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_resize.parser, &s_bm_case->int_obj_resize.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_resize);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_resize.parser, &s_bm_case->ievt_obj_resize);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_resize);
     }
     s_bm_case->report(st);
 }
@@ -886,26 +886,26 @@ void bm_rymlints_json_resize_inplace_reuse(bm::State& st)
 void bm_rymlints_json_noresize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_noresize_nofilter.data.resize(src);
+    s_bm_case->ievt_obj_noresize_nofilter.data.resize(src);
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_noresize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_noresize_nofilter.parser, &s_bm_case->int_obj_noresize_nofilter.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_noresize_nofilter);
+        parse_json_ievt_noresize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_noresize_nofilter.parser, &s_bm_case->ievt_obj_noresize_nofilter.data);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_noresize_nofilter);
     }
     s_bm_case->report(st);
 }
 void bm_rymlints_json_resize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
-    s_bm_case->int_obj_resize_nofilter.reserve(src);
+    s_bm_case->ievt_obj_resize_nofilter.reserve(src);
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
         s_bm_case->prepare(st, kResetInPlace);
-        parse_json_ints_resize_inplace(s_bm_case->filename, src, s_bm_case->int_obj_resize_nofilter.parser, &s_bm_case->int_obj_resize_nofilter.data);
-        bm::DoNotOptimize(s_bm_case->int_obj_resize_nofilter);
+        parse_json_ievt_resize_inplace(s_bm_case->filename, src, s_bm_case->ievt_obj_resize_nofilter.parser, &s_bm_case->ievt_obj_resize_nofilter);
+        bm::DoNotOptimize(s_bm_case->ievt_obj_resize_nofilter);
     }
     s_bm_case->report(st);
 }
