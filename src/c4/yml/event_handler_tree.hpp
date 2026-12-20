@@ -591,17 +591,17 @@ public:
     /** @name arena functions */
     /** @{ */
 
-    substr arena()
+    substr arena() // NOLINT(*function-const*)
     {
         RYML_ASSERT_BASIC_CB_(m_stack.m_callbacks, m_tree);
         return m_tree->m_arena.first(m_tree->m_arena_pos);
     }
-    substr arena_rem()
+    substr arena_rem() // NOLINT(*function-const*)
     {
         RYML_ASSERT_BASIC_CB_(m_stack.m_callbacks, m_tree);
         return m_tree->m_arena.sub(m_tree->m_arena_pos);
     }
-    substr alloc_arena(size_t len) // NOLINT(readability-make-member-function-const)
+    substr alloc_arena(size_t len) // NOLINT(*function-const*)
     {
         return m_tree->alloc_arena(len);
     }
@@ -611,7 +611,7 @@ public:
 public:
 
     /** @cond dev */
-    void _reset_parser_state(state* st, id_type parse_root, id_type node)
+    void _reset_parser_state(state* st, id_type parse_root, id_type node) // NOLINT(*function-const*)
     {
         RYML_ASSERT_BASIC_CB_(m_stack.m_callbacks, m_tree);
         _set_state_(st, node);

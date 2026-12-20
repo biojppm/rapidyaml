@@ -24,7 +24,7 @@ C4_SUPPRESS_WARNING_GCC("-Wdeprecated-enum-enum-conversion")
 #if defined(__clang__) && (__clang_major__ >= 10)
 C4_SUPPRESS_WARNING_CLANG("-Wdeprecated-anon-enum-enum-conversion")
 #endif
-// NOLINTBEGIN(hicpp-signed-bitwise,*avoid-c-style-cast,*avoid-goto)
+// NOLINTBEGIN(*-signed-bitwise,*avoid-c-style-cast,*avoid-goto)
 
 namespace c4 {
 namespace yml {
@@ -452,11 +452,10 @@ evt_size EmitterInts<Writer>::visit_doc_(evt_size pos, bool begin_expl)
         }
         else if(detail::hasall(evt, ievt::EDOC))
         {
-            if(was_flow_container)
+            // is there a better way?
+            if(was_flow_container && (begin_expl || (evt & ievt::FLOW) || detail::has_next_doc_and_is_expl_(m_evts, m_evts_size, pos)))
             {
-                // is there a better way?
-                if(begin_expl || (evt & ievt::FLOW) || detail::has_next_doc_and_is_expl_(m_evts, m_evts_size, pos))
-                    pend_newl_();
+                pend_newl_();
             }
             if(evt & ievt::FLOW)
             {
@@ -483,7 +482,7 @@ evt_size EmitterInts<Writer>::visit_blck_container_(evt_size pos)
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(detail::seqormap(evt));
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
-    if(!(evt & (ievt::FLOW|ievt::FSL_|ievt::FMLX)))
+    if(!(evt & (ievt::FLOW|ievt::FSL_|ievt::FMLX))) // NOLINT(*nested-if)
         if(detail::isempty(m_evts, pos))
             evt |= ievt::FLOW|ievt::FSL_;
     write_pws_and_pend_(PWS_NONE_);
@@ -2075,7 +2074,7 @@ evt_size EmitterInts<Writer>::json_writev_(evt_size pos, evt_bits ty, bool has_a
 } // namespace yml
 } // namespace c4
 
-// NOLINTEND(hicpp-signed-bitwise,*avoid-c-style-cast,*avoid-goto)
+// NOLINTEND(*-signed-bitwise,*avoid-c-style-cast,*avoid-goto)
 C4_SUPPRESS_WARNING_POP
 
 #endif /* C4_YML_EXTRA_EMITTER_INTS_DEF_HPP_ */

@@ -26,7 +26,7 @@ namespace yml {
 struct ReferenceResolver
 {
     ReferenceResolver() noexcept : ReferenceResolver(get_callbacks()) {}
-    RYML_EXPORT ReferenceResolver(Callbacks const& cb);
+    RYML_EXPORT ReferenceResolver(Callbacks const& cb); // NOLINT(*explicit*)
 
     /** Resolve references and/or merge repeated map keys.
      *

@@ -1833,7 +1833,7 @@ id_type Tree::_next_node_modify(lookup_result * r, _lookup_path_token *parent)
  * - seeing "seq[n]" ---> "seq"/SEQ (--> "[n]"/KEY)
  * - seeing "[n]" ---> "[n]"/KEY
  */
-Tree::_lookup_path_token Tree::_next_token(lookup_result *r, _lookup_path_token const& parent) const
+Tree::_lookup_path_token Tree::_next_token(lookup_result *r, _lookup_path_token const& parent) const // NOLINT(*to-static*)
 {
     csubstr unres = r->unresolved();
     if(unres.empty())

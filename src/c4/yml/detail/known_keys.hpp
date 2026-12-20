@@ -54,7 +54,7 @@ public:
 
 public:
 
-    KnownKeys(Callbacks const& cb)
+    KnownKeys(Callbacks const& cb) // NOLINT(*explicit*)
         : m_known_keys(cb)
         , m_unique_keys(cb)
         , m_all_entries()

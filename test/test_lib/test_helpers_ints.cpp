@@ -3,7 +3,7 @@
 
 C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
 
-// NOLINTBEGIN(hicpp-signed-bitwise)
+// NOLINTBEGIN(*-signed-bitwise)
 
 namespace c4 {
 namespace yml {
@@ -930,4 +930,4 @@ void test_events_ints_invariants(csubstr parsed_yaml,
 } // namespace yml
 } // namespace c4
 
-// NOLINTEND(hicpp-signed-bitwise)
+// NOLINTEND(*-signed-bitwise)

@@ -2492,4 +2492,4 @@ TEST(keymap, flow_sl_nested)
 } // namespace yml
 } // namespace c4
 
-// NOLINTEND(hicpp-signed-bitwise,*avoid-c-style-cast)
+// NOLINTEND(*-signed-bitwise,*avoid-c-style-cast)
