@@ -34,7 +34,7 @@ public:
      * @param args arguments to be forwarded to the constructor of the writer.
      */
     template<class ...WriterArgs>
-    EmitterInts(EmitOptions const& opts, WriterArgs &&...args) noexcept
+    EmitterInts(EmitOptions const& opts, WriterArgs &&...args) noexcept // NOLINT(*explicit*)
         : Writer(std::forward<WriterArgs>(args)...)
         , m_evts()
         , m_evts_size()
@@ -72,7 +72,7 @@ public:
 
 private: // pending whitespace
 
-    // NOLINTBEGIN(hicpp-signed-bitwise)
+    // NOLINTBEGIN(*-signed-bitwise)
 
     /// pending whitespace
     typedef enum : uint32_t { PWS_NONE_ = 0u, PWS_SPACE_ = 1u, PWS_NEWL_ = 2u } Pws_e; // NOLINT
@@ -272,7 +272,7 @@ private:
     C4_NODISCARD evt_size skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
     C4_NODISCARD evt_size maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT;
 
-    // NOLINTEND(hicpp-signed-bitwise)
+    // NOLINTEND(*-signed-bitwise)
 
 private:
 

@@ -137,7 +137,7 @@ evt_size find_matching_open_(evt_bits const* C4_RESTRICT evts, evt_size pos)
         {
             ++count;
         }
-        else if((evt & open) == open)
+        else if((evt & open) == open) // NOLINT
         {
             if(!(count--))
                 return pos;
@@ -164,7 +164,7 @@ evt_size find_matching_close_(evt_bits const* C4_RESTRICT evts, evt_size sz, evt
         {
             ++count;
         }
-        else if((evt & close) == close)
+        else if((evt & close) == close) // NOLINT
         {
             if(!(count--))
                 return pos;
@@ -208,15 +208,12 @@ MaybeParent find_parent_(evt_bits const* C4_RESTRICT evts, evt_size pos) noexcep
         {
             ++count;
         }
-        else if(evt & ievt::BEG_)
+        else if(evt & ievt::BEG_) // NOLINT(*nested-if)
         {
-            if(evt & (detail::mask_seqmap))
+            if((evt & detail::mask_seqmap) && !(count--))
             {
-                if(!(count--))
-                {
-                    p.pos = pos;
-                    break;
-                }
+                p.pos = pos;
+                break;
             }
         }
         pos -= ievt::prevstep(evt);

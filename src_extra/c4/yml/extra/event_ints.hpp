@@ -18,7 +18,7 @@ C4_SUPPRESS_WARNING_PUSH
 C4_SUPPRESS_WARNING_MSVC(4146) // unary minus operator applied to unsigned
 C4_SUPPRESS_WARNING_MSVC(4251) // needs to have dll-interface to be used by clients
 C4_SUPPRESS_WARNING_MSVC(4307) // signed integral constant overflow
-// NOLINTBEGIN(hicpp-signed-bitwise,*avoid-c-style-cast)
+// NOLINTBEGIN(*-signed-bitwise,*avoid-c-style-cast)
 
 namespace c4 {
 namespace yml {
@@ -453,7 +453,7 @@ inline bool isentry(evt_bits mask) noexcept
 
 struct MaybeParent
 {
-    operator bool() const noexcept { return pos != 0; }
+    explicit operator bool() const noexcept { return pos != 0; }
     evt_size pos;
 };
 RYML_EXPORT_TEST MaybeParent find_parent_(evt_bits const* C4_RESTRICT evts, evt_size pos) noexcept;
@@ -504,7 +504,7 @@ inline ievt::evt_size estimate_events_ints_size(csubstr src)
 
 
 
-// NOLINTEND(hicpp-signed-bitwise,*avoid-c-style-cast)
+// NOLINTEND(*-signed-bitwise,*avoid-c-style-cast)
 C4_SUPPRESS_WARNING_POP
 
 
