@@ -239,7 +239,7 @@ public:
 
     /// convert automatically from substr (of C) to csubstr (of const C)
     template<class U=C>
-    C4_ALWAYS_INLINE operator
+    C4_ALWAYS_INLINE operator // NOLINT(*explicit*)
     typename std::enable_if<!std::is_const<U>::value, ro_substr const&>::type () const noexcept // NOLINT
     {
         return *(ro_substr const*)this; // don't call the str+len ctor because it does a check
@@ -1869,7 +1869,7 @@ private:
 
             bool operator!= (split_iterator_impl const& that) const
             {
-                return !(this->operator==(that));
+                return !(this->operator==(that)); // NOLINT(*parentheses*)
             }
             bool operator== (split_iterator_impl const& that) const
             {

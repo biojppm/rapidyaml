@@ -23,7 +23,7 @@ void test_bom(bomspec const& bom, CreateFn &&createfn, TestFn &&testfn, bool wit
     Parser parser(&handler);
     SCOPED_TRACE(bom.name);
     {
-        std::string buf = std::forward<CreateFn>(createfn)(bom);
+        std::string buf = createfn(bom);
         SCOPED_TRACE(buf);
         SCOPED_TRACE("single instance");
         #ifdef RYML_DBG
@@ -38,13 +38,13 @@ void test_bom(bomspec const& bom, CreateFn &&createfn, TestFn &&testfn, bool wit
         else
         {
             Tree tree = parse_in_arena(&parser, to_csubstr(buf));
-            std::forward<TestFn>(testfn)(parser, tree.crootref(), bom);
+            testfn(parser, tree.crootref(), bom);
         }
     }
     if(with_docs_)
     {
         SCOPED_TRACE(bom.name);
-        std::string buf = std::forward<CreateFn>(createfn)(bom);
+        std::string buf = createfn(bom);
         buf += "\n---\n";
         buf += std::forward<CreateFn>(createfn)(bom);
         SCOPED_TRACE(buf);
@@ -63,7 +63,7 @@ void test_bom(bomspec const& bom, CreateFn &&createfn, TestFn &&testfn, bool wit
             Tree tree = parse_in_arena(&parser, to_csubstr(buf));
             {
                 SCOPED_TRACE("doc 0");
-                std::forward<TestFn>(testfn)(parser, tree.docref(0), bom);
+                testfn(parser, tree.docref(0), bom);
             }
             if(tree.num_children(tree.root_id()) > 1)
             {
@@ -98,10 +98,10 @@ void test_bom_json(bomspec const& bom, CreateFn &&createfn, TestFn &&testfn)
     }
 }
 
-typedef enum {
+typedef enum { // NOLINT
     bom2_err_none,
     bom2_err_vs,
-    bom2_err_any
+    bom2_err_any,
 } bom2_err_e;
 using bom2spec = std::tuple<bomspec,bomspec>;
 

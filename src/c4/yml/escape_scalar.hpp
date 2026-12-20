@@ -8,6 +8,8 @@
 namespace c4 {
 namespace yml {
 
+C4_SUPPRESS_WARNING_PUSH
+C4_SUPPRESS_WARNING_GCC("-Wuseless-cast")
 
 /** Iterate through a scalar and escape special characters in it. This
  * function takes a callback (which accepts a single parameter of
@@ -56,7 +58,7 @@ C4_NO_INLINE void escape_scalar_fn(Fn &&fn, csubstr scalar, bool keep_newlines=f
     // cast to u8 to avoid having to deal with negative
     // signed chars (which are present in some platforms)
     uint8_t const* C4_RESTRICT s = reinterpret_cast<uint8_t const*>(scalar.str); // NOLINT(*-reinterpret-cast)
-    // NOLINTBEGIN(*-goto,bugprone-use-after-move,hicpp-invalid-access-moved)
+    // NOLINTBEGIN(*-goto)
     for(size_t i = 0; i < scalar.len; ++i)
     {
         switch(s[i])
@@ -144,11 +146,11 @@ C4_NO_INLINE void escape_scalar_fn(Fn &&fn, csubstr scalar, bool keep_newlines=f
             continue;
         }
     flush_now:
-        std::forward<Fn>(fn)(scalar.range(prev, i));
-        std::forward<Fn>(fn)(repl);
+        fn(scalar.range(prev, i));
+        fn(repl);
         if(newl)
         {
-            std::forward<Fn>(fn)("\n");
+            fn("\n");
             newl = false;
         }
         prev = i + skip;
@@ -156,11 +158,11 @@ C4_NO_INLINE void escape_scalar_fn(Fn &&fn, csubstr scalar, bool keep_newlines=f
     // flush the rest
     if(scalar.len > prev)
         std::forward<Fn>(fn)(scalar.sub(prev));
-    // NOLINTEND(*-goto,bugprone-use-after-move,hicpp-invalid-access-moved)
+    // NOLINTEND(*-goto)
 }
 
 
-C4_SUPPRESS_WARNING_GCC_WITH_PUSH("-Wattributes")
+C4_SUPPRESS_WARNING_GCC("-Wattributes")
 
 /** Adjust a position in a scalar, increasing it to account for any
  * escaped characters.
@@ -275,7 +277,7 @@ C4_NO_INLINE size_t dump(SinkPfn &&sinkfn, substr buf, escaped_scalar const& e)
     return 0;
 }
 
-C4_SUPPRESS_WARNING_GCC_POP
+C4_SUPPRESS_WARNING_POP
 
 } // namespace yml
 } // namespace c4

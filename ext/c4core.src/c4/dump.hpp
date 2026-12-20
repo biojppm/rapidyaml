@@ -176,7 +176,7 @@ size_t dump(SinkFn &&sinkfn, substr buf, Arg const& a)
             // NOTE: don't do this:
             //std::forward<SinkFn>(sinkfn)(buf.first(sz));
             // ... but do this instead:
-            std::forward<SinkFn>(sinkfn)({buf.str, sz});
+            std::forward<SinkFn>(sinkfn)(csubstr{buf.str, sz});
             // ... this is needed because Release builds for armv5 and
             // armv6 were failing for the first call, with the wrong
             // buffer being passed into the function (!)
@@ -223,7 +223,7 @@ inline auto dump(substr buf, Arg const& a)
         // NOTE: don't do this:
         //sinkfn(buf.first(sz));
         // ... but do this instead:
-        sinkfn({buf.str, sz});
+        sinkfn(csubstr{buf.str, sz});
         // ... this is needed because Release builds for armv5 and
         // armv6 were failing for the first call, with the wrong
         // buffer being passed into the function (!)
@@ -242,7 +242,7 @@ inline auto dump(SinkFn &&sinkfn, substr buf, Arg const& a)
         // NOTE: don't do this:
         //std::forward<SinkFn>(sinkfn)(buf.first(sz));
         // ... but do this instead:
-        std::forward<SinkFn>(sinkfn)({buf.str, sz});
+        std::forward<SinkFn>(sinkfn)(csubstr{buf.str, sz});
         // ... this is needed because Release builds for armv5 and
         // armv6 were failing for the first call, with the wrong
         // buffer being passed into the function (!)
@@ -257,7 +257,7 @@ inline auto dump(SinkFn &&sinkfn, substr buf, Arg const& a)
  * c4::format_dump_resume(). */
 struct DumpResults
 {
-    enum : size_t { noarg = (size_t)-1 };
+    enum : size_t { noarg = (size_t)-1 }; // NOLINT
     size_t bufsize = 0;
     size_t lastok = noarg;
     bool success_until(size_t expected) const { return lastok == noarg ? false : lastok >= expected; }
@@ -319,12 +319,12 @@ size_t cat_dump(substr) // NOLINT
  * sent once to the sink (for example with printf-like behavior), use
  * instead @ref cat_dump_resume(). */
 template<class SinkFn, class Arg, class... Args>
-size_t cat_dump(SinkFn &&sinkfn, substr buf, Arg const& a, Args const& ...more)
+size_t cat_dump(SinkFn &&sinkfn, substr buf, Arg const& a, Args const& ...more) // NOLINT(*missing-std-forward)
 {
-    const size_t size_for_a = dump(std::forward<SinkFn>(sinkfn), buf, a);
+    const size_t size_for_a = dump(sinkfn, buf, a);
     if C4_UNLIKELY(size_for_a > buf.len)
         buf.len = 0; // ensure no more calls to the sink
-    const size_t size_for_more = cat_dump(std::forward<SinkFn>(sinkfn), buf, more...);
+    const size_t size_for_more = cat_dump(sinkfn, buf, more...);
     return size_for_more > size_for_a ? size_for_more : size_for_a;
 }
 
@@ -390,16 +390,16 @@ DumpResults cat_dump_resume(size_t currarg, DumpResults results, substr buf, Arg
 }
 
 template<class SinkFn, class Arg, class... Args>
-DumpResults cat_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults results, substr buf, Arg const& C4_RESTRICT a, Args const& ...more)
+DumpResults cat_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults results, substr buf, Arg const& C4_RESTRICT a, Args const& ...more) // NOLINT(*missing-std-forward)
 {
     if C4_LIKELY(results.write_arg(currarg))
     {
-        size_t sz = dump(std::forward<SinkFn>(sinkfn), buf, a);  // yield to the specialized function
+        size_t sz = dump(sinkfn, buf, a);  // yield to the specialized function
         if(currarg == results.lastok + 1 && sz <= buf.len)
             results.lastok = currarg;
         results.bufsize = sz > results.bufsize ? sz : results.bufsize;
     }
-    return detail::cat_dump_resume(currarg + 1u, std::forward<SinkFn>(sinkfn), results, buf, more...);
+    return detail::cat_dump_resume(currarg + 1u, sinkfn, results, buf, more...);
 }
 } // namespace detail
 /// @endcond
@@ -459,19 +459,19 @@ size_t catsep_dump(substr, Sep const& C4_RESTRICT) // NOLINT
 
 /** take the function pointer as a function argument */
 template<class SinkFn, class Sep, class Arg, class... Args>
-size_t catsep_dump(SinkFn &&sinkfn, substr buf, Sep const& sep, Arg const& a, Args const& ...more)
+size_t catsep_dump(SinkFn &&sinkfn, substr buf, Sep const& sep, Arg const& a, Args const& ...more) // NOLINT
 {
-    size_t sz = dump(std::forward<SinkFn>(sinkfn), buf, a);
+    size_t sz = dump(sinkfn, buf, a);
     if C4_UNLIKELY(sz > buf.len)
         buf.len = 0; // ensure no more calls
     if C4_IF_CONSTEXPR (sizeof...(more) > 0)
     {
-        size_t szsep = dump(std::forward<SinkFn>(sinkfn), buf, sep);
+        size_t szsep = dump(sinkfn, buf, sep);
         if C4_UNLIKELY(szsep > buf.len)
             buf.len = 0; // ensure no more calls
         sz = sz > szsep ? sz : szsep;
     }
-    size_t size_for_more = catsep_dump(std::forward<SinkFn>(sinkfn), buf, sep, more...);
+    size_t size_for_more = catsep_dump(sinkfn, buf, sep, more...);
     return size_for_more > sz ? size_for_more : sz;
 }
 
@@ -551,8 +551,8 @@ C4_ALWAYS_INLINE void catsep_dump_resume(size_t currarg, DumpResults *C4_RESTRIC
 template<class SinkFn, class Sep, class Arg, class... Args>
 C4_ALWAYS_INLINE void catsep_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults *C4_RESTRICT results, substr *C4_RESTRICT buf, Sep const& sep, Arg const& a, Args const& ...more)
 {
-    detail::catsep_dump_resume_(currarg     , std::forward<SinkFn>(sinkfn), results, buf, a);
-    detail::catsep_dump_resume_(currarg + 1u, std::forward<SinkFn>(sinkfn), results, buf, sep);
+    detail::catsep_dump_resume_(currarg     ,                      sinkfn , results, buf, a);
+    detail::catsep_dump_resume_(currarg + 1u,                      sinkfn , results, buf, sep);
     detail::catsep_dump_resume (currarg + 2u, std::forward<SinkFn>(sinkfn), results, buf, sep, more...);
 }
 } // namespace detail
@@ -645,23 +645,23 @@ C4_ALWAYS_INLINE size_t format_dump(substr, csubstr fmt)
 
 /** take the function pointer as a function argument */
 template<class SinkFn, class Arg, class... Args>
-C4_NO_INLINE size_t format_dump(SinkFn &&sinkfn, substr buf, csubstr fmt, Arg const& a, Args const& ...more)
+C4_NO_INLINE size_t format_dump(SinkFn &&sinkfn, substr buf, csubstr fmt, Arg const& a, Args const& ...more) // NOLINT(*missing-std-forward)
 {
     // we can dump without using buf
     // but we'll only dump if the buffer is ok
     size_t pos = fmt.find("{}"); // @todo use _find_fmt()
     if C4_UNLIKELY(pos == csubstr::npos)
     {
-        std::forward<SinkFn>(sinkfn)(fmt);
+        sinkfn(fmt);
         return 0u;
     }
-    std::forward<SinkFn>(sinkfn)(fmt.first(pos)); // we can dump without using buf
+    sinkfn(fmt.first(pos)); // we can dump without using buf
     fmt = fmt.sub(pos + 2); // skip {} do this before assigning to pos again
-    pos = dump(std::forward<SinkFn>(sinkfn), buf, a); // reuse pos to get needed_size
+    pos = dump(sinkfn, buf, a); // reuse pos to get needed_size
     // dump no more if the buffer was exhausted
     size_t size_for_more;
     if C4_LIKELY(pos <= buf.len)
-        size_for_more = format_dump(std::forward<SinkFn>(sinkfn), buf, fmt, more...);
+        size_for_more = format_dump(sinkfn, buf, fmt, more...);
     else
         size_for_more = detail::_format_dump_compute_size(more...);
     return size_for_more > pos ? size_for_more : pos;
@@ -770,7 +770,7 @@ DumpResults format_dump_resume(size_t currarg, DumpResults results, substr buf, 
 
 
 template<class SinkFn, class Arg, class... Args>
-DumpResults format_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults results, substr buf, csubstr fmt, Arg const& a, Args const& ...more)
+DumpResults format_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults results, substr buf, csubstr fmt, Arg const& a, Args const& ...more) // NOLINT(*missing-std-forward)
 {
     // we need to process the format even if we're not
     // going to print the first arguments because we're resuming
@@ -779,12 +779,12 @@ DumpResults format_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults resu
     {
         if C4_LIKELY(results.write_arg(currarg))
         {
-            std::forward<SinkFn>(sinkfn)(fmt.first(pos));
+            sinkfn(fmt.first(pos));
             results.lastok = currarg;
         }
         if C4_LIKELY(results.write_arg(currarg + 1u))
         {
-            const size_t len = dump(std::forward<SinkFn>(sinkfn), buf, a);
+            const size_t len = dump(sinkfn, buf, a);
             results.bufsize = len > results.bufsize ? len : results.bufsize;
             if C4_LIKELY(len <= buf.len)
             {
@@ -802,7 +802,7 @@ DumpResults format_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults resu
     {
         if C4_LIKELY(results.write_arg(currarg))
         {
-            std::forward<SinkFn>(sinkfn)(fmt);
+            sinkfn(fmt);
             results.lastok = currarg;
         }
         return results;
@@ -810,7 +810,7 @@ DumpResults format_dump_resume(size_t currarg, SinkFn &&sinkfn, DumpResults resu
     // NOTE: sparc64 had trouble with reassignment to fmt, and
     // was passing the original fmt to the recursion:
     //fmt = fmt.sub(pos + 2); // DONT!
-    return detail::format_dump_resume(currarg + 2u, std::forward<SinkFn>(sinkfn), results, buf, fmt.sub(pos + 2), more...);
+    return detail::format_dump_resume(currarg + 2u, sinkfn, results, buf, fmt.sub(pos + 2), more...);
 }
 } // namespace detail
 /// @endcond
