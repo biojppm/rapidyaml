@@ -87,8 +87,8 @@ using fn_test_check_with_parser = std::function<void(Tree const&,Parser const&)>
 void test_check_emit_check(Tree const& t, Parser &parser, fn_test_check check_fn);
 void test_check_emit_check_with_parser(Tree const& t, Parser &parser, fn_test_check_with_parser check_fn);
 
-void test_check_emit_check(csubstr yaml, ParserOptions opts, fn_test_check check_fn);
-void test_check_emit_check_with_parser(csubstr yaml, ParserOptions opts, fn_test_check_with_parser check_fn);
+void test_check_emit_check(csubstr yaml, ParseOptions opts, fn_test_check check_fn);
+void test_check_emit_check_with_parser(csubstr yaml, ParseOptions opts, fn_test_check_with_parser check_fn);
 
 void test_check_emit_check(Tree const& t, fn_test_check check_fn);
 void test_check_emit_check_with_parser(Tree const& t, fn_test_check_with_parser check_fn);

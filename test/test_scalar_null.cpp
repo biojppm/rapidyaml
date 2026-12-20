@@ -292,7 +292,7 @@ block:
   enull: null
   tilde: ~
 )";
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     test_check_emit_check_with_parser(yaml, opts, [](Tree const &t, Parser const& parser){
         ConstNodeRef fdquoted = t["flow" ][0];
         ConstNodeRef bdquoted = t["block"][0];
@@ -448,7 +448,7 @@ block:
   null: enull
   ~: tilde
 )";
-    test_check_emit_check_with_parser(yaml, ParserOptions().locations(true), [](Tree const &t, Parser const& parser){
+    test_check_emit_check_with_parser(yaml, ParseOptions().locations(true), [](Tree const &t, Parser const& parser){
         ConstNodeRef fdquoted = t["flow" ][0];
         ConstNodeRef bdquoted = t["block"][0];
         ConstNodeRef fsquoted = t["flow" ][1];

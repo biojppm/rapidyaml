@@ -1,8 +1,8 @@
 #include "./test_group/test_group.hpp"
 #include "./test_group/test_group.def.hpp"
 #include "./test_lib/tree_and_ints.hpp"
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/reference_resolver.hpp"
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#include "c4/yml/tree_resolver.hpp"
 #endif
 
 RYML_DEFINE_TEST_MAIN()

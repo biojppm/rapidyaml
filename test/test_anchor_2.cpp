@@ -1,6 +1,6 @@
 #include "./test_lib/tree_and_ints.hpp"
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/reference_resolver.hpp"
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#include "c4/yml/tree_resolver.hpp"
 #endif
 #ifndef C4_YML_PARSE_HPP_
 #include "c4/yml/parse.hpp"
@@ -365,7 +365,7 @@ tpl: &anchor
  )";
     TreeAndInts ti(to_csubstr(unresolved));
     Tree const& tree = ti.tree;
-    extra::ievt::cevtbuf const& evt = ti.ints.evts;
+    extra::ievt::cievtbuf const& evt = ti.ints.evts;
     //print_tree(tree);
     EXPECT_FALSE(tree["variables"]["<<"].is_val_ref());
     EXPECT_TRUE(tree["variables"]["<<"].is_key_quoted());

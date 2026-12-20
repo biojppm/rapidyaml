@@ -11,9 +11,9 @@ namespace extra {
 namespace ievt {
 
 
-void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts)
+void parse_ints(substr src, TestBuffers *ints, ParseOptions const& opts)
 {
-    using Handler = extra::ievt::EventHandlerIntsResize;
+    using Handler = extra::ievt::ParseHandlerIevtResize;
     Handler handler;
     ParseEngine<Handler> parser(&handler, opts);
     handler.reset(src);
@@ -21,10 +21,10 @@ void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts)
     ints->get_buffers(handler, true);
 }
 
-void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParserOptions const& opts)
+void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParseOptions const& opts)
 {
     ASSERT_EQ(src, srcbuf);
-    using Handler = extra::ievt::EventHandlerIntsNoResize;
+    using Handler = extra::ievt::ParseHandlerIevtNoResize;
     Handler handler;
     ParseEngine<Handler> parser(&handler, opts);
     handler.reset(srcbuf);
@@ -56,7 +56,7 @@ size_t num_ints(IntEventWithScalar const *evt, size_t evt_sz)
     return sz;
 }
 
-void test_events_ints_compare(ievt::Buffers const& expect, ievt::Buffers const& actual, evt_bits mask_ignore)
+void test_events_ints_compare(ievt::ievtbufs const& expect, ievt::ievtbufs const& actual, evt_bits mask_ignore)
 {
     bool samelen = actual.evts.len == expect.evts.len;
     int  samemem = 0 == memcmp(actual.evts.ptr, expect.evts.ptr, (size_t)actual.evts.len * sizeof(actual.evts.ptr[0]));

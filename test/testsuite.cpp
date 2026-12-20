@@ -5,17 +5,17 @@
 #include <c4/yml/emit.hpp>
 #include <c4/yml/detail/print.hpp>
 #include <c4/yml/detail/checks.hpp>
-#include <c4/yml/event_handler_tree.hpp>
+#include <c4/yml/parse_handler_tree.hpp>
 #endif
 #include "test_lib/test_helpers_ints.hpp"
 #include "test_lib/test_helpers_tree.hpp"
 #include "testsuite/testsuite_common.hpp"
 #include "testsuite/testsuite_parts.hpp"
 #include "testsuite/testsuite_events.hpp"
-#include "c4/yml/extra/event_handler_ints.hpp"
-#include "c4/yml/extra/emitter_ints.hpp"
-#include "c4/yml/extra/emitter_ints.def.hpp"
-#include "c4/yml/extra/ints_to_testsuite.hpp"
+#include "c4/yml/extra/ievt/ievt_parse_handler.hpp"
+#include "c4/yml/extra/ievt/ievt_emitter.hpp"
+#include "c4/yml/extra/ievt/ievt_emitter.def.hpp"
+#include "c4/yml/extra/ievt/ievt_to_testsuite.hpp"
 #include <c4/fs/fs.hpp>
 #include <gtest/gtest.h>
 
@@ -157,9 +157,9 @@ struct TestSequenceLevel
     std::string         src_ints_noresize_orig_json;
     std::string         arena_ints_noresize;
     std::string         arena_ints_noresize_json;
-    ParserOptions       parser_options;
-    EventHandlerTree    evt_handler_tree;
-    EventHandlerTree    evt_handler_tree_json;
+    ParseOptions       parser_options;
+    ParseHandlerTree    evt_handler_tree;
+    ParseHandlerTree    evt_handler_tree_json;
     Parser              parser_tree;
     Parser              parser_tree_json;
     Tree                tree_parsed_from_src;
@@ -174,21 +174,21 @@ struct TestSequenceLevel
     std::string         emitted_from_ints_noresize_parsed_from_src;
     std::string         emitted_from_ints_noresize_parsed_from_src_json;
 
-    using EventHandlerIntsNoResize = extra::ievt::EventHandlerInts<false>;
-    using EventHandlerIntsResize = extra::ievt::EventHandlerInts<true>;
+    using ParseHandlerIevtNoResize = extra::ievt::ParseHandlerIevt<false>;
+    using ParseHandlerIevtResize = extra::ievt::ParseHandlerIevt<true>;
 
-    EventHandlerIntsNoResize evt_handler_ints_noresize;
-    EventHandlerIntsNoResize evt_handler_ints_noresize_json;
-    EventHandlerIntsResize evt_handler_ints_resize;
-    EventHandlerIntsResize evt_handler_ints_resize_json;
-    ParseEngine<EventHandlerIntsNoResize> parser_ints_noresize;
-    ParseEngine<EventHandlerIntsNoResize> parser_ints_noresize_json;
-    ParseEngine<EventHandlerIntsResize> parser_ints_resize;
-    ParseEngine<EventHandlerIntsResize> parser_ints_resize_json;
+    ParseHandlerIevtNoResize evt_handler_ints_noresize;
+    ParseHandlerIevtNoResize evt_handler_ints_noresize_json;
+    ParseHandlerIevtResize    evt_handler_ints_resize;
+    ParseHandlerIevtResize    evt_handler_ints_resize_json;
+    ParseEngine<ParseHandlerIevtNoResize> parser_ints_noresize;
+    ParseEngine<ParseHandlerIevtNoResize> parser_ints_noresize_json;
+    ParseEngine<ParseHandlerIevtResize> parser_ints_resize;
+    ParseEngine<ParseHandlerIevtResize> parser_ints_resize_json;
     std::vector<extra::ievt::evt_bits> buffer_ints_noresize;
     std::vector<extra::ievt::evt_bits> buffer_ints_noresize_json;
-    extra::ievt::Buffers ints_resize;
-    extra::ievt::Buffers ints_resize_json;
+    extra::ievt::ievtbufs ints_resize;
+    extra::ievt::ievtbufs ints_resize_json;
     std::string evts_test_suite_from_ints_noresize;
     std::string evts_test_suite_from_ints_noresize_json;
     std::string evts_test_suite_from_ints_resize;
@@ -206,7 +206,7 @@ struct TestSequenceLevel
     bool ints_were_emitted_json = false;
 
     TestSequenceLevel()
-        : parser_options(ParserOptions{}.resolve_tags(true).resolve_tags_all(true))
+        : parser_options(ParseOptions{}.resolve_tags(true).resolve_tags_all(true))
         , evt_handler_tree()
         , evt_handler_tree_json()
         , parser_tree(&evt_handler_tree, parser_options)
@@ -255,7 +255,7 @@ struct TestSequenceLevel
     static void cpstr(std::string &dst, std::string const& src) noexcept
     {
         dst.resize(src.size());
-        if(src.size())
+        if(!src.empty())
             memcpy(&dst[0], &src[0], src.size()); // NOLINT
     };
 
@@ -414,12 +414,11 @@ struct TestSequenceLevel
             ints_resize = evt_handler_ints_resize.get_buffers();
             C4_DONT_OPTIMIZE(ints_resize);
             #ifdef RYML_DBG
-            extra::ievt::events_ints_print(to_csubstr(src_ints_resize), ints_resize.arena, ints_resize.evts.ptr, ints_resize.evts.len);
+            extra::ievt::ievt_print(ints_resize);
             #endif
             extra::ievt::test_events_ints_invariants(to_csubstr(src_ints_resize), ints_resize.arena, ints_resize.evts.ptr, ints_resize.evts.len);
             EXPECT_GT(evt_handler_ints_resize.required_size_events(), 0);
-            extra::ievt::events_ints_to_testsuite(to_csubstr(src_ints_resize), ints_resize.arena, ints_resize.evts.ptr, ints_resize.evts.len,
-                                                  &evts_test_suite_from_ints_resize);
+            extra::ievt::ievt_to_testsuite(ints_resize, &evts_test_suite_from_ints_resize);
         }
         {
             _nfo_logf("level[{}]: parsing source to ints [noresize]:\n{}", level, src_ints_noresize);
@@ -450,13 +449,16 @@ struct TestSequenceLevel
             }
             ASSERT_LE(szi, buffer_ints_noresize.size());
             buffer_ints_noresize.resize(szi);
+            extra::ievt::cievtbufs bufs(
+                {buffer_ints_noresize.data(), (I)szi},
+                to_csubstr(src_ints_noresize),
+                to_csubstr(arena_ints_noresize));
             #ifdef RYML_DBG
-            extra::ievt::events_ints_print(to_csubstr(src_ints_noresize), to_csubstr(arena_ints_noresize), buffer_ints_noresize.data(), (I)szi);
+            extra::ievt::ievt_print(bufs);
             #endif
             extra::ievt::test_events_ints_invariants(to_csubstr(src_ints_noresize), to_csubstr(arena_ints_noresize), buffer_ints_noresize.data(), (I)szi);
             EXPECT_GT(evt_handler_ints_noresize.required_size_events(), 0);
-            extra::ievt::events_ints_to_testsuite(to_csubstr(src_ints_noresize), to_csubstr(arena_ints_noresize), buffer_ints_noresize.data(), (I)buffer_ints_noresize.size(),
-                                                  &evts_test_suite_from_ints_noresize);
+            extra::ievt::ievt_to_testsuite(bufs, &evts_test_suite_from_ints_noresize);
         }
         ints_were_parsed = true;
     }
@@ -477,12 +479,11 @@ struct TestSequenceLevel
             parser_ints_resize_json.parse_json_in_place_ev(filename, to_substr(src_ints_resize_json));
             ints_resize_json = evt_handler_ints_resize_json.get_buffers();
             #ifdef RYML_DBG
-            extra::ievt::events_ints_print(to_csubstr(src_ints_resize_json), ints_resize_json.arena, ints_resize_json.evts.ptr, ints_resize_json.evts.len);
+            extra::ievt::ievt_print(ints_resize_json);
             #endif
             extra::ievt::test_events_ints_invariants(to_csubstr(src_ints_resize_json), ints_resize_json.arena, ints_resize_json.evts.ptr, ints_resize_json.evts.len);
             EXPECT_GT(evt_handler_ints_resize_json.required_size_events(), 0);
-            extra::ievt::events_ints_to_testsuite(to_csubstr(src_ints_resize_json), ints_resize_json.arena, ints_resize_json.evts.ptr, ints_resize_json.evts.len,
-                                                  &evts_test_suite_from_ints_resize_json);
+            extra::ievt::ievt_to_testsuite(ints_resize_json, &evts_test_suite_from_ints_resize_json);
         }
         {
             _nfo_logf("level[{}]: parsing source to ints [noresize]:\n{}", level, src_ints_noresize);
@@ -513,13 +514,16 @@ struct TestSequenceLevel
             }
             ASSERT_LE(szi, buffer_ints_noresize_json.size());
             buffer_ints_noresize_json.resize(szi);
+            extra::ievt::cievtbufs bufs(
+                {buffer_ints_noresize_json.data(), (I)szi},
+                to_csubstr(src_ints_noresize_json),
+                to_csubstr(arena_ints_noresize_json));
             #ifdef RYML_DBG
-            extra::ievt::events_ints_print(to_csubstr(src_ints_noresize_json), to_csubstr(arena_ints_noresize_json), buffer_ints_noresize_json.data(), (I)szi);
+            extra::ievt::ievt_print(bufs);
             #endif
             extra::ievt::test_events_ints_invariants(to_csubstr(src_ints_noresize_json), to_csubstr(arena_ints_noresize_json), buffer_ints_noresize_json.data(), (I)szi);
             EXPECT_GT(evt_handler_ints_noresize_json.required_size_events(), 0);
-            extra::ievt::events_ints_to_testsuite(to_csubstr(src_ints_noresize_json), to_csubstr(arena_ints_noresize_json), buffer_ints_noresize_json.data(), (I)buffer_ints_noresize_json.size(),
-                                                  &evts_test_suite_from_ints_noresize_json);
+            extra::ievt::ievt_to_testsuite(bufs, &evts_test_suite_from_ints_noresize_json);
         }
         ints_were_parsed_json = true;
     }
@@ -611,7 +615,7 @@ struct TestSequenceLevel
         ASSERT_FALSE(src.overlaps(to_substr(*s)));
         ASSERT_FALSE(arena.overlaps(to_substr(*s)));
         auto doit = [&](std::string *ss) -> size_t {
-            extra::ievt::EmitterInts<WriterBuf> em(EmitOptions{}, to_substr(*ss));
+            extra::ievt::IevtEmitter<WriterBuf> em(EmitOptions{}, to_substr(*ss));
             em.emit_as(ety, evts, evts_size, src, arena);
             return em.m_pos;
         };
@@ -1007,10 +1011,7 @@ struct TestSequenceData
                                        /*ignore_scalar_style*/(num>0));
                 if(testing::Test::HasFailure())
                 {
-                    extra::ievt::events_ints_print(to_csubstr(levels[i].src_ints_resize),
-                                                   levels[i].ints_resize.arena,
-                                                   levels[i].ints_resize.evts.ptr,
-                                                   levels[i].ints_resize.evts.len);
+                    extra::ievt::ievt_print(levels[i].ints_resize);
                     break;
                 }
             }
@@ -1021,10 +1022,11 @@ struct TestSequenceData
                                        /*ignore_scalar_style*/(num>0));
                 if(testing::Test::HasFailure())
                 {
-                    extra::ievt::events_ints_print(to_csubstr(levels[i].src_ints_noresize),
-                                                   to_csubstr(levels[i].arena_ints_noresize),
-                                                   levels[i].buffer_ints_noresize.data(),
-                                                   (int)levels[i].buffer_ints_noresize.size());
+                    extra::ievt::cievtbufs bufs(
+                        {levels[i].buffer_ints_noresize.data(), (int)levels[i].buffer_ints_noresize.size()},
+                        to_csubstr(levels[i].src_ints_noresize),
+                        to_csubstr(levels[i].arena_ints_noresize));
+                    extra::ievt::ievt_print(bufs);
                     break;
                 }
             }

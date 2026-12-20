@@ -4,21 +4,21 @@
 
 #include "./test_fuzz_common.hpp"
 
-#ifndef C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_
-#include <c4/yml/extra/event_handler_ints.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_HANDLER_HPP_
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
 #endif
-#ifndef C4_YML_EXTRA_EMITTER_INTS_HPP_
-#include <c4/yml/extra/emitter_ints.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EMITTER_HPP_
+#include <c4/yml/extra/ievt/ievt_emitter.hpp>
 #endif
-#ifndef C4_YML_EXTRA_EMITTER_INTS_DEF_HPP_
-#include <c4/yml/extra/emitter_ints.def.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EMITTER_DEF_HPP_
+#include <c4/yml/extra/ievt/ievt_emitter.def.hpp>
 #endif
-#ifndef C4_YML_EXTRA_INTS_REFERENCE_RESOLVER_HPP_
-#include <c4/yml/extra/ints_reference_resolver.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_RESOLVER_HPP_
+#include <c4/yml/extra/ievt/ievt_resolver.hpp>
 #endif
 #ifdef RYML_DBG
-#include <c4/yml/extra/ints_utils.hpp>
-#define dbg_prints_(ints) extra::ievt::events_ints_print(ints.src, ints.arena, ints.evts.ptr, ints.evts.len)
+#include <c4/yml/extra/ievt/ievt_utils.hpp>
+#define dbg_prints_(ints) extra::ievt::ievt_print(ints)
 #else
 #define dbg_prints_(ints)
 #endif
@@ -26,17 +26,17 @@
 namespace c4 {
 namespace yml {
 
-template<bool resize_buffers> using HandlerInts = extra::ievt::EventHandlerInts<resize_buffers>;
-template<bool resize_buffers> using ParserInts = ParseEngine<HandlerInts<resize_buffers>>;
+template<bool resize_buffers> using IevtHandler = extra::ievt::ParseHandlerIevt<resize_buffers>;
+template<bool resize_buffers> using IevtParser = ParseEngine<IevtHandler<resize_buffers>>;
 
 namespace detail {
-inline void init_src(extra::ievt::Buffers *ints, std::string *srcbuf, csubstr src)
+inline void init_src(extra::ievt::ievtbufs *ints, std::string *srcbuf, csubstr src)
 {
     srcbuf->assign(src.begin(), src.end());
     ints->src = to_substr(*srcbuf);
 }
 template<bool resize_buffers>
-inline void resize_bufs(extra::ievt::Buffers *ints, HandlerInts<resize_buffers> const& handler)
+inline void resize_bufs(extra::ievt::ievtbufs *ints, IevtHandler<resize_buffers> const& handler)
 {
     if C4_IF_CONSTEXPR (!resize_buffers)
     {
@@ -44,24 +44,24 @@ inline void resize_bufs(extra::ievt::Buffers *ints, HandlerInts<resize_buffers> 
         ints->evts = extra::ievt::detail::resize(ints->evts, handler.required_size_events(), get_callbacks());
     }
 }
-inline void destroy_ints(extra::ievt::evtbuf *ints)
+inline void destroy_ints(extra::ievt::ievtbuf *ints)
 {
     *ints = extra::ievt::detail::destroy(*ints, get_callbacks());
 }
-inline void destroy_ints(extra::ievt::Buffers *ints)
+inline void destroy_ints(extra::ievt::ievtbufs *ints)
 {
     destroy_ints(&ints->evts);
     ints->arena = detail::destroy(ints->arena, get_callbacks());
     ints->src = {};
     ints->arena = {};
 }
-inline size_t emit_ints(EmitType_e is_yaml, extra::ievt::ConstBuffers const& ints, substr buf, bool error_on_excess)
+inline size_t emit_ints(EmitType_e is_yaml, extra::ievt::cievtbufs const& ints, substr buf, bool error_on_excess)
 {
-    extra::ievt::EmitterInts<WriterBuf> em(EmitOptions{}, buf);
+    extra::ievt::IevtEmitter<WriterBuf> em(EmitOptions{}, buf);
     em.emit_as(is_yaml, ints.evts.ptr, ints.evts.len, 0, ints.src, ints.arena);
     return em.get_result(error_on_excess).len;
 }
-inline void emit_ints(EmitType_e is_yaml, extra::ievt::ConstBuffers const& ints, std::string *dst)
+inline void emit_ints(EmitType_e is_yaml, extra::ievt::cievtbufs const& ints, std::string *dst)
 {
     dst->resize(ints.src.len);
     size_t sz = emit_ints(is_yaml, ints, to_substr(*dst), /*err_on_excess*/false);
@@ -82,15 +82,15 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
     C4_UNUSED(case_number);
     set_callbacks(create_custom_callbacks());
     namespace xievt = extra::ievt;
-    HandlerInts<resize_buffers> handler{};
-    ParserInts<resize_buffers> parser(&handler);
-    xievt::ReferenceResolver resolver;
-    xievt::Buffers parsed{};
-    xievt::evtbuf resolved{};
+    IevtHandler<resize_buffers> handler{};
+    IevtParser<resize_buffers> parser(&handler);
+    xievt::IevtResolver resolver;
+    xievt::ievtbufs parsed{};
+    xievt::ievtbuf resolved{};
     std::string srcbuf;
     std::string emitted;
     init_src(&parsed, &srcbuf, src);
-    auto doemit = [&](xievt::ConstBuffers const& ints){
+    auto doemit = [&](xievt::cievtbufs const& ints){
         emit_ints(is_yaml, ints, &emitted);
         _if_dbg(dbg_printf_("emitted[{}]: [{}]~~~\n{}\n~~~\n", case_number, emitted.size(), to_csubstr(emitted)); fflush(NULL));
         C4_DONT_OPTIMIZE(emitted);
@@ -140,7 +140,7 @@ inline int fuzztest_ints(uint32_t case_number, csubstr src, FnParse const& fn_pa
             }
             resolved.len = sz;
         }
-        xievt::Buffers rbufs{resolved, parsed.src, parsed.arena};
+        xievt::ievtbufs rbufs{resolved, parsed.src, parsed.arena};
         dbg_prints_(rbufs);
         doemit(rbufs);
         if(resolved.ptr == parsed.evts.ptr)
@@ -164,7 +164,7 @@ inline int fuzztest_yaml_ints(uint32_t case_number, csubstr src)
     return detail::fuzztest_ints<resize_buffers>(
         case_number,
         src,
-        [](ParserInts<resize_buffers> &parser, substr str){
+        [](IevtParser<resize_buffers> &parser, substr str){
             parser.parse_in_place_ev("input.yaml", str);
         },
         EMIT_YAML);
@@ -175,7 +175,7 @@ inline int fuzztest_json_ints(uint32_t case_number, csubstr src)
     return detail::fuzztest_ints<resize_buffers>(
         case_number,
         src,
-        [](ParserInts<resize_buffers> &parser, substr str){
+        [](IevtParser<resize_buffers> &parser, substr str){
             parser.parse_json_in_place_ev("input.json", str);
         },
         EMIT_JSON);

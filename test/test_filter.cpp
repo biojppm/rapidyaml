@@ -3,7 +3,7 @@
 #else
 #include "c4/yml/error.hpp"
 #include "c4/yml/filter_processor.hpp"
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/parse_engine.def.hpp"
 #include "c4/yml/parse.hpp"
@@ -1491,7 +1491,7 @@ TEST(Filter, _find_last_newline_and_larger_indentation)
 
 TEST(Parser, parser_options_filtering)
 {
-    ParserOptions opt = {};
+    ParseOptions opt = {};
     EXPECT_TRUE(opt.scalar_filtering());
     opt.scalar_filtering(false);
     EXPECT_FALSE(opt.scalar_filtering());
@@ -1501,8 +1501,8 @@ TEST(Parser, parser_options_filtering)
 
 TEST(Parser, parse_without_filtering_where_none_required)
 {
-    EventHandlerTree evt_handler = {};
-    Parser parser(&evt_handler, ParserOptions().scalar_filtering(false));
+    ParseHandlerTree evt_handler = {};
+    Parser parser(&evt_handler, ParseOptions().scalar_filtering(false));
     csubstr yaml = R"(plain key: plain val
 'squo key': 'squo val'
 "dquo key": "dquo val"
@@ -1580,15 +1580,15 @@ TEST(Parser, parse_without_filtering_where_it_is_required)
     };
     {
         SCOPED_TRACE("with filtering");
-        EventHandlerTree evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions().scalar_filtering(true));
+        ParseHandlerTree evt_handler = {};
+        Parser parser(&evt_handler, ParseOptions().scalar_filtering(true));
         const Tree tree = parse_in_arena(&parser, yaml);
         check_tree(tree, true);
     }
     {
         SCOPED_TRACE("without filtering");
-        EventHandlerTree evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions().scalar_filtering(false));
+        ParseHandlerTree evt_handler = {};
+        Parser parser(&evt_handler, ParseOptions().scalar_filtering(false));
         const Tree tree = parse_in_arena(&parser, yaml);
         check_tree(tree, false);
     }

@@ -1,7 +1,7 @@
 #include "./test_lib/test_utils.hpp"
 #include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/parse.hpp"
 #include "c4/yml/node.hpp"
@@ -256,7 +256,7 @@ TEST(Parser, reserve_stack)
     CallbacksTester cbt("test", 30000/*Bytes*/);
     {
         Parser::handler_type evt_handler = {cbt.callbacks()};
-        using Stack = detail::stack<EventHandlerTreeState>;
+        using Stack = detail::stack<ParseHandlerTreeState>;
         Stack const& stack = evt_handler.m_stack;
         enum : id_type { sso_size = Stack::sso_size }; // NOLINT
         Parser parser(&evt_handler);
@@ -701,11 +701,11 @@ TEST(Parser, reserve_then_parse)
 
 TEST(Parser, estimate_capacity_flag)
 {
-    EXPECT_TRUE(ParserOptions().estimate_capacity());
-    EXPECT_FALSE(ParserOptions().estimate_capacity(false).estimate_capacity());
-    EXPECT_TRUE(ParserOptions().estimate_capacity(false).estimate_capacity(true).estimate_capacity());
-    EXPECT_EQ(ParserOptions().estimate_capacity_min_size(), 128u * 1024u);
-    EXPECT_EQ(ParserOptions().estimate_capacity_min_size(1000).estimate_capacity_min_size(), 1000u);
+    EXPECT_TRUE(ParseOptions().estimate_capacity());
+    EXPECT_FALSE(ParseOptions().estimate_capacity(false).estimate_capacity());
+    EXPECT_TRUE(ParseOptions().estimate_capacity(false).estimate_capacity(true).estimate_capacity());
+    EXPECT_EQ(ParseOptions().estimate_capacity_min_size(), 128u * 1024u);
+    EXPECT_EQ(ParseOptions().estimate_capacity_min_size(1000).estimate_capacity_min_size(), 1000u);
 }
 
 // These tests parse sources of hundreds of KiB. With RYML_DBG the
@@ -723,9 +723,9 @@ struct nodbg
 };
 #endif
 
-ParserOptions estimate_opts()
+ParseOptions estimate_opts()
 {
-    return ParserOptions().estimate_capacity(true);
+    return ParseOptions().estimate_capacity(true);
 }
 
 void expect_sampled_capacity(Tree const& t, csubstr src)
@@ -939,7 +939,7 @@ TEST(Parser, estimate_capacity_on_by_default)
         expect_sampled_capacity(t, csrc);
     };
     expect_sampled(parse_in_arena(csrc));
-    expect_sampled(parse_in_arena(csrc, ParserOptions{}));
+    expect_sampled(parse_in_arena(csrc, ParseOptions{}));
     {
         Tree t;
         parse_in_arena(csrc, &t);
@@ -962,7 +962,7 @@ TEST(Parser, estimate_capacity_off)
     const std::string src = many_entries(200 * 1024);
     const csubstr csrc = to_csubstr(src);
     const id_type num_nodes = 1 + 3 * (src.size() / 19);
-    const ParserOptions off = ParserOptions().estimate_capacity(false);
+    const ParseOptions off = ParseOptions().estimate_capacity(false);
     auto expect_doubled = [&](Tree const& t){
         EXPECT_EQ(t.size(), num_nodes);
         EXPECT_GE(t.capacity(), num_nodes);
@@ -1180,7 +1180,7 @@ TEST(Parser, error_without_handler)
 TEST(parse_in_place, error_without_handler)
 {
     ExpectError::check_error_basic([]{
-        EventHandlerTree evth;
+        ParseHandlerTree evth;
         Parser parser{&evth};
         parser.m_evt_handler = nullptr;
         char yaml[] = "{foo: bar}";
@@ -1191,7 +1191,7 @@ TEST(parse_in_place, error_without_handler)
 TEST(parse_in_arena, error_without_handler)
 {
     ExpectError::check_error_basic([]{
-        EventHandlerTree evth;
+        ParseHandlerTree evth;
         Parser parser{&evth};
         parser.m_evt_handler = nullptr;
         const char yaml[] = "{foo: bar}";
@@ -1213,12 +1213,12 @@ TEST(parse_flow_ml, respects_parser_options)
   ]
 }
 )";
-    const ParserOptions defaults = ParserOptions{};
-    const ParserOptions flow_ml = ParserOptions{}.detect_flow_ml(true);
-    const ParserOptions no_flow_ml = ParserOptions{}.detect_flow_ml(false);
+    const ParseOptions defaults = ParseOptions{};
+    const ParseOptions flow_ml = ParseOptions{}.detect_flow_ml(true);
+    const ParseOptions no_flow_ml = ParseOptions{}.detect_flow_ml(false);
     {
         SCOPED_TRACE("default behavior: detect flow_ml");
-        for(ParserOptions opts : {defaults, flow_ml})
+        for(ParseOptions opts : {defaults, flow_ml})
         {
             test_check_emit_check_with_parser(to_csubstr(yaml), opts, [&](const Tree& t, Parser const&){
                 EXPECT_TRUE(t.rootref().is_flow_ml1());
@@ -1253,7 +1253,7 @@ protected:
     csubstr cyaml = to_csubstr(yaml_);
     csubstr filename = "example.yml";
 
-    EventHandlerTree evt_handler;
+    ParseHandlerTree evt_handler;
     Parser parser = {&evt_handler};
 
     void SetUp() override
@@ -1576,7 +1576,7 @@ protected:
     csubstr cjson = to_csubstr(json_);
     csubstr filename = "example.yml";
 
-    EventHandlerTree evt_handler;
+    ParseHandlerTree evt_handler;
     Parser parser = {&evt_handler};
 
     void SetUp() override
@@ -1877,7 +1877,7 @@ class ParseToNodeTest : public testing::Test
 {
 protected:
 
-    EventHandlerTree evt_handler;
+    ParseHandlerTree evt_handler;
     Parser parser = {&evt_handler};
 
     std::string val_plain = "this is a plain val";
@@ -3643,7 +3643,7 @@ TEST(ParseToDoc, basic)
 
 struct TmpParser
 {
-    EventHandlerTree handler;
+    ParseHandlerTree handler;
     Parser parser;
     TmpParser(bool with_handler=true) : handler(get_callbacks()), parser(&handler)
     {

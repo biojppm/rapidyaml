@@ -4,7 +4,7 @@
 #ifdef RYML_SINGLE_HEADER
 #include "ryml_all.hpp"
 #else
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/emit.hpp"
 #include "c4/yml/detail/print.hpp"
@@ -26,7 +26,7 @@ struct EngineEvtTestCase
     const char *file;
     int line;
     std::string fileline;
-    ParserOptions opts;
+    ParseOptions opts;
     TestCaseFlags_e test_case_flags;
     Location expected_error_location;
     std::string yaml;
@@ -37,14 +37,14 @@ struct EngineEvtTestCase
 
 public:
 
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_,                                        std::string s               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(        ), yaml(s           ), expected_emitted(std::move(s)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_, TestCaseFlags_e tf,                    std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(        ), yaml(p           ), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_,                                        std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(        ), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_, TestCaseFlags_e tf,                    std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(        ), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_,                     Location linecol_, std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(linecol_), yaml(p           ), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_, TestCaseFlags_e tf, Location linecol_, std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(linecol_), yaml(           p), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_,                     Location linecol_, std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(linecol_), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
-    EngineEvtTestCase(const char *file_, int line_, ParserOptions opts_, TestCaseFlags_e tf, Location linecol_, std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(linecol_), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_,                                        std::string s               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(        ), yaml(s           ), expected_emitted(std::move(s)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_, TestCaseFlags_e tf,                    std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(        ), yaml(p           ), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_,                                        std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(        ), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_, TestCaseFlags_e tf,                    std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(        ), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_,                     Location linecol_, std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(linecol_), yaml(p           ), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_, TestCaseFlags_e tf, Location linecol_, std::string p               , std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(linecol_), yaml(           p), expected_emitted(std::move(p)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_,                     Location linecol_, std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(  ), expected_error_location(linecol_), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
+    EngineEvtTestCase(const char *file_, int line_, ParseOptions opts_, TestCaseFlags_e tf, Location linecol_, std::string p, std::string e, std::string ev, std::vector<extra::ievt::IntEventWithScalar> ints={}) : file(file_), line(line_), opts(opts_), test_case_flags(tf), expected_error_location(linecol_), yaml(std::move(p)), expected_emitted(std::move(e)), expected_events(std::move(ev)), expected_ints(std::move(ints)), expected_ints_enabled(!expected_ints.empty()) { _mkfileline(); }
 
 private:
     void _mkfileline() { c4::formatrs(&fileline, "{}:{}: (testyaml)", file, line); }
@@ -113,9 +113,9 @@ static void events_##name(EvtHandlerClass &handler);
                                                                         \
                                                                         \
 /* explicitly instantiate the event producers */                        \
-template void events_##name<EventHandlerIntsTrResize>(EventHandlerIntsTrResize&);   \
-template void events_##name<EventHandlerIntsTrNoResize>(EventHandlerIntsTrNoResize&);   \
-template void events_##name<EventHandlerTree>(EventHandlerTree&);       \
+template void events_##name<ParseHandlerIevtTrResize>(ParseHandlerIevtTrResize&);   \
+template void events_##name<ParseHandlerIevtTrNoResize>(ParseHandlerIevtTrNoResize&);   \
+template void events_##name<ParseHandlerTree>(ParseHandlerTree&);       \
                                                                         \
                                                                         \
 /* define the event producer template */                                \
@@ -146,20 +146,20 @@ TEST(name, ints_from_events_resize)                                     \
 {                                                                       \
     SCOPED_TRACE(#name ".ints_from_events_resize");                     \
     test_engine_ints_from_events_resize(test_case_##name,               \
-                                 &events_##name<EventHandlerIntsTrResize>); \
+                                 &events_##name<ParseHandlerIevtTrResize>); \
 }                                                                       \
 TEST(name, ints_from_events_noresize)                                   \
 {                                                                       \
     SCOPED_TRACE(#name ".ints_from_events_noresize");                   \
     test_engine_ints_from_events_noresize(test_case_##name,             \
-                                 &events_##name<EventHandlerIntsTrNoResize>); \
+                                 &events_##name<ParseHandlerIevtTrNoResize>); \
 }                                                                       \
                                                                         \
 TEST(name, tree_from_events)                                            \
 {                                                                       \
     SCOPED_TRACE(#name ".tree_from_events");                            \
     test_engine_tree_from_events(test_case_##name,                      \
-                                 &events_##name<EventHandlerTree>);     \
+                                 &events_##name<ParseHandlerTree>);     \
 }                                                                       \
                                                                         \
                                                                         \
@@ -188,14 +188,14 @@ TEST(name, roundtrip_ints_from_events_resize)                           \
     SCOPED_TRACE(#name ".roundtrip_ints_from_events_resize");           \
     test_engine_roundtrip_ints_from_events_resize(                      \
         test_case_##name,                                               \
-        &events_##name<EventHandlerIntsTrResize>);                      \
+        &events_##name<ParseHandlerIevtTrResize>);                      \
 }                                                                       \
 TEST(name, roundtrip_ints_from_events_noresize)                         \
 {                                                                       \
     SCOPED_TRACE(#name ".roundtrip_ints_from_events_noresize");         \
     test_engine_roundtrip_ints_from_events_noresize(                    \
         test_case_##name,                                               \
-        &events_##name<EventHandlerIntsTrNoResize>);                    \
+        &events_##name<ParseHandlerIevtTrNoResize>);                    \
 }                                                                       \
                                                                         \
 TEST(name, roundtrip_tree_from_events)                                  \
@@ -203,7 +203,7 @@ TEST(name, roundtrip_tree_from_events)                                  \
     SCOPED_TRACE(#name ".roundtrip_tree_from_events");                  \
     test_engine_roundtrip_tree_from_events(                             \
         test_case_##name,                                               \
-        &events_##name<EventHandlerTree>);                              \
+        &events_##name<ParseHandlerTree>);                              \
 }                                                                       \
                                                                         \
                                                                         \
@@ -271,17 +271,17 @@ ENGINE_TEST_DEFINE_CASE(name)                                           \
 template<class Handler, class ArgTransformer> struct EventTransformer;
 template<class Handler> struct TransformToSourceBufferOrArena;
 template<bool resize_buffers>
-using EventHandlerIntsTr = EventTransformer<
-    extra::ievt::EventHandlerInts<resize_buffers>,
-    TransformToSourceBufferOrArena<extra::ievt::EventHandlerInts<resize_buffers>>>;
-using EventHandlerIntsTrResize = EventHandlerIntsTr<true>;
-using EventHandlerIntsTrNoResize = EventHandlerIntsTr<false>;
+using ParseHandlerIevtTr = EventTransformer<
+    extra::ievt::ParseHandlerIevt<resize_buffers>,
+    TransformToSourceBufferOrArena<extra::ievt::ParseHandlerIevt<resize_buffers>>>;
+using ParseHandlerIevtTrResize = ParseHandlerIevtTr<true>;
+using ParseHandlerIevtTrNoResize = ParseHandlerIevtTr<false>;
 
 template<bool resize_buffers>
-using EventProducerInts = void (*)(EventHandlerIntsTr<resize_buffers> &);
+using EventProducerInts = void (*)(ParseHandlerIevtTr<resize_buffers> &);
 using EventProducerIntsResize = EventProducerInts<true>;
 using EventProducerIntsNoResize = EventProducerInts<false>;
-using EventProducerTree = void (*)(EventHandlerTree &);
+using EventProducerTree = void (*)(ParseHandlerTree &);
 
 
 
@@ -345,9 +345,9 @@ struct EventTransformer;
     } while(0)
 
 
-void print_handler_info_(EventHandlerTree const& ps, csubstr stmt, const char *file, int line);
+void print_handler_info_(ParseHandlerTree const& ps, csubstr stmt, const char *file, int line);
 template<bool resize_buffers>
-void print_handler_info_(extra::ievt::EventHandlerInts<resize_buffers> const& ps, csubstr stmt, const char *file, int line);
+void print_handler_info_(extra::ievt::ParseHandlerIevt<resize_buffers> const& ps, csubstr stmt, const char *file, int line);
 template<class Handler, class Transformer>
 void print_handler_info_(EventTransformer<Handler, Transformer> const& ps, csubstr stmt, const char *file, int line)
 {

@@ -1,5 +1,5 @@
 #include "test_lib/test_helpers_ints.hpp"
-#include <c4/yml/extra/event_handler_ints.hpp>
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
 
 RYML_DEFINE_TEST_MAIN()
 
@@ -273,7 +273,7 @@ TEST(ints_resolve, err_overlap)
     ievt::TestBuffers ints;
     parse_ints(src, &ints);
     RYML_EXPECT_ERROR(check_error_basic([&]{
-        ReferenceResolver res(get_callbacks());
+        IevtResolver res(get_callbacks());
         res.resolve_noresize(ints, ints.evts); // input output overlap should cause err
     }));
 }
@@ -287,10 +287,10 @@ TEST(ints_resolve, err_invalid_len)
     ievt::TestBuffers ints;
     parse_ints(src, &ints);
     RYML_EXPECT_ERROR(check_error_basic([&]{
-        ReferenceResolver res(get_callbacks());
+        IevtResolver res(get_callbacks());
         ints.evts.len = 2 * ints.evts.cap;
         ASSERT_GT(ints.evts.len, ints.evts.cap);
-        ievt::evtbuf out = {};
+        ievt::ievtbuf out = {};
         res.resolve_resize(ints, &out); // bad len should cause err
     }));
 }

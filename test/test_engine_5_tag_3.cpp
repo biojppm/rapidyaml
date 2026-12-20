@@ -11,7 +11,7 @@ namespace yml {
 
 static constexpr const bool singleline = false;
 
-static const ParserOptions resolve_all_tags = ParserOptions{}.resolve_tags(true).resolve_tags_all(true);
+static const ParseOptions resolve_all_tags = ParseOptions{}.resolve_tags(true).resolve_tags_all(true);
 
 
 //-----------------------------------------------------------------------------

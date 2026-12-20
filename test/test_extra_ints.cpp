@@ -1,10 +1,10 @@
 #include "test_lib/test_helpers_ints.hpp"
 
-#ifndef C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_
-#include <c4/yml/extra/event_handler_ints.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include <c4/yml/extra/ievt/ievt_event.hpp>
 #endif
-#ifndef C4_YML_EXTRA_INTS_FORMAT_HPP_
-#include <c4/yml/extra/ints_format.hpp>
+#ifndef C4_YML_EXTRA_IEVT_IEVT_FORMAT_HPP_
+#include <c4/yml/extra/ievt/ievt_format.hpp>
 #endif
 
 RYML_DEFINE_TEST_MAIN()
@@ -88,9 +88,9 @@ static std::string to_str(ievt::TestBuffers const& ints_, bool indent, bool as_c
     std::string result;
     auto doit = [&](WriterBuf &writer){
         if(as_c_data)
-            ievt::format_ints_as_c_data(writer, ints.src, ints.arena, ints.evts.ptr, ints.evts.len, indent);
+            ievt::format_ints_as_c_data(writer, ints, indent);
         else
-            ievt::format_ints(writer, ints.src, ints.arena, ints.evts.ptr, ints.evts.len, indent);
+            ievt::format_ints(writer, ints, indent);
     };
     {
         WriterBuf writer(to_substr(result));
@@ -1814,7 +1814,7 @@ TEST(ints, format_with_arena_usage)
         "!m!light green\n"
         "";
     ievt::TestBuffers ints;
-    parse_ints(to_substr(src), &ints, ParserOptions{}.resolve_tags_all(true));
+    parse_ints(to_substr(src), &ints, ParseOptions{}.resolve_tags_all(true));
     SCOPED_CALL(test_format,
                 (ints, 0,
                  ""
@@ -1927,7 +1927,7 @@ TEST(ints, find_matching_open_close_next_entry)
 
 TEST(ints, grow_evts)
 {
-    using Handler = ievt::EventHandlerInts<true>;
+    using Handler = ievt::ParseHandlerIevt<true>;
     auto test_grow_evts = [&](ievt::evt_size cap, csubstr yaml, csubstr expected){
         RYML_TRACE_FMT("cap={}", cap);
         if(!expected.len && yaml.len)
@@ -1977,7 +1977,7 @@ TEST(ints, grow_evts)
 
 TEST(ints, grow_arena)
 {
-    using Handler = ievt::EventHandlerInts<true>;
+    using Handler = ievt::ParseHandlerIevt<true>;
     {
         Handler handler;
         ASSERT_EQ(handler.m_arena.len, 0);
@@ -2117,7 +2117,7 @@ struct IntEventsCase
 {
     const char *file;
     const int line;
-    ParserOptions opts;
+    ParseOptions opts;
     csubstr yaml;
     const std::vector<extra::ievt::IntEventWithScalar> evt;
 
@@ -2622,7 +2622,7 @@ const IntEventsCase test_cases[] = {
            e(ESTR),
        }),
     // case -------------------------------------------------
-    tc_(ParserOptions{}.scalar_filtering(false),
+    tc_(ParseOptions{}.scalar_filtering(false),
        "\"\\\"foo\\\"\": \"\\\"bar\\\"\"",
        {
            e(BSTR),
@@ -2679,8 +2679,8 @@ struct IntEventsTestHelper
     IntEventsCase const& ec;
     size_t required_size_expected;
     size_t required_size_actual;
-    extra::ievt::EventHandlerInts<fixed_size> handler;
-    ParseEngine<extra::ievt::EventHandlerInts<fixed_size>> parser;
+    extra::ievt::ParseHandlerIevt<fixed_size> handler;
+    ParseEngine<extra::ievt::ParseHandlerIevt<fixed_size>> parser;
     txtbuf src_copy;
     txtbuf arena;
     std::vector<evt_bits> actual;
@@ -2709,7 +2709,8 @@ struct IntEventsTestHelper
         {
             size_t reqsz = (size_t)handler.required_size_arena();
             size_t sz = actual.size() < reqsz ? actual.size() : reqsz;
-            extra::ievt::events_ints_print(src_copy, arena, actual.data(), (int)sz);
+            cievtbufs bufs{cievtbuf(actual.data(), (int)sz), src_copy, arena};
+            extra::ievt::ievt_print(bufs);
         }
     }
 };
@@ -2773,8 +2774,8 @@ TEST_P(IntEventsTest, fixed_size_null)
 
 void test_dynamic_size(IntEventsCase const& ec, bool transfer_ownership)
 {
-    extra::ievt::EventHandlerInts<dynamic_size> handler;
-    ParseEngine<extra::ievt::EventHandlerInts<dynamic_size>> parser(&handler, ec.opts);
+    extra::ievt::ParseHandlerIevt<dynamic_size> handler;
+    ParseEngine<extra::ievt::ParseHandlerIevt<dynamic_size>> parser(&handler, ec.opts);
     std::vector<char> src(ec.yaml.begin(), ec.yaml.end());
     handler.reset(to_substr(src));
     parser.parse_in_place_ev("(testyaml)", to_substr(src));

@@ -7,7 +7,6 @@
 #include <stdexcept>
 #include <csetjmp>
 #include <cstring>
-#include "c4/yml/extra/event_handler_ints.hpp"
 
 
 C4_SUPPRESS_WARNING_MSVC_WITH_PUSH(4996) // fopen: This function or variable may be unsafe
