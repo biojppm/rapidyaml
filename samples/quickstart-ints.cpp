@@ -517,7 +517,7 @@ int main(int argc, const char *argv[])
     else
     {
         if(args.events_size == -1)
-            args.events_size = ievt::estimate_events_size(yaml);
+            args.events_size = ievt::ievt_estimate_events_size(yaml);
         if(args.arena_size == -1)
             args.arena_size = static_cast<int>(yaml.size());
 

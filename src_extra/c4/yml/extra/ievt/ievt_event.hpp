@@ -345,7 +345,7 @@ C4_HOT C4_ALWAYS_INLINE evt_size prevpos(evt_bits const *C4_RESTRICT arr, evt_si
  * the hundreds/thousands of extensive tests of rapidyaml. If you find
  * a case where that does not hold, it is a bug: please report it at
  * https://github.com/biojppm/rapidyaml/issues */
-RYML_EXPORT evt_size estimate_events_size(csubstr src);
+RYML_EXPORT evt_size ievt_estimate_events_size(csubstr src);
 
 
 //-----------------------------------------------------------------------------
@@ -434,7 +434,7 @@ struct RYML_EXPORT ievtbufs
 namespace detail {
 
 RYML_EXPORT ievtbuf resize(ievtbuf buf, evt_size cap, Callbacks const& cb);
-RYML_EXPORT ievtbuf destroy(ievtbuf buf, Callbacks const& cb);
+RYML_EXPORT ievtbuf destroy(cievtbuf buf, Callbacks const& cb);
 
 enum : evt_bits { // NOLINT
     mask_open_close = ievt::BEG_|ievt::END_|ievt::SEQ_|ievt::MAP_|ievt::DOC_|ievt::STRM,
@@ -503,7 +503,7 @@ RYML_EXPORT EmitKickoff kickoff_emit(evt_bits const* evts, evt_size sz, evt_size
 RYML_DEPRECATED("use ievt::estimate_events_size")
 inline ievt::evt_size estimate_events_ints_size(csubstr src)
 {
-    return ievt::estimate_events_size(src);
+    return ievt::ievt_estimate_events_size(src);
 }
 // LCOV_EXCL_STOP
 /** @endcond */

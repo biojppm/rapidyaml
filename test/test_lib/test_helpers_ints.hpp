@@ -204,7 +204,7 @@ public:
                        evt_size evts_cap=-1, size_t arena_size=npos)
     {
         if(evts_cap == -1)
-            evts_cap = ievt::estimate_events_size(to_csubstr(parsed_yaml));
+            evts_cap = ievt::ievt_estimate_events_size(to_csubstr(parsed_yaml));
         if(arena_size == npos)
             arena_size = parsed_yaml.size();
         _c4dbgpf("ints: setting buffer sizes: src={} ints={} arena={}", parsed_yaml.size(), evts_cap, arena_size);

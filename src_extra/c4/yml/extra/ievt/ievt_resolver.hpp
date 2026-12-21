@@ -29,6 +29,15 @@ public:
 
     evt_size resolve_resize(cievtbufs const& evt, ievtbuf *evts_out,
                             ResolveOptions const& opts={}, ResolveParams const& params={});
+    evt_size resolve_resize(cievtbufs const& evt, cievtbuf *evts_out,
+                            ResolveOptions const& opts={}, ResolveParams const& params={})
+    {
+        RYML_ASSERT_BASIC_(evts_out->cap == 0);
+        ievtbuf tmp = {};
+        evt_size sz = resolve_resize(evt, &tmp, opts, params);
+        *evts_out = tmp;
+        return sz;
+    }
 
     evt_size resolve_noresize(cievtbufs const& evt, ievtbuf evts_out,
                               ResolveOptions const& opts={}, ResolveParams const& params={});

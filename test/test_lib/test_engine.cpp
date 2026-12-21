@@ -282,7 +282,7 @@ static void test_engine_ints_from_yaml(EngineTestIntBuffers& buffers, substr par
     else
     {
         SCOPED_TRACE("test_engine_ints_from_yaml[noresize]");
-        int size_estimated = extra::ievt::estimate_events_size(to_csubstr(yaml_src));
+        int size_estimated = extra::ievt::ievt_estimate_events_size(to_csubstr(yaml_src));
         int reqsz_evts = 0;
         size_t reqsz_arena = 0;
         reset_parsed_yaml();
