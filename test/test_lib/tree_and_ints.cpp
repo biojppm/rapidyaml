@@ -13,7 +13,7 @@
 namespace c4 {
 namespace yml {
 
-TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts, int flags_)
+TreeAndInts::TreeAndInts(csubstr src, ParseOptions const& opts, int flags_)
     : tree()
     , ints()
     , ints_noresize()
@@ -24,7 +24,7 @@ TreeAndInts::TreeAndInts(csubstr src, ParserOptions const& opts, int flags_)
 {
     parse(src, opts, flags);
 }
-void TreeAndInts::parse(csubstr src, ParserOptions const& opts, int flags_)
+void TreeAndInts::parse(csubstr src, ParseOptions const& opts, int flags_)
 {
     flags = flags_;
     if(!(flags & HAS_CONTAINER_KEYS))

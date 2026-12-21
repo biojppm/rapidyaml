@@ -5,7 +5,7 @@
 #include <c4/fs/fs.hpp>
 #include "c4/yml/file.hpp"
 #include "c4/yml/parse.hpp"
-#include "c4/yml/extra/event_handler_ints.hpp"
+#include "c4/yml/extra/ievt/ievt_parse_handler.hpp"
 
 #include <vector>
 #include <iostream>
@@ -111,41 +111,42 @@ namespace bm = benchmark;
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-using IntHandlerResize   = ryml::extra::ievt::EventHandlerInts<true>;
-using IntHandlerNoResize = ryml::extra::ievt::EventHandlerInts<false>;
-using IntParserResize    = ryml::ParseEngine<IntHandlerResize>;
-using IntParserNoResize  = ryml::ParseEngine<IntHandlerNoResize>;
-struct IntDataNoResize
+using IevtHandlerResize   = ryml::extra::ievt::ParseHandlerIevt<true>;
+using IevtHandlerNoResize = ryml::extra::ievt::ParseHandlerIevt<false>;
+using IevtParserResize    = ryml::ParseEngine<IevtHandlerResize>;
+using IevtParserNoResize  = ryml::ParseEngine<IevtHandlerNoResize>;
+struct IevtDataNoResize : public ryml::extra::ievt::ievtbufs
 {
-    std::vector<int> events;
-    std::vector<char> arena;
-    void resize(IntHandlerNoResize const& handler)
+    std::vector<ryml::extra::ievt::evt_bits> evtbuf;
+    std::vector<char> arenabuf;
+    void resize(IevtHandlerNoResize const& handler)
     {
-        resize((size_t)handler.required_size_events(),
-               handler.required_size_arena());
+        resize((size_t)handler.required_size_events(), handler.required_size_arena());
     }
-    void resize(ryml::csubstr src)
+    void resize(ryml::csubstr src_)
     {
-        resize((size_t)ryml::extra::ievt::estimate_events_size(src),
-               src.len);
+        resize((size_t)ryml::extra::ievt::estimate_events_size(src_), src_.len);
     }
     void resize(size_t evt_sz, size_t arn_sz)
     {
-        events.resize(evt_sz);
-        arena.resize(arn_sz);
+        evtbuf.resize(evt_sz);
+        arenabuf.resize(arn_sz);
+        evts.ptr = evtbuf.data();
+        evts.len = evts.cap = (int)evtbuf.size();
+        arena = ryml::to_substr(arenabuf);
     }
 };
-struct IntObjectsNoResize
+struct IevtObjectsNoResize
 {
-    IntObjectsNoResize(ryml::ParserOptions opts={})
+    IevtObjectsNoResize(ryml::ParseOptions opts={})
         : handler()
         , parser(&handler, opts)
         , data()
     {
     }
-    IntHandlerNoResize handler;
-    IntParserNoResize parser;
-    IntDataNoResize data;
+    IevtHandlerNoResize handler;
+    IevtParserNoResize parser;
+    IevtDataNoResize data;
     bool again()
     {
         if(!handler.fits_buffers())
@@ -156,51 +157,47 @@ struct IntObjectsNoResize
         return false;
     }
 };
-inline void parse_yaml_ints_noresize_inplace(ryml::csubstr filename, ryml::substr src, IntParserNoResize &parser, IntDataNoResize *dst)
+inline void parse_yaml_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
 {
-    parser.m_evt_handler->reset(src,
-                                ryml::to_substr(dst->arena),
-                                dst->events.data(),
-                                (int)dst->events.size());
+    dst->src = src;
+    parser.m_evt_handler->reset(*dst);
     parser.parse_in_place_ev(filename, src);
 }
-inline void parse_json_ints_noresize_inplace(ryml::csubstr filename, ryml::substr src, IntParserNoResize &parser, IntDataNoResize *dst)
+inline void parse_json_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
 {
-    parser.m_evt_handler->reset(src,
-                                ryml::to_substr(dst->arena),
-                                dst->events.data(),
-                                (int)dst->events.size());
+    dst->src = src;
+    parser.m_evt_handler->reset(*dst);
     parser.parse_json_in_place_ev(filename, src);
 }
 
-struct IntObjectsResize
+struct IevtObjectsResize
 {
-    IntObjectsResize(ryml::ParserOptions opts={})
+    IevtObjectsResize(ryml::ParseOptions opts={})
         : handler()
         , parser(&handler, opts)
         , data()
     {
     }
-    IntHandlerResize handler;
-    IntParserResize parser;
-    ryml::extra::ievt::Buffers data;
+    IevtHandlerResize handler;
+    IevtParserResize parser;
+    ryml::extra::ievt::ievtbufs data;
     void reserve(ryml::csubstr src)
     {
         handler.reserve_evts(ryml::extra::ievt::estimate_events_size(src));
         handler.reserve_arena(src.len);
     }
 };
-inline void parse_yaml_ints_resize_inplace(ryml::csubstr filename, ryml::substr src, IntParserResize &parser, ryml::extra::ievt::Buffers *dst)
+inline void parse_yaml_ievt_resize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserResize &parser, IevtObjectsResize *dst)
 {
     parser.m_evt_handler->reset(src);
     parser.parse_in_place_ev(filename, src);
-    *dst = parser.m_evt_handler->get_buffers();
+    dst->data = parser.m_evt_handler->get_buffers();
 }
-inline void parse_json_ints_resize_inplace(ryml::csubstr filename, ryml::substr src, IntParserResize &parser, ryml::extra::ievt::Buffers *dst)
+inline void parse_json_ievt_resize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserResize &parser, IevtObjectsResize *dst)
 {
     parser.m_evt_handler->reset(src);
     parser.parse_json_in_place_ev(filename, src);
-    *dst = parser.m_evt_handler->get_buffers();
+    dst->data = parser.m_evt_handler->get_buffers();
 }
 
 
@@ -213,7 +210,7 @@ enum : int {
       kClearTreeArena=2,
       kResetInPlace=4,
       kReserveTree=8,
-      kReserveInts=8,
+      kReserveIevt=8,
       kAll=kClearTree|kClearTreeArena|kResetInPlace|kReserveTree,
 };
 
@@ -223,20 +220,20 @@ struct BmCase
     c4::csubstr            filename;
     std::vector<char>      src;
     std::vector<char>      in_place;
-    ryml::EventHandlerTree ryml_evt_handler;
-    ryml::EventHandlerTree ryml_evt_handler_nofilter;
+    ryml::ParseHandlerTree ryml_evt_handler;
+    ryml::ParseHandlerTree ryml_evt_handler_nofilter;
     ryml::Parser           ryml_parser{&ryml_evt_handler};
-    ryml::Parser           ryml_parser_nofilter{&ryml_evt_handler_nofilter, ryml::ParserOptions().scalar_filtering(false)};
+    ryml::Parser           ryml_parser_nofilter{&ryml_evt_handler_nofilter, ryml::ParseOptions().scalar_filtering(false)};
     ryml::Tree             ryml_tree;
     bool                   is_json;
     rapidjson::Document    rapidjson_doc;
     ryml::Tree             libyaml_tree;
 
-    IntObjectsNoResize     int_obj_noresize;
-    IntObjectsNoResize     int_obj_noresize_nofilter{ryml::ParserOptions().scalar_filtering(false)};
+    IevtObjectsNoResize    ievt_obj_noresize;
+    IevtObjectsNoResize    ievt_obj_noresize_nofilter{ryml::ParseOptions().scalar_filtering(false)};
 
-    IntObjectsResize       int_obj_resize;
-    IntObjectsResize       int_obj_resize_nofilter{ryml::ParserOptions().scalar_filtering(false)};
+    IevtObjectsResize      ievt_obj_resize;
+    IevtObjectsResize      ievt_obj_resize_nofilter{ryml::ParseOptions().scalar_filtering(false)};
 
     void run(std::string name, int argc, char **argv)
     {

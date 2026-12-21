@@ -18,7 +18,7 @@ inline int fuzztest_tree(uint32_t case_number, csubstr src, FnParse fn_parse, Fn
     C4_IF_EXCEPTIONS_(try, if(setjmp(jmp_env) == 0))
     {
         _if_dbg(dbg_printf_("in[{}]: [{}]~~~\n{}\n~~~\n", case_number, src.len, src); fflush(NULL));
-        fn_parse(src, &tree, ParserOptions{});
+        fn_parse(src, &tree, ParseOptions{});
         parse_success = true;
         _if_dbg(print_tree("parsed tree", tree));
         tree.resolve(ResolveOptions{}.max_size_multiplier(2u));
@@ -38,7 +38,7 @@ inline int fuzztest_tree(uint32_t case_number, csubstr src, FnParse fn_parse, Fn
     return 0;
 }
 
-using FnTreeParse = void (*)(csubstr yaml, Tree *, ParserOptions const&);
+using FnTreeParse = void (*)(csubstr yaml, Tree *, ParseOptions const&);
 using FnTreeEmit = std::string (*)(Tree const&, EmitOptions const&);
 inline int fuzztest_yaml_tree(uint32_t case_number, csubstr src)
 {

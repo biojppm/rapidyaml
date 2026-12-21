@@ -1,10 +1,10 @@
 #ifndef C4_YML_EXTRA_EMITTER_INTS_DEF_HPP_
 #define C4_YML_EXTRA_EMITTER_INTS_DEF_HPP_
 
-/** @file emitter.def.hpp */
+/** @file ievt_emitter.def.hpp */
 
-#ifndef C4_YML_EXTRA_EMITTER_INTS_HPP_
-#include "c4/yml/extra/emitter_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EMITTER_HPP_
+#include "c4/yml/extra/ievt/ievt_emitter.hpp"
 #endif
 #ifndef C4_YML_ERROR_HPP_
 #include "c4/yml/error.hpp"
@@ -94,7 +94,7 @@ inline bool isempty(evt_bits const* C4_RESTRICT evts, evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-void EmitterInts<Writer>::emit_as(EmitType_e type,
+void IevtEmitter<Writer>::emit_as(EmitType_e type,
                                   evt_bits const* evts,
                                   evt_size evts_size,
                                   evt_size pos,
@@ -141,7 +141,7 @@ void EmitterInts<Writer>::emit_as(EmitType_e type,
 // descending code a lot simpler.
 
 template<class Writer>
-void EmitterInts<Writer>::emit_yaml_(evt_size pos)
+void IevtEmitter<Writer>::emit_yaml_(evt_size pos)
 {
     const detail::EmitKickoff ek = detail::kickoff_emit(m_evts, m_evts_size, pos, m_opts);
 
@@ -216,7 +216,7 @@ void EmitterInts<Writer>::emit_yaml_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::write_tag_or_anchor(evt_size pos, evt_size dst)
+evt_size IevtEmitter<Writer>::write_tag_or_anchor(evt_size pos, evt_size dst)
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     RYML_ASSERT_BASIC_(dst < m_evts_size);
@@ -245,7 +245,7 @@ evt_size EmitterInts<Writer>::write_tag_or_anchor(evt_size pos, evt_size dst)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::kickoff_key(evt_size pos, evt_size keypos)
+evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     evt_bits evt = m_evts[keypos];
@@ -297,7 +297,7 @@ evt_size EmitterInts<Writer>::kickoff_key(evt_size pos, evt_size keypos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_stream_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_stream_(evt_size pos)
 {
     m_ilevel = 0;
     bool has_tagh = false;
@@ -352,7 +352,7 @@ evt_size EmitterInts<Writer>::visit_stream_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_doc_val_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_doc_val_(evt_size pos)
 {
     // some plain scalars such as '...' and '---' must not
     // appear at 0-indentation
@@ -396,7 +396,7 @@ evt_size EmitterInts<Writer>::visit_doc_val_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_doc_(evt_size pos, bool begin_expl)
+evt_size IevtEmitter<Writer>::visit_doc_(evt_size pos, bool begin_expl)
 {
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BDOC));
     ++pos;
@@ -477,7 +477,7 @@ evt_size EmitterInts<Writer>::visit_doc_(evt_size pos, bool begin_expl)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_blck_container_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_blck_container_(evt_size pos)
 {
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(detail::seqormap(evt));
@@ -497,7 +497,7 @@ evt_size EmitterInts<Writer>::visit_blck_container_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_container_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_container_(evt_size pos)
 {
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(detail::seqormap(evt));
@@ -517,7 +517,7 @@ evt_size EmitterInts<Writer>::visit_flow_container_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_blck_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_blck_(evt_size pos)
 {
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(!(evt & ievt::STRM));
@@ -540,7 +540,7 @@ evt_size EmitterInts<Writer>::visit_blck_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_sl_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_sl_(evt_size pos)
 {
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(!(evt & ievt::STRM));
@@ -563,7 +563,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_ml_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_ml_(evt_size pos)
 {
     evt_bits evt = m_evts[pos];
     RYML_ASSERT_BASIC_(!(evt & ievt::STRM));
@@ -586,7 +586,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_blck_seq_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_blck_seq_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BSEQ));
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
@@ -682,7 +682,7 @@ evt_size EmitterInts<Writer>::visit_blck_seq_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
@@ -798,7 +798,7 @@ evt_size EmitterInts<Writer>::visit_blck_map_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-C4_NODISCARD bool EmitterInts<Writer>::maybe_start_flow_pws_ml_(evt_size node) noexcept
+C4_NODISCARD bool IevtEmitter<Writer>::maybe_start_flow_pws_ml_(evt_size node) noexcept
 {
     RYML_ASSERT_BASIC_((m_evts[node] & ievt::FMLX) || m_opts.force_flow_spc());
     if(m_flow_pws.active)
@@ -811,7 +811,7 @@ C4_NODISCARD bool EmitterInts<Writer>::maybe_start_flow_pws_ml_(evt_size node) n
 }
 
 template<class Writer>
-C4_NODISCARD typename EmitterInts<Writer>::flow_pws EmitterInts<Writer>::setup_flow_pws_sl_(evt_size node) noexcept
+C4_NODISCARD typename IevtEmitter<Writer>::flow_pws IevtEmitter<Writer>::setup_flow_pws_sl_(evt_size node) noexcept
 {
     flow_pws ret = {};
     if(m_flow_pws.active)
@@ -829,7 +829,7 @@ C4_NODISCARD typename EmitterInts<Writer>::flow_pws EmitterInts<Writer>::setup_f
 }
 
 template<class Writer>
-void EmitterInts<Writer>::flow_pws::start(evt_bits evt, size_t max_cols_) noexcept
+void IevtEmitter<Writer>::flow_pws::start(evt_bits evt, size_t max_cols_) noexcept
 {
     max_cols = 0;
     pend_after_comma = (evt & ievt::FSPC) ? PWS_SPACE_ : PWS_NONE_;
@@ -848,7 +848,7 @@ void EmitterInts<Writer>::flow_pws::start(evt_bits evt, size_t max_cols_) noexce
 
 template<class Writer>
 C4_NODISCARD evt_size
-EmitterInts<Writer>::rref_start_(evt_size pos)
+IevtEmitter<Writer>::rref_start_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
     RYML_ASSERT_BASIC_(pos + 3 < m_evts_size);
@@ -885,7 +885,7 @@ EmitterInts<Writer>::rref_start_(evt_size pos)
 
 template<class Writer>
 C4_NODISCARD evt_size
-EmitterInts<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
+IevtEmitter<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(rref_active_());
     RrefHandler const* C4_RESTRICT h = &m_rref_stack.top();
@@ -911,7 +911,7 @@ EmitterInts<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
+evt_size IevtEmitter<Writer>::skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     RYML_ASSERT_BASIC_(m_evts[pos] == 0 || m_evts[pos] == ievt::PEX2);
@@ -929,7 +929,7 @@ evt_size EmitterInts<Writer>::skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
+evt_size IevtEmitter<Writer>::maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     while(pos < m_evts_size && !(m_evts[pos] & ~ievt::PEX2))
@@ -938,7 +938,7 @@ evt_size EmitterInts<Writer>::maybe_skip_zeroes_(evt_size pos) const RYML_NOEXCE
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::flow_close_entry_sl_(evt_size pos, Pws_e pend_after)
+evt_size IevtEmitter<Writer>::flow_close_entry_sl_(evt_size pos, Pws_e pend_after)
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     RYML_ASSERT_BASIC_(m_evts[pos]); // must have skipped zeroes
@@ -951,7 +951,7 @@ evt_size EmitterInts<Writer>::flow_close_entry_sl_(evt_size pos, Pws_e pend_afte
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::flow_close_entry_ml_(evt_size pos, Pws_e pend_after)
+evt_size IevtEmitter<Writer>::flow_close_entry_ml_(evt_size pos, Pws_e pend_after)
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     RYML_ASSERT_BASIC_(m_evts[pos]); // must have skipped zeroes
@@ -971,7 +971,7 @@ evt_size EmitterInts<Writer>::flow_close_entry_ml_(evt_size pos, Pws_e pend_afte
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_sl_seq_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_sl_seq_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BSEQ));
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
@@ -1047,7 +1047,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_seq_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_ml_seq_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BSEQ));
@@ -1130,7 +1130,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_seq_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_sl_map_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
@@ -1231,7 +1231,7 @@ evt_size EmitterInts<Writer>::visit_flow_sl_map_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
+evt_size IevtEmitter<Writer>::visit_flow_ml_map_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
@@ -1341,7 +1341,7 @@ evt_size EmitterInts<Writer>::visit_flow_ml_map_(evt_size pos)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-void EmitterInts<Writer>::flow_write_scalar_(csubstr str, evt_bits evt)
+void IevtEmitter<Writer>::flow_write_scalar_(csubstr str, evt_bits evt)
 {
     if((evt & ievt::PLAI) || !(evt & detail::styles_ievt_sclr))
     {
@@ -1358,7 +1358,7 @@ void EmitterInts<Writer>::flow_write_scalar_(csubstr str, evt_bits evt)
 }
 
 template<class Writer>
-void EmitterInts<Writer>::blck_write_scalar_(csubstr str, evt_bits evt)
+void IevtEmitter<Writer>::blck_write_scalar_(csubstr str, evt_bits evt)
 {
     if((evt & ievt::PLAI) || !(evt & detail::styles_ievt_sclr))
     {
@@ -1388,7 +1388,7 @@ void EmitterInts<Writer>::blck_write_scalar_(csubstr str, evt_bits evt)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-void EmitterInts<Writer>::emit_json_(evt_size pos)
+void IevtEmitter<Writer>::emit_json_(evt_size pos)
 {
     if(detail::hasall(m_evts[pos], ievt::BSTR))
         pos = json_visit_stream_(pos);
@@ -1398,7 +1398,7 @@ void EmitterInts<Writer>::emit_json_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_stream_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_stream_(evt_size pos)
 {
     evt_size numdocs = 0;
     evt_size lastdoc = 0;
@@ -1512,7 +1512,7 @@ evt_size EmitterInts<Writer>::json_visit_stream_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_nested_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_nested_(evt_size pos)
 {
     // look for the first of BSEQ|BMAP|SCLR|ALIA
     const detail::EmitKickoff ek = detail::kickoff_emit(m_evts, m_evts_size, pos, m_opts);
@@ -1579,7 +1579,7 @@ evt_size EmitterInts<Writer>::json_visit_nested_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_container_sl_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_container_sl_(evt_size pos)
 {
     if(detail::hasall(m_evts[pos], ievt::BMAP))
         return json_visit_seq_sl_(pos);
@@ -1588,7 +1588,7 @@ evt_size EmitterInts<Writer>::json_visit_container_sl_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_container_ml_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_container_ml_(evt_size pos)
 {
     if(detail::hasall(m_evts[pos], ievt::BMAP))
         return json_visit_seq_ml_(pos);
@@ -1597,7 +1597,7 @@ evt_size EmitterInts<Writer>::json_visit_container_ml_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_container_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_container_(evt_size pos)
 {
     bool isseq = detail::hasall(m_evts[pos], ievt::BSEQ);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP) || isseq);
@@ -1624,7 +1624,7 @@ evt_size EmitterInts<Writer>::json_visit_container_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_seq_sl_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_seq_sl_(evt_size pos)
 {
     if C4_UNLIKELY(m_depth++ > (evt_size)m_opts.max_depth())
         RYML_ERR_BASIC_("max depth exceeded");
@@ -1708,7 +1708,7 @@ evt_size EmitterInts<Writer>::json_visit_seq_sl_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_map_sl_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_map_sl_(evt_size pos)
 {
     if C4_UNLIKELY(m_depth++ > (evt_size)m_opts.max_depth())
         RYML_ERR_BASIC_("max depth exceeded");
@@ -1808,7 +1808,7 @@ evt_size EmitterInts<Writer>::json_visit_map_sl_(evt_size pos)
 }
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_seq_ml_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_seq_ml_(evt_size pos)
 {
     if C4_UNLIKELY(m_depth++ > (evt_size)m_opts.max_depth())
         RYML_ERR_BASIC_("max depth exceeded");
@@ -1906,7 +1906,7 @@ evt_size EmitterInts<Writer>::json_visit_seq_ml_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_visit_map_ml_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_visit_map_ml_(evt_size pos)
 {
     if C4_UNLIKELY(m_depth++ > (evt_size)m_opts.max_depth())
         RYML_ERR_BASIC_("max depth exceeded");
@@ -2020,7 +2020,7 @@ evt_size EmitterInts<Writer>::json_visit_map_ml_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_writek_(evt_size pos)
+evt_size IevtEmitter<Writer>::json_writek_(evt_size pos)
 {
     csubstr key = getstr_(pos);
     if(key.len)
@@ -2039,7 +2039,7 @@ evt_size EmitterInts<Writer>::json_writek_(evt_size pos)
 
 
 template<class Writer>
-evt_size EmitterInts<Writer>::json_writev_(evt_size pos, evt_bits ty, bool has_anchor_or_tag)
+evt_size IevtEmitter<Writer>::json_writev_(evt_size pos, evt_bits ty, bool has_anchor_or_tag)
 {
     csubstr val = getstr_(pos);
     if(val.len)

@@ -516,10 +516,10 @@ public:
     C4_ALWAYS_INLINE bool val_is_null(id_type node) const { RYML_ASSERT_VISIT_CB_(m_callbacks, has_val(node), this, node); NodeData const* C4_RESTRICT n = _p(node); return !n->m_type.is_val_quoted() && (n->m_type.val_is_null() || scalar_is_null(n->m_val.scalar)); }
 
     /// true if the key was a scalar requiring filtering and was left
-    /// unfiltered during the parsing (see ParserOptions)
+    /// unfiltered during the parsing (see ParseOptions)
     C4_ALWAYS_INLINE bool is_key_unfiltered(id_type node) const { return _p(node)->m_type.is_key_unfiltered(); }
     /// true if the val was a scalar requiring filtering and was left
-    /// unfiltered during the parsing (see ParserOptions)
+    /// unfiltered during the parsing (see ParseOptions)
     C4_ALWAYS_INLINE bool is_val_unfiltered(id_type node) const { return _p(node)->m_type.is_val_unfiltered(); }
 
     /** @} */
@@ -1108,11 +1108,11 @@ public:
     /** @{ */
 
     /** Resolve references (aliases <- anchors), by forwarding to @ref
-     * ReferenceResolver::resolve(). */
-    void resolve(ReferenceResolver *C4_RESTRICT rr, ResolveOptions const& opts={}, ResolveParams const& params={});
+     * TreeResolver::resolve(). */
+    void resolve(TreeResolver *C4_RESTRICT rr, ResolveOptions const& opts={}, ResolveParams const& params={});
 
     /** Resolve references (aliases <- anchors), by forwarding to @ref
-     * ReferenceResolver::resolve(). This overload
+     * TreeResolver::resolve(). This overload
      * uses a throwaway resolver object. */
     void resolve(ResolveOptions const& opts={}, ResolveParams const& params={});
 
@@ -1667,7 +1667,7 @@ public: // deprecated functions
     C4_SUPPRESS_WARNING_GCC_CLANG("-Wdeprecated-declarations")
     C4_SUPPRESS_WARNING_MSVC(4996) // deprecated
     RYML_DEPRECATED("use one of .is_flow_ml{1,n,x}()") bool is_flow_ml(id_type node) const { return _p(node)->m_type.is_flow_ml1(); }
-    RYML_DEPRECATED("use the overload receiving ResolveOptions") void resolve(ReferenceResolver *C4_RESTRICT rr, bool clear_anchors) { resolve(rr, ResolveOptions{}.clear_anchors(clear_anchors)); }
+    RYML_DEPRECATED("use the overload receiving ResolveOptions") void resolve(TreeResolver *C4_RESTRICT rr, bool clear_anchors) { resolve(rr, ResolveOptions{}.clear_anchors(clear_anchors)); }
     RYML_DEPRECATED("use the overload receiving ResolveOptions") void resolve(bool clear_anchors) { resolve(ResolveOptions{}.clear_anchors(clear_anchors)); }
     RYML_DEPRECATED("use c4::yml::tag_directive_const_iterator") typedef TagDirective const* tag_directive_const_iterator;
     RYML_DEPRECATED("use c4::yml::TagDirectiveRange") typedef c4::yml::TagDirectiveRange TagDirectiveProxy;

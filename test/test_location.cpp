@@ -13,7 +13,7 @@ namespace yml {
 TEST(locations, default_is_no_location)
 {
     {
-        ParserOptions opts;
+        ParseOptions opts;
         EXPECT_EQ(opts.locations(), false);
     }
     {
@@ -23,17 +23,17 @@ TEST(locations, default_is_no_location)
     }
     {
         Parser::handler_type evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions{});
+        Parser parser(&evt_handler, ParseOptions{});
         EXPECT_EQ(parser.options().locations(), false);
     }
     {
         Parser::handler_type evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions().locations(false));
+        Parser parser(&evt_handler, ParseOptions().locations(false));
         EXPECT_EQ(parser.options().locations(), false);
     }
     {
         Parser::handler_type evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions().locations(true));
+        Parser parser(&evt_handler, ParseOptions().locations(true));
         EXPECT_EQ(parser.options().locations(), true);
     }
 }
@@ -44,7 +44,7 @@ TEST(locations, error_is_triggered_querying_with_locations_disabled)
     bool parsed_ok = false;
     ExpectError::check_error_basic([&]{
         Parser::handler_type evt_handler = {};
-        Parser parser(&evt_handler, ParserOptions().locations(false));
+        Parser parser(&evt_handler, ParseOptions().locations(false));
         Tree t = parse_in_arena(&parser, "test", "foo: bar");
         parsed_ok = true;
         t["foo"].location(parser);
@@ -66,7 +66,7 @@ TEST(locations, error_is_triggered_querying_with_locations_disabled)
 TEST(locations, no_error_is_triggered_querying_with_locations)
 {
     Parser::handler_type evt_handler = {};
-    Parser parser(&evt_handler, ParserOptions().locations(true));
+    Parser parser(&evt_handler, ParseOptions().locations(true));
     EXPECT_EQ(parser.options().locations(), true);
     Tree t = parse_in_arena(&parser, "myfile.yml", "foo: bar");
     _checkloc(t["foo"], 0, 0, "foo");
@@ -75,7 +75,7 @@ TEST(locations, no_error_is_triggered_querying_with_locations)
 
 TEST(locations, docval)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", "docval");
@@ -88,7 +88,7 @@ TEST(locations, docval)
 
 TEST(locations, docval_null)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", "~");
@@ -106,7 +106,7 @@ TEST(locations, docval_null)
 
 TEST(locations, seq_block)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"(
@@ -150,7 +150,7 @@ TEST(locations, seq_block)
 
 TEST(locations, map_block)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"(
@@ -186,7 +186,7 @@ and:
 
 TEST(locations, seq_block_null)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     const Tree t = parse_in_arena(&parser, "myfile.yml", R"(---
@@ -277,7 +277,7 @@ TEST(locations, seq_block_null)
 
 TEST(locations, map_block_null)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", R"(---
@@ -298,7 +298,7 @@ null: v
 
 TEST(locations, empty_seq)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", R"(---
@@ -340,7 +340,7 @@ key: []
 
 TEST(locations, empty_map)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", R"(---
@@ -384,7 +384,7 @@ key: {}
 TEST(locations, seq_flow)
 {
     Tree t;
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"([one,two,three,four,items])";
@@ -402,7 +402,7 @@ TEST(locations, seq_flow)
 TEST(locations, map_flow)
 {
     Tree t;
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"({one: item,two: items,three: items,four: items})";
@@ -419,7 +419,7 @@ TEST(locations, map_flow)
 TEST(locations, seq_flow_nested)
 {
     Tree t;
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"([
@@ -461,7 +461,7 @@ TEST(locations, seq_flow_nested)
 
 TEST(locations, grow_array)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree t = parse_in_arena(&parser, "myfile.yml", "docval");
@@ -475,7 +475,7 @@ TEST(locations, grow_array)
 TEST(locations, small_array)
 {
     Tree t;
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"(---
@@ -510,7 +510,7 @@ baz:
 TEST(locations, large_array)
 {
     Tree t;
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     csubstr yaml = R"(---
@@ -642,7 +642,7 @@ baz6:
 
 TEST(locations, issue260_0)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree tree = parse_in_arena(&parser, "source.yml", R"(Body:
@@ -667,7 +667,7 @@ TEST(locations, issue260_0)
 
 TEST(locations, issue260_1)
 {
-    ParserOptions opts = ParserOptions().locations(true);
+    ParseOptions opts = ParseOptions().locations(true);
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     Tree tree = parse_in_arena(&parser, "source.yml", R"(Body:  # 0

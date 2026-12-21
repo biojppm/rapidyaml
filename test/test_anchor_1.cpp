@@ -1,6 +1,6 @@
 #include "./test_lib/tree_and_ints.hpp"
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#include "c4/yml/reference_resolver.hpp"
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#include "c4/yml/tree_resolver.hpp"
 #endif
 
 RYML_DEFINE_TEST_MAIN()
@@ -13,7 +13,7 @@ TEST(anchors, ReferenceResolver)
 {
     // verify the resolver receives each tree's callbacks
     Tree tree1;
-    ReferenceResolver r;
+    TreeResolver r;
     r.resolve(&tree1);
     EXPECT_EQ(r.m_anchors.m_arr.m_callbacks, tree1.callbacks());
     EXPECT_EQ(r.m_branch_size.m_callbacks, tree1.callbacks());
@@ -565,7 +565,7 @@ static void test_resolve_roundtrip(
     int testflags=0)
 {
     {
-        TreeAndInts ti(to_csubstr(yaml), ParserOptions{}, testflags);
+        TreeAndInts ti(to_csubstr(yaml), ParseOptions{}, testflags);
         {
             SCOPED_TRACE("no resolve");
             SCOPED_CALL(test_emit_yaml, (ti, yaml));
@@ -582,7 +582,7 @@ static void test_resolve_roundtrip(
         SCOPED_TRACE("resolve keep anchors");
         ResolveOptions opts = ResolveOptions{}.clear_anchors(false);
         ASSERT_FALSE(opts.clear_anchors());
-        TreeAndInts ti(to_csubstr(yaml), ParserOptions{}, testflags);
+        TreeAndInts ti(to_csubstr(yaml), ParseOptions{}, testflags);
         SCOPED_CALL(test_resolve, (ti, opts));
         SCOPED_CALL(test_emit_yaml, (ti, roundtrip_no_clear_anchors));
     }
@@ -1307,7 +1307,7 @@ TEST(anchors, refactor_probl0)
         "    bar: \n"
         "baz: \n"
         "";
-    TreeAndInts ti(yaml, ParserOptions{}, HAS_CONTAINER_KEYS);
+    TreeAndInts ti(yaml, ParseOptions{}, HAS_CONTAINER_KEYS);
     test_resolve_(ti);
     test_emit_yaml_(ti, resolved);
 }

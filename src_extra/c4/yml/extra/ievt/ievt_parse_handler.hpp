@@ -1,14 +1,14 @@
-#ifndef C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_
-#define C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_
+#ifndef C4_YML_EXTRA_IEVT_IEVT_PARSE_HANDLER_HPP_
+#define C4_YML_EXTRA_IEVT_IEVT_PARSE_HANDLER_HPP_
 
-/** @file event_handler_ints.hpp */
+/** @file ievt_parse_handler.hpp */
 
 #ifndef RYML_SINGLE_HEADER
 #ifndef C4_YML_NODE_TYPE_HPP_
 #include <c4/yml/node_type.hpp>
 #endif
-#ifndef C4_YML_EVENT_HANDLER_STACK_HPP_
-#include "c4/yml/event_handler_stack.hpp"
+#ifndef C4_YML_PARSE_HANDLER_STACK_HPP_
+#include "c4/yml/parse_handler_stack.hpp"
 #endif
 #ifndef C4_YML_TAG_HPP_
 #include <c4/yml/tag.hpp>
@@ -16,8 +16,8 @@
 #ifndef C4_YML_DETAIL_DBGPRINT_HPP_
 #include <c4/yml/detail/dbgprint.hpp>
 #endif
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#include "c4/yml/extra/event_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include "c4/yml/extra/ievt/ievt_event.hpp"
 #endif
 #endif
 
@@ -40,13 +40,13 @@ namespace ievt {
 
 
 /** @cond dev */
-struct EventHandlerIntsState : public c4::yml::ParserState
+struct ParseHandlerIevtState : public c4::yml::ParserState
 {
     c4::yml::type_bits evt_type;
     int32_t evt_id;
 };
 template<bool resize_buffers_>
-struct EventHandlerInts;
+struct ParseHandlerIevt;
 /** @endcond */
 
 
@@ -62,7 +62,7 @@ struct EventHandlerInts;
  * output arena, and the output event buffer.
  *
  */
-using EventHandlerIntsResize = EventHandlerInts<true>;
+using ParseHandlerIevtResize = ParseHandlerIevt<true>;
 
 
 
@@ -75,7 +75,7 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  * This handler must be initialized with the input source buffer, the
  * output arena, and the output event buffer.
  *
- * Unlike @ref EventHandlerIntsResize This handler will not take
+ * Unlike @ref ParseHandlerIevtResize This handler will not take
  * ownership nor attempt to resize the output buffer. If the size
  * required for the output buffer or arena are larger than their
  * actual size, parsing goes all way to the end, determining the
@@ -86,10 +86,10 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  * error, or resize the buffer then retry the parse).
  *
  * A couple of functions will be helpful to do this. After parsing, @ref
- * EventHandlerIntsNoResize::fits_buffers() must be used to verify that the
+ * ParseHandlerIevtNoResize::fits_buffers() must be used to verify that the
  * output buffers were enough to accomodate the results. Then, @ref
- * EventHandlerIntsNoResize::required_size_events() and @ref
- * EventHandlerIntsNoResize::required_size_arena() can be used to retrieve to
+ * ParseHandlerIevtNoResize::required_size_events() and @ref
+ * ParseHandlerIevtNoResize::required_size_arena() can be used to retrieve to
  * necessary information. To get an estimation of the number of events
  * before parsing, see @ref extra::ievt::estimate_events_size().
  *
@@ -101,8 +101,8 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  * // estimate the size required for the events buffer,
  * // overpredicting it to be safe.
  * int estimated_size = extra::estimate_events_ints_size(src);
- * extra::ievt::EventHandlerIntsNoResize handler;
- * ParseEngine<extra::ievt::EventHandlerIntsNoResize> parser(&handler);
+ * extra::ievt::ParseHandlerIevtNoResize handler;
+ * ParseEngine<extra::ievt::ParseHandlerIevtNoResize> parser(&handler);
  * // example with a vector
  * std::vector<int> evts;
  * // ensure we have a fighting chance to acommodate the events
@@ -143,7 +143,7 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  *   1) throw an error (as sketched above)
  *
  *   2) grow the buffer to the required size (see @ref
- *      EventHandlerInts::required_size_events()), and then parse
+ *      ParseHandlerIevt::required_size_events()), and then parse
  *      again
  *
  * If your code must be able to handle any case including where the
@@ -159,7 +159,7 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  * std::string parsed_src = src; // this is where we will parse (filter during parsing)
  * std::vector<int> evts((size_t)estimated_size); // ensure we have a fighting change to acommodate the events
  * std::vector<char> arena(src.size()); // ensure we have a fighting change to acommodate the events
- * ParseEngine<EventHandlerIntsNoResize> parser(&handler);
+ * ParseEngine<ParseHandlerIevtNoResize> parser(&handler);
  * handler.reset(to_substr(parsed_src), to_substr(arena), evts.data(), (int)evts.size());
  * parser.parse_in_place_ev(filename, to_substr(parsed_src));
  * if(handler.fits_buffers()) // were the buffer sizes enough?
@@ -183,21 +183,21 @@ using EventHandlerIntsResize = EventHandlerInts<true>;
  * When bringing this to other programming languages, the semantics
  * will be very similar to this.
  */
-using EventHandlerIntsNoResize = EventHandlerInts<false>;
+using ParseHandlerIevtNoResize = ParseHandlerIevt<false>;
 
 
 //-----------------------------------------------------------------------------
 
 template<bool resize_buffers_>
-struct EventHandlerInts : public c4::yml::EventHandlerStack<EventHandlerInts<resize_buffers_>, EventHandlerIntsState>
+struct ParseHandlerIevt : public c4::yml::ParseHandlerStack<ParseHandlerIevt<resize_buffers_>, ParseHandlerIevtState>
 {
 
     /** @name types
      * @{ */
 
     using value_type = ievt::evt_bits;
-    using base_type = c4::yml::EventHandlerStack<EventHandlerInts<resize_buffers_>, EventHandlerIntsState>;
-    using state = EventHandlerIntsState; // our internal state must inherit from parser state
+    using base_type = c4::yml::ParseHandlerStack<ParseHandlerIevt<resize_buffers_>, ParseHandlerIevtState>;
+    using state = ParseHandlerIevtState; // our internal state must inherit from parser state
     enum { requires_strings_on_buffers = true, resize_buffers = resize_buffers_ }; // NOLINT
 
     /** @} */
@@ -205,7 +205,7 @@ struct EventHandlerInts : public c4::yml::EventHandlerStack<EventHandlerInts<res
 public:
 
     /** @cond dev */
-    evtbuf m_evt;
+    ievtbuf m_evt;
     evt_size m_evt_prev;
     substr m_arena;
     size_t m_arena_pos;
@@ -224,21 +224,21 @@ public:
     /** @name construction and resetting
      * @{ */
 
-    EventHandlerInts(c4::yml::Callbacks const& cb) noexcept // NOLINT
+    ParseHandlerIevt(c4::yml::Callbacks const& cb) noexcept // NOLINT
         : base_type(cb)
     {
         reset(substr{}, substr{}, nullptr, 0);
     }
-    EventHandlerInts() noexcept
-        : EventHandlerInts(c4::yml::get_callbacks())
+    ParseHandlerIevt() noexcept
+        : ParseHandlerIevt(c4::yml::get_callbacks())
     {
     }
-    EventHandlerInts(EventHandlerInts &&) = default;
-    EventHandlerInts(EventHandlerInts const&) = delete;
-    EventHandlerInts& operator=(EventHandlerInts &&) = default;
-    EventHandlerInts& operator=(EventHandlerInts const&) = delete;
+    ParseHandlerIevt(ParseHandlerIevt &&) = default;
+    ParseHandlerIevt(ParseHandlerIevt const&) = delete;
+    ParseHandlerIevt& operator=(ParseHandlerIevt &&) = default;
+    ParseHandlerIevt& operator=(ParseHandlerIevt const&) = delete;
 
-    ~EventHandlerInts() noexcept
+    ~ParseHandlerIevt() noexcept
     {
         if C4_IF_CONSTEXPR (resize_buffers)
         {
@@ -251,7 +251,7 @@ public:
 
 public:
 
-    void reset(substr str, substr arena={}, evtbuf evt={})
+    void reset(substr str, substr arena={}, ievtbuf evt={})
     {
         base_type::_stack_reset_root();
         base_type::m_curr->flags |= c4::yml::RUNK|c4::yml::RTOP;
@@ -269,28 +269,28 @@ public:
     }
     void reset(substr str, substr arena, evt_bits *dst, evt_size dst_cap)
     {
-        evtbuf evt;
+        ievtbuf evt;
         evt.ptr = dst;
         evt.len = 0;
         evt.cap = dst_cap;
         reset(str, arena, evt);
     }
-    void reset(ievt::Buffers const& buf)
+    void reset(ievt::ievtbufs const& buf)
     {
         reset(buf.src, buf.arena, buf.evts);
     }
 
 public:
 
-    ievt::Buffers get_buffers() const noexcept
+    ievt::ievtbufs get_buffers() const noexcept
     {
         RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, m_arena_pos <= m_arena.len);
-        ievt::Buffers buf = {};
+        ievt::ievtbufs buf = {};
         get_buffers(&buf.src, &buf.arena, &buf.evts);
         return buf;
     }
 
-    void get_buffers(ievt::Buffers *buf, bool transfer_ownership) noexcept
+    void get_buffers(ievt::ievtbufs *buf, bool transfer_ownership) noexcept
     {
         RYML_ASSERT_BASIC_CB_(base_type::m_stack.m_callbacks, m_arena_pos <= m_arena.len);
         get_buffers(&buf->src, &buf->arena, &buf->evts);
@@ -306,7 +306,7 @@ public:
         }
     }
 
-    void get_buffers(substr *str, substr *arena, evtbuf *buf) const noexcept
+    void get_buffers(substr *str, substr *arena, ievtbuf *buf) const noexcept
     {
         if C4_IF_CONSTEXPR (resize_buffers)
         {
@@ -965,7 +965,7 @@ public:
         // the actual current len is len+1 (eg because of PEX2 already
         // being set on it). so temporarily bump the length to prevent
         // that value from being zeroed.
-        evtbuf cp = m_evt;
+        ievtbuf cp = m_evt;
         bool tweak = (cp.len && cp.len < cp.cap);
         if(tweak)
             ++cp.len;
@@ -1202,4 +1202,4 @@ public:
 // NOLINTEND(*-signed-bitwise,*avoid-c-style-cast)
 C4_SUPPRESS_WARNING_POP
 
-#endif /* C4_YML_EXTRA_EVENT_HANDLER_INTS_HPP_ */
+#endif /* C4_YML_EXTRA_IEVT_IEVT_PARSE_HANDLER_HPP_ */

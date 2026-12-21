@@ -1076,8 +1076,8 @@ void sample_quick_overview()
     // Getting the location of nodes in the source:
     //
     // Location tracking is opt-in:
-    ryml::EventHandlerTree evt_handler = {};
-    ryml::Parser parser(&evt_handler, ryml::ParserOptions().locations(true));
+    ryml::ParseHandlerTree evt_handler = {};
+    ryml::Parser parser(&evt_handler, ryml::ParseOptions().locations(true));
     // Now the parser will start by building the accelerator structure:
     ryml::Tree tree2 = parse_in_arena(&parser, "expected.yml", expected_result);
     // ... and use it when querying
@@ -2255,7 +2255,7 @@ void sample_parse_reuse_tree()
  * @see doc_parse */
 void sample_parse_reuse_parser()
 {
-    ryml::EventHandlerTree evt_handler = {};
+    ryml::ParseHandlerTree evt_handler = {};
     ryml::Parser parser(&evt_handler);
 
     // it is also advised to reserve the parser depth
@@ -2291,7 +2291,7 @@ void sample_parse_reuse_tree_and_parser()
     // then reserve also the arena's size:
     tree.reserve(256); // reserve 256 characters (good enough for this sample)
 
-    ryml::EventHandlerTree evt_handler;
+    ryml::ParseHandlerTree evt_handler;
     ryml::Parser parser(&evt_handler);
     // it is also advised to reserve the parser depth
     // to the expected depth of the data tree:
@@ -2482,9 +2482,9 @@ void sample_location_tracking()
     // A parser is needed to track locations, and it has to be
     // explicitly set to do it. Location tracking is disabled by
     // default.
-    ryml::ParserOptions opts = {};
+    ryml::ParseOptions opts = {};
     opts.locations(true); // enable locations, default is false
-    ryml::EventHandlerTree evt_handler = {};
+    ryml::ParseHandlerTree evt_handler = {};
     ryml::Parser parser(&evt_handler, opts);
     CHECK(parser.options().locations());
     // When locations are enabled, the first task while parsing will
@@ -4517,8 +4517,8 @@ void sample_deserialize_error()
     ScopedErrorHandlerExample errh; // calls ryml::set_callbacks()
     // let's parse this YAML containing an invalid value,
     // with location tracking:
-    ryml::EventHandlerTree tree_handler;
-    ryml::Parser parser(&tree_handler, ryml::ParserOptions{}.locations(true));
+    ryml::ParseHandlerTree tree_handler;
+    ryml::Parser parser(&tree_handler, ryml::ParseOptions{}.locations(true));
     const ryml::Tree tree = parse_in_arena(&parser,
           "v2: (20,21)"         "\n"
           "v3: (30,31,32)"      "\n"
@@ -5483,7 +5483,7 @@ void sample_style_flow_formatting()
     // parser to disable flow multiline detection. It will then pick
     // singleline flow (FLOW_SL) for all flow containers:
     {
-        const ryml::ParserOptions opts = ryml::ParserOptions{}
+        const ryml::ParseOptions opts = ryml::ParseOptions{}
             .detect_flow_ml(false);
         const ryml::Tree tree = ryml::parse_in_arena(yaml, opts);
         CHECK(tree["map"].is_flow_sl()); // etc
@@ -5507,7 +5507,7 @@ void sample_style_flow_formatting()
     // it to pick FLOW_MLN (multiline, n values per line), instead of
     // the default FLOW_ML1 (multiline, 1 values per line)
     {
-        const ryml::ParserOptions opts = ryml::ParserOptions{}
+        const ryml::ParseOptions opts = ryml::ParseOptions{}
             .flow_ml_style(ryml::FLOW_MLN);
         const ryml::Tree tree = ryml::parse_in_arena(yaml, opts);
         CHECK(tree["map"].is_flow_mln());
@@ -5601,7 +5601,7 @@ void sample_style_flow_formatting()
         // FLOW_ML1. We're doing that because wrapping is only done in
         // FLOW_MLN and -- as their names imply -- FLOW_SL is
         // single-line, and FLOW_ML1 is 1 value per line.
-        const ryml::ParserOptions opts = ryml::ParserOptions{}
+        const ryml::ParseOptions opts = ryml::ParseOptions{}
             .flow_ml_style(ryml::FLOW_MLN);
         const ryml::Tree tree = ryml::parse_in_arena(yaml2, opts);
         CHECK(tree.rootref().type().is_flow_mln());
@@ -6254,9 +6254,9 @@ void sample_tag_directives()
           "%TAG !m! !meta-"                  "\n"
           "--- !<!meta-light> green"         "\n"
           "");
-    // You can also Use ParserOptions to force resolution of tags
+    // You can also Use ParseOptions to force resolution of tags
     // while parsing:
-    ryml::ParserOptions opts = ryml::ParserOptions{}.resolve_tags(true);
+    ryml::ParseOptions opts = ryml::ParseOptions{}.resolve_tags(true);
     ryml::Tree resolved_tree = ryml::parse_in_arena(ryml::to_csubstr(yaml), opts);
     CHECK(ryml::emitrs_yaml<std::string>(resolved_tree) == ""
           "%TAG !m! !my-"                      "\n"
@@ -6751,8 +6751,8 @@ void sample_error_visit_location()
     // data read from a file (but do note this is opt-in, and it is
     // not mandatory). See sample_location_tracking() for more details
     // on location tracking.
-    ryml::ParserOptions opts = ryml::ParserOptions{}.locations(true);
-    ryml::EventHandlerTree evt_handler{};
+    ryml::ParseOptions opts = ryml::ParseOptions{}.locations(true);
+    ryml::ParseHandlerTree evt_handler{};
     ryml::Parser parser(&evt_handler, opts);
     ryml::csubstr ymlfile = "file.yml";
     ryml::csubstr ymlsrc = ""
@@ -6944,7 +6944,7 @@ void sample_global_allocator()
 
     // verify that by reserving we save allocations
     {
-        ryml::EventHandlerTree evt_handler;
+        ryml::ParseHandlerTree evt_handler;
         ryml::Parser parser(&evt_handler); // reuse a parser
         ryml::Tree tree;          // reuse a tree
 
@@ -7050,7 +7050,7 @@ void sample_per_tree_allocator()
     {
         // Watchout: ensure that the lifetime of the callbacks target
         // exceeds the lifetime of the tree.
-        ryml::EventHandlerTree evt_handler(mrp.callbacks());
+        ryml::ParseHandlerTree evt_handler(mrp.callbacks());
         ryml::Parser parser(&evt_handler);
         ryml::Tree tree1(mr1.callbacks());
         ryml::Tree tree2(mr2.callbacks());

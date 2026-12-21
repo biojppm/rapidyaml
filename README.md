@@ -334,7 +334,7 @@ processed at once in the target programming language.
 You can find the ints event handler in the [`src_extra` source
 folder](https://github.com/biojppm/rapidyaml/tree/master/src_extra). See
 the Detailed Description in [its doxygen
-documentation](https://rapidyaml.readthedocs.io/latest/doxygen/structc4_1_1yml_1_1extra_1_1EventHandlerInts.html)
+documentation](https://rapidyaml.readthedocs.io/latest/doxygen/structc4_1_1yml_1_1extra_1_1ParseHandlerIevt.html)
 for details on how to use it, and how to process the event array.
 
 

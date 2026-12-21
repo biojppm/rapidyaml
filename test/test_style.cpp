@@ -10,13 +10,11 @@ C4_SUPPRESS_WARNING_PUSH
 #include <c4/format.hpp>
 #include <c4/yml/detail/checks.hpp>
 #include <c4/yml/detail/print.hpp>
-#include <c4/yml/extra/event_ints.hpp>
-#include <c4/yml/extra/emitter_ints.hpp>
-#include <c4/yml/extra/emitter_ints.def.hpp>
-#include <c4/yml/extra/event_handler_ints.hpp>
-#include <c4/yml/extra/ints_utils.hpp>
+#include <c4/yml/extra/ievt/ievt_event.hpp>
+#include <c4/yml/extra/ievt/ievt_emitter.hpp>
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
+#include <c4/yml/extra/ievt/ievt_utils.hpp>
 #include <c4/yml/parse_engine.hpp>
-#include <c4/yml/parse_engine.def.hpp>
 #endif
 
 #include "./test_lib/tree_and_ints.hpp"
@@ -46,7 +44,7 @@ EmitOptions maxcols(id_type max)
 
 size_t emit2buf(substr s, IntBufs const& buf, EmitOptions const& opts={})
 {
-    xievt::EmitterInts<WriterBuf> e(opts, s);
+    xievt::IevtEmitter<WriterBuf> e(opts, s);
     e.emit_as(EMIT_YAML, buf.evts.ptr, buf.evts.len, buf.src, buf.arena);
     return e.m_pos;
 }

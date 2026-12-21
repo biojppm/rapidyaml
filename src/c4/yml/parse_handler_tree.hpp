@@ -1,12 +1,12 @@
-#ifndef C4_YML_EVENT_HANDLER_TREE_HPP_
-#define C4_YML_EVENT_HANDLER_TREE_HPP_
+#ifndef C4_YML_PARSE_HANDLER_TREE_HPP_
+#define C4_YML_PARSE_HANDLER_TREE_HPP_
 
 #ifndef C4_YML_TREE_HPP_
 #include "c4/yml/tree.hpp"
 #endif
 
-#ifndef C4_YML_EVENT_HANDLER_STACK_HPP_
-#include "c4/yml/event_handler_stack.hpp"
+#ifndef C4_YML_PARSE_HANDLER_STACK_HPP_
+#include "c4/yml/parse_handler_stack.hpp"
 #endif
 
 C4_SUPPRESS_WARNING_GCC_PUSH
@@ -30,23 +30,25 @@ namespace yml {
 
 
 /** @cond dev */
-struct EventHandlerTreeState : public ParserState
+struct ParseHandlerTreeState : public ParserState
 {
     NodeData *tr_data;
 };
+using EventHandlerTreeState RYML_DEPRECATED("use ParseHandlerTreeState") = ParseHandlerTreeState;
+using EventHandlerTree RYML_DEPRECATED("use ParseHandlerTree") = ParseHandlerTree;
 /** @endcond */
 
 
 /** The event handler to create a ryml @ref Tree. See the
  * documentation for @ref doc_event_handlers, which has important
  * notes about the event model used by rapidyaml. */
-struct EventHandlerTree : public EventHandlerStack<EventHandlerTree, EventHandlerTreeState>
+struct ParseHandlerTree : public ParseHandlerStack<ParseHandlerTree, ParseHandlerTreeState>
 {
 
     /** @name types
      * @{ */
 
-    using state = EventHandlerTreeState;
+    using state = ParseHandlerTreeState;
     enum { requires_strings_on_buffers = false }; // NOLINT
 
     /** @} */
@@ -73,9 +75,9 @@ public:
     /** @name construction and resetting
      * @{ */
 
-    EventHandlerTree() noexcept : EventHandlerStack(), m_tree(), m_curr_doc() {}
-    EventHandlerTree(Callbacks const& cb) noexcept : EventHandlerStack(cb), m_tree(), m_curr_doc() {} // NOLINT
-    EventHandlerTree(Tree *tree, id_type id) /*except!*/ : EventHandlerStack(tree->callbacks()), m_tree(tree), m_curr_doc()
+    ParseHandlerTree() noexcept : ParseHandlerStack(), m_tree(), m_curr_doc() {}
+    ParseHandlerTree(Callbacks const& cb) noexcept : ParseHandlerStack(cb), m_tree(), m_curr_doc() {} // NOLINT
+    ParseHandlerTree(Tree *tree, id_type id) /*except!*/ : ParseHandlerStack(tree->callbacks()), m_tree(tree), m_curr_doc()
     {
         reset(tree, id);
     }
@@ -794,4 +796,4 @@ public:
 C4_SUPPRESS_WARNING_MSVC_POP
 C4_SUPPRESS_WARNING_GCC_POP
 
-#endif /* C4_YML_EVENT_HANDLER_TREE_HPP_ */
+#endif /* C4_YML_PARSE_HANDLER_TREE_HPP_ */

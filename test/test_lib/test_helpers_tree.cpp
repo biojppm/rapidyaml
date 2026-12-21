@@ -5,7 +5,7 @@
 #include "c4/yml/parse.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/parse_engine.def.hpp"
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/emit.hpp"
 #include "c4/yml/detail/print.hpp"
 #include "c4/yml/detail/dbgprint.hpp"
@@ -74,24 +74,24 @@ void test_check_emit_check(Tree const& t, Parser &parser, fn_test_check check_fn
 void test_check_emit_check_with_parser(Tree const& t, fn_test_check_with_parser check_fn)
 {
     Parser::handler_type evt_handler = {};
-    Parser parser(&evt_handler, ParserOptions());
+    Parser parser(&evt_handler, ParseOptions());
     test_check_emit_check_with_parser(t, parser, check_fn);
 }
 void test_check_emit_check(Tree const& t, fn_test_check check_fn)
 {
     Parser::handler_type evt_handler = {};
-    Parser parser(&evt_handler, ParserOptions());
+    Parser parser(&evt_handler, ParseOptions());
     test_check_emit_check(t, parser, check_fn);
 }
 
-void test_check_emit_check_with_parser(csubstr yaml, ParserOptions opts, fn_test_check_with_parser check_fn)
+void test_check_emit_check_with_parser(csubstr yaml, ParseOptions opts, fn_test_check_with_parser check_fn)
 {
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
     const Tree t = parse_in_arena(&parser, yaml);
     test_check_emit_check_with_parser(t, parser, check_fn);
 }
-void test_check_emit_check(csubstr yaml, ParserOptions opts, fn_test_check check_fn)
+void test_check_emit_check(csubstr yaml, ParseOptions opts, fn_test_check check_fn)
 {
     Parser::handler_type evt_handler = {};
     Parser parser(&evt_handler, opts);
@@ -102,11 +102,11 @@ void test_check_emit_check(csubstr yaml, ParserOptions opts, fn_test_check check
 
 void test_check_emit_check_with_parser(csubstr yaml, fn_test_check_with_parser check_fn)
 {
-    test_check_emit_check_with_parser(yaml, ParserOptions(), check_fn);
+    test_check_emit_check_with_parser(yaml, ParseOptions(), check_fn);
 }
 void test_check_emit_check(csubstr yaml, fn_test_check check_fn)
 {
-    test_check_emit_check(yaml, ParserOptions(), check_fn);
+    test_check_emit_check(yaml, ParseOptions(), check_fn);
 }
 
 

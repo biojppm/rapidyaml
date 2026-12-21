@@ -1,5 +1,5 @@
-#ifndef C4_YML_REFERENCE_RESOLVER_HPP_
-#define C4_YML_REFERENCE_RESOLVER_HPP_
+#ifndef C4_YML_TREE_RESOLVER_HPP_
+#define C4_YML_TREE_RESOLVER_HPP_
 
 
 #ifndef C4_YML_DETAIL_KNOWN_KEYS_HPP_
@@ -16,23 +16,29 @@
 namespace c4 {
 namespace yml {
 
+/** @cond dev */
+struct TreeResolver;
+using ReferenceResolver RYML_DEPRECATED("use TreeResolver") = TreeResolver;
+/** @endcond */
+
 /** @addtogroup doc_ref_utils
  * @{
  */
 
 
 /** Reusable object to resolve references/aliases or merge map keys in
- * a @ref Tree. See @ref ResolveOptions . */
-struct ReferenceResolver
+ * a @ref Tree. See @ref ResolveOptions for ways to control the result. */
+struct TreeResolver
 {
-    ReferenceResolver() noexcept : ReferenceResolver(get_callbacks()) {}
-    RYML_EXPORT ReferenceResolver(Callbacks const& cb); // NOLINT(*explicit*)
+    TreeResolver() noexcept : TreeResolver(get_callbacks()) {}
+    RYML_EXPORT TreeResolver(Callbacks const& cb); // NOLINT(*explicit*)
 
     /** Resolve references and/or merge repeated map keys.
      *
      * @p tree the subject tree
      *
      * @p opts options to control resolve behavior: see @ref ResolveOptions
+     * @p params parameters to control resolve behavior: see @ref ResolveParams
      *
      */
     RYML_EXPORT void resolve(Tree *tree, ResolveOptions const& opts={}, ResolveParams const& params={});
@@ -108,7 +114,7 @@ public:
 
 /** @cond dev */
 // extract pos to be used in the stable sort
-C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData const& val) noexcept
+C4_ALWAYS_INLINE id_type getpos(TreeResolver::AnchorData const& val) noexcept
 {
     return val.visit_count;
 }
@@ -118,4 +124,4 @@ C4_ALWAYS_INLINE id_type getpos(ReferenceResolver::AnchorData const& val) noexce
 } // namespace c4
 
 
-#endif // C4_YML_REFERENCE_RESOLVER_HPP_
+#endif // C4_YML_TREE_RESOLVER_HPP_

@@ -2,17 +2,17 @@
 #include "c4/yml/detail/print.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/parse_engine.def.hpp"
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/parse.hpp"
 #include "c4/yml/emit.hpp"
-#include "c4/yml/reference_resolver.hpp"
+#include "c4/yml/tree_resolver.hpp"
 #endif
 #include "test_group/test_group.hpp"
 #include "test_group/test_case.hpp"
 #include "test_lib/test_helpers_ints.hpp"
-#include <c4/yml/extra/event_handler_ints.hpp>
-#include <c4/yml/extra/ints_utils.hpp>
-#include <c4/yml/extra/ints_to_testsuite.hpp>
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
+#include <c4/yml/extra/ievt/ievt_utils.hpp>
+#include <c4/yml/extra/ievt/ievt_to_testsuite.hpp>
 #include <fstream>
 
 
@@ -187,7 +187,7 @@ template<bool resize_buffers>
 static void _parse_ints(csubstr name, substr src, extra::ievt::TestBuffers *ints, LangType type)
 {
     SCOPED_TRACE("parse_ints");
-    using Handler = extra::ievt::EventHandlerInts<resize_buffers>;
+    using Handler = extra::ievt::ParseHandlerIevt<resize_buffers>;
     Handler handler;
     ParseEngine<Handler> parser(&handler);
     _c4dbgpf("parsing source:\n{}", prs_(src));

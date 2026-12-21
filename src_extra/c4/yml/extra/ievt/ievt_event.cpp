@@ -1,5 +1,5 @@
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#include "c4/yml/extra/event_ints.hpp"
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#include "c4/yml/extra/ievt/ievt_event.hpp"
 #endif
 #ifndef C4_YML_EMIT_OPTIONS_HPP_
 #include "c4/yml/emit_options.hpp"
@@ -63,7 +63,7 @@ RYML_EXPORT evt_size estimate_events_size(csubstr src)
 
 namespace detail {
 
-evtbuf resize(evtbuf buf, evt_size cap, Callbacks const& cb)
+ievtbuf resize(ievtbuf buf, evt_size cap, Callbacks const& cb)
 {
     RYML_ASSERT_BASIC_CB_(cb, cap >= 0);
     RYML_ASSERT_BASIC_CB_(cb, buf.len >= 0);
@@ -82,7 +82,7 @@ evtbuf resize(evtbuf buf, evt_size cap, Callbacks const& cb)
     }
     return buf;
 }
-evtbuf destroy(evtbuf buf, Callbacks const& cb)
+ievtbuf destroy(ievtbuf buf, Callbacks const& cb)
 {
     if(buf.ptr)
         cb.m_free(buf.ptr, static_cast<size_t>(buf.cap) * sizeof(evt_size), cb.m_user_data);

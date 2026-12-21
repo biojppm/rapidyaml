@@ -7,7 +7,7 @@
 #include <c4/yml/detail/print.hpp>
 #include <c4/yml/detail/dbgprint.hpp>
 #include <c4/yml/escape_scalar.hpp>
-#include <c4/yml/extra/event_ints.hpp>
+#include <c4/yml/extra/ievt/ievt_event.hpp>
 #endif
 #include "./test_lib/test_helpers_tree.hpp"
 #include "./test_lib/test_helpers_ints.hpp"

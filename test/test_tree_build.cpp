@@ -5,7 +5,7 @@
 #include "c4/yml/parse.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/parse_engine.def.hpp"
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #endif
 #include "./test_lib/test_helpers_tree.hpp"
 
@@ -219,7 +219,7 @@ struct BuilderWorkspace
 {
     Tree tree, parsed;
     std::string emitted_yaml;
-    EventHandlerTree handler = {};
+    ParseHandlerTree handler = {};
     Parser parser{&handler};
     void reset()
     {

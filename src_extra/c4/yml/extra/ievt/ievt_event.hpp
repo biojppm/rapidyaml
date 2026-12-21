@@ -1,7 +1,7 @@
-#ifndef C4_YML_EXTRA_EVENT_INTS_HPP_
-#define C4_YML_EXTRA_EVENT_INTS_HPP_
+#ifndef C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
+#define C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_
 
-/** @file event_ints.hpp */
+/** @file ievt_event.hpp */
 
 #ifndef RYML_SINGLE_HEADER
 #ifndef C4_YML_COMMON_HPP_
@@ -276,9 +276,10 @@ typedef enum : evt_bits { // NOLINT
 
     /// Special flag to enable look-back in the event array. It
     /// signifies that the previous event is followed by two extra
-    /// ints, meaning that the jump back to that event is 3
-    /// positions. Without this flag it would be impossible to jump
-    /// back to the previous event. See also @ref EXT2 .
+    /// ints, meaning that the jump from the current event back to
+    /// that previous event is 3 positions. Without this flag it would
+    /// be impossible to jump back to the previous event. See also
+    /// @ref EXT2 .
     PEX2 = (1 << 26),
 
     /// EXTra2: mask of all events that are followed by two extra
@@ -295,9 +296,9 @@ typedef enum : evt_bits { // NOLINT
     // if adding a (1<<31) flag here, don't use (1<<31)!
     // use instead -0x80000000 or -2147483648
 
-    /// the last flag defined above                                  // LCOV_EXCL_LINE
+    /// the last flag defined above
     LAST = FSPC,
-                                                                     // LCOV_EXCL_LINE
+
     /// a mask of all bits in this enumeration
     /// dealing with two's complement sign quirks
     MASK = (LAST != (-0x80000000)) // same as (1<<31), without overflow
@@ -323,22 +324,22 @@ C4_HOT C4_ALWAYS_INLINE evt_size prevstep(evt_bits bits) noexcept
 C4_HOT C4_ALWAYS_INLINE evt_size nextpos(evt_bits const *C4_RESTRICT arr, evt_size pos) noexcept
 {
     return pos + ((arr[pos] & ievt::EXT2) ? 3 : 1);
-}                                                                     // LCOV_EXCL_LINE
+}
 C4_HOT C4_ALWAYS_INLINE evt_size prevpos(evt_bits const *C4_RESTRICT arr, evt_size pos) noexcept
-{                                                                     // LCOV_EXCL_LINE
+{
     return pos - ((arr[pos] & ievt::PEX2) ? 3 : 1);
-}                                                                     // LCOV_EXCL_LINE
-                                                                      // LCOV_EXCL_LINE
-                                                                      // LCOV_EXCL_LINE
-//----------------------------------------------------------------------------- // LCOV_EXCL_LINE
-//----------------------------------------------------------------------------- // LCOV_EXCL_LINE
-//----------------------------------------------------------------------------- // LCOV_EXCL_LINE
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
 
 /** Read YAML source and, without undergoing a full parse, estimate
  * the size of the integer buffer required for @ref
- * EventHandlerInts. This estimation is meant to exceed the actual
+ * ParseHandlerIevt. This estimation is meant to exceed the actual
  * number of required events, and is typically used with @ref
- * EventHandlerIntsNoResize.
+ * ParseHandlerIevtNoResize.
  *
  * @note This function must overpredict. It does so for every case in
  * the hundreds/thousands of extensive tests of rapidyaml. If you find
@@ -351,31 +352,39 @@ RYML_EXPORT evt_size estimate_events_size(csubstr src);
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
-struct RYML_EXPORT cevtbuf
-{
-    evt_bits const* C4_RESTRICT ptr = {};
-    evt_size                    len = {};
-    evt_size                    cap = {};
-};
 
-struct RYML_EXPORT evtbuf
+struct RYML_EXPORT cievtbuf
 {
-    evt_bits *C4_RESTRICT ptr = {};
-    evt_size              len = {};
-    evt_size              cap = {};
-
-    // auto convert to cevtbuf
-    C4_ALWAYS_INLINE operator cevtbuf const& () const noexcept { return reinterpret_cast<cevtbuf const&>(*this); } // NOLINT
+    evt_bits const* C4_RESTRICT ptr;
+    evt_size                    len;
+    evt_size                    cap; ///< capacity, >= len
+    cievtbuf() noexcept : ptr(), len(), cap() {}
+    cievtbuf(evt_bits const* ptr_, evt_size len_) noexcept : ptr(ptr_), len(len_), cap(len_) {}
+    cievtbuf(evt_bits const* ptr_, evt_size len_, evt_size cap_) noexcept : ptr(ptr_), len(len_), cap(cap_) {}
 };
 
 
-struct RYML_EXPORT ConstBuffers
+struct RYML_EXPORT ievtbuf
 {
-    cevtbuf evts;
-    csubstr src;
-    csubstr arena;
-    ConstBuffers() noexcept : evts(), src(), arena() {}
-    ConstBuffers(cevtbuf evts_, substr src_, substr arena_={}) noexcept : evts(evts_), src(src_), arena(arena_) {}
+    evt_bits *C4_RESTRICT ptr;
+    evt_size              len;
+    evt_size              cap; ///< capacity, >= len
+    ievtbuf() noexcept : ptr(), len(), cap() {}
+    ievtbuf(evt_bits * ptr_, evt_size len_) noexcept : ptr(ptr_), len(len_), cap(len_) {}
+    ievtbuf(evt_bits * ptr_, evt_size len_, evt_size cap_) noexcept : ptr(ptr_), len(len_), cap(cap_) {}
+
+    /// auto convert to @ref cievtbuf
+    C4_ALWAYS_INLINE operator cievtbuf const& () const noexcept { return reinterpret_cast<cievtbuf const&>(*this); } // NOLINT
+};
+
+
+struct RYML_EXPORT cievtbufs
+{
+    cievtbuf evts;
+    csubstr  src;
+    csubstr  arena;
+    cievtbufs() noexcept : evts(), src(), arena() {}
+    cievtbufs(cievtbuf evts_, csubstr src_, csubstr arena_={}) noexcept : evts(evts_), src(src_), arena(arena_) {}
     C4_HOT C4_ALWAYS_INLINE csubstr getstr(evt_size pos) const RYML_NOEXCEPT
     {
         RYML_ASSERT_BASIC_(pos + 2 < evts.len);
@@ -389,13 +398,14 @@ struct RYML_EXPORT ConstBuffers
     }
 };
 
-struct RYML_EXPORT Buffers
+
+struct RYML_EXPORT ievtbufs
 {
-    evtbuf evts;
-    substr src;
-    substr arena;
-    Buffers() noexcept : evts(), src(), arena() {}
-    Buffers(evtbuf evts_, substr src_, substr arena_={}) noexcept : evts(evts_), src(src_), arena(arena_) {}
+    ievtbuf evts;
+    substr  src;
+    substr  arena;
+    ievtbufs() noexcept : evts(), src(), arena() {}
+    ievtbufs(ievtbuf evts_, substr src_, substr arena_={}) noexcept : evts(evts_), src(src_), arena(arena_) {}
     C4_HOT C4_ALWAYS_INLINE csubstr getstr(evt_size pos) const RYML_NOEXCEPT
     {
         RYML_ASSERT_BASIC_(pos + 2 < evts.len);
@@ -408,8 +418,8 @@ struct RYML_EXPORT Buffers
         return region;
     }
 
-    // auto convert to ConstBuffers
-    C4_ALWAYS_INLINE operator ConstBuffers const& () const noexcept { return reinterpret_cast<ConstBuffers const&>(*this); } // NOLINT
+    /// auto convert to @ref cievtbufs
+    C4_ALWAYS_INLINE operator cievtbufs const& () const noexcept { return reinterpret_cast<cievtbufs const&>(*this); } // NOLINT
 };
 
 
@@ -423,8 +433,8 @@ struct RYML_EXPORT Buffers
 /** @cond dev */
 namespace detail {
 
-RYML_EXPORT evtbuf resize(evtbuf buf, evt_size cap, Callbacks const& cb);
-RYML_EXPORT evtbuf destroy(evtbuf buf, Callbacks const& cb);
+RYML_EXPORT ievtbuf resize(ievtbuf buf, evt_size cap, Callbacks const& cb);
+RYML_EXPORT ievtbuf destroy(ievtbuf buf, Callbacks const& cb);
 
 enum : evt_bits { // NOLINT
     mask_open_close = ievt::BEG_|ievt::END_|ievt::SEQ_|ievt::MAP_|ievt::DOC_|ievt::STRM,
@@ -508,4 +518,4 @@ inline ievt::evt_size estimate_events_ints_size(csubstr src)
 C4_SUPPRESS_WARNING_POP
 
 
-#endif /* C4_YML_EXTRA_EVENT_INTS_HPP_ */
+#endif /* C4_YML_EXTRA_IEVT_IEVT_EVENT_HPP_ */

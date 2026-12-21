@@ -2,15 +2,15 @@
 #ifdef RYML_SINGLE_HEADER
 #include "ryml_all.hpp"
 #else
-#include "c4/yml/event_handler_tree.hpp"
+#include "c4/yml/parse_handler_tree.hpp"
 #include "c4/yml/parse_engine.hpp"
 #include "c4/yml/emit.hpp"
 #include "c4/yml/detail/print.hpp"
 #endif
 #include "./test_helpers_ints.hpp"
 #include "./test_helpers_tree.hpp"
-#include "c4/yml/extra/ints_to_testsuite.hpp"
-#include "c4/yml/extra/event_handler_ints.hpp"
+#include "c4/yml/extra/ievt/ievt_to_testsuite.hpp"
+#include "c4/yml/extra/ievt/ievt_parse_handler.hpp"
 #ifdef RYML_SINGLE_HEADER
 #include <ryml_all.hpp>
 #else
@@ -24,7 +24,7 @@ namespace yml {
 
 
 #ifdef RYML_DBG
-void print_handler_info_(EventHandlerTree const& ps, csubstr stmt, const char *file, int line)
+void print_handler_info_(ParseHandlerTree const& ps, csubstr stmt, const char *file, int line)
 {
     if(ps.m_parent)
         dbg_printf_("{}:{}: parent.id={} curr.id={}  {}\n",
@@ -36,13 +36,13 @@ void print_handler_info_(EventHandlerTree const& ps, csubstr stmt, const char *f
 }
 
 template<bool resize_buffers>
-void print_handler_info_(extra::ievt::EventHandlerInts<resize_buffers> const& ps, csubstr stmt, const char *file, int line)
+void print_handler_info_(extra::ievt::ParseHandlerIevt<resize_buffers> const& ps, csubstr stmt, const char *file, int line)
 {
     dbg_printf_("{}:{}: {}\n", file, line, stmt);
     (void)ps;
 }
-template void print_handler_info_<true>(extra::ievt::EventHandlerInts<true> const& ps, csubstr stmt, const char *file, int line);
-template void print_handler_info_<false>(extra::ievt::EventHandlerInts<false> const& ps, csubstr stmt, const char *file, int line);
+template void print_handler_info_<true>(extra::ievt::ParseHandlerIevt<true> const& ps, csubstr stmt, const char *file, int line);
+template void print_handler_info_<false>(extra::ievt::ParseHandlerIevt<false> const& ps, csubstr stmt, const char *file, int line);
 #endif
 
 
@@ -56,7 +56,7 @@ struct EngineTestIntBuffers
 public:
 
     template<bool resize_buffers>
-    void prepare_parse(extra::ievt::EventHandlerInts<resize_buffers> &handler,
+    void prepare_parse(extra::ievt::ParseHandlerIevt<resize_buffers> &handler,
                        substr parsed_yaml,
                        extra::ievt::evt_bits ints_size=-1, size_t arena_size=npos)
     {
@@ -64,13 +64,13 @@ public:
     }
 
     template<bool resize_buffers>
-    bool resize_post_parse(extra::ievt::EventHandlerInts<resize_buffers> &handler, substr parsed_yaml)
+    bool resize_post_parse(extra::ievt::ParseHandlerIevt<resize_buffers> &handler, substr parsed_yaml)
     {
         return buf.resize_post_parse(handler, parsed_yaml);
     }
 
     template<bool resize_buffers>
-    void get_buffers(extra::ievt::EventHandlerInts<resize_buffers> &handler, bool transfer_ownership)
+    void get_buffers(extra::ievt::ParseHandlerIevt<resize_buffers> &handler, bool transfer_ownership)
     {
         buf.get_buffers(handler, transfer_ownership);
     }
@@ -78,7 +78,7 @@ public:
 public:
 
     template<bool resize_buffers>
-    void prepare_events(EventHandlerIntsTr<resize_buffers> &handler_tr,
+    void prepare_events(ParseHandlerIevtTr<resize_buffers> &handler_tr,
                         substr parsed_yaml,
                         extra::ievt::evt_bits ints_size=-1,
                         size_t arena_size=npos)
@@ -88,7 +88,7 @@ public:
     }
 
     template<bool resize_buffers>
-    bool resize_post_events(EventHandlerIntsTr<resize_buffers> &events_tr,
+    bool resize_post_events(ParseHandlerIevtTr<resize_buffers> &events_tr,
                             substr parsed_yaml)
     {
         if(resize_post_parse(events_tr.handler, parsed_yaml))
@@ -141,7 +141,7 @@ static void test_engine_error_ints_from_events(const EngineEvtTestCase& test_cas
     EngineTestIntBuffers buffers;
     std::vector<char> yaml(test_case.yaml.begin(), test_case.yaml.end());
     ExpectError::check_error_parse([&]{
-        EventHandlerIntsTr<resize_buffers> events_tr;
+        ParseHandlerIevtTr<resize_buffers> events_tr;
         buffers.prepare_events(events_tr, to_substr(yaml), -1, test_case.expected_emitted.size());
         event_producer(events_tr);
     });
@@ -169,7 +169,7 @@ static void test_engine_ints_from_events(EngineEvtTestCase const& test_case,
                                          std::vector<char> &yaml)
 {
     SCOPED_TRACE("ints_from_events");
-    EventHandlerIntsTr<resize_buffers> events_tr;
+    ParseHandlerIevtTr<resize_buffers> events_tr;
     yaml = {test_case.yaml.begin(), test_case.yaml.end()};
     if C4_IF_CONSTEXPR (resize_buffers)
     {
@@ -228,8 +228,8 @@ static void test_expected_error_ints_from_yaml(EngineEvtTestCase const& test_cas
     EngineTestIntBuffers buffers;
     std::vector<char> yaml(test_case.yaml.begin(), test_case.yaml.end());
     RYML_EXPECT_ERROR(check_error(errtype, [&]{
-        extra::ievt::EventHandlerInts<resize_buffers> handler{};
-        ParseEngine<extra::ievt::EventHandlerInts<resize_buffers>> parser(&handler, test_case.opts);
+        extra::ievt::ParseHandlerIevt<resize_buffers> handler{};
+        ParseEngine<extra::ievt::ParseHandlerIevt<resize_buffers>> parser(&handler, test_case.opts);
         buffers.prepare_parse<resize_buffers>(handler, to_substr(yaml));
         parser.parse_in_place_ev(to_csubstr(test_case.fileline), buffers.buf.src);
     }, test_case.expected_error_location));
@@ -264,8 +264,8 @@ static void test_engine_ints_from_yaml(EngineTestIntBuffers& buffers, substr par
             memcpy(parsed_yaml_buf.str, yaml_src.data(), yaml_src.size());
         parsed_yaml = parsed_yaml_buf.first(yaml_src.size());
     };
-    extra::ievt::EventHandlerInts<resize_buffers> handler{};
-    ParseEngine<extra::ievt::EventHandlerInts<resize_buffers>> parser(&handler, test_case.opts);
+    extra::ievt::ParseHandlerIevt<resize_buffers> handler{};
+    ParseEngine<extra::ievt::ParseHandlerIevt<resize_buffers>> parser(&handler, test_case.opts);
     if C4_IF_CONSTEXPR (resize_buffers)
     {
         SCOPED_TRACE("test_engine_ints_from_yaml[resize]");
@@ -352,7 +352,7 @@ void test_engine_error_tree_from_events(const EngineEvtTestCase& test_case, Even
     (void)test_case;
     Tree tree = {};
     ExpectError::check_error_parse(&tree, [&]{
-        EventHandlerTree handler(&tree, tree.root_id());
+        ParseHandlerTree handler(&tree, tree.root_id());
         event_producer(handler);
     });
 }
@@ -363,14 +363,14 @@ void test_engine_tree_from_events(EngineEvtTestCase const& test_case, EventProdu
     {
         Tree tree = {};
         ExpectError::check_error_parse(&tree, [&]{
-            EventHandlerTree handler(&tree, tree.root_id());
+            ParseHandlerTree handler(&tree, tree.root_id());
             event_producer(handler);
         });
     }
     else
     {
         Tree tree = {};
-        EventHandlerTree handler(&tree, tree.root_id());
+        ParseHandlerTree handler(&tree, tree.root_id());
         event_producer(handler);
         test_invariants(tree);
         #ifdef RYML_DBG
@@ -392,9 +392,9 @@ void test_expected_error_tree_from_yaml(EngineEvtTestCase const& test_case, Expe
         ExpectError::check_error(errtype, [&]{
             Tree tree = {};
             std::vector<char> copy(test_case.yaml.begin(), test_case.yaml.end()); // g++ 4.8 fails with std::string
-            EventHandlerTree handler(&tree, tree.root_id());
+            ParseHandlerTree handler(&tree, tree.root_id());
             ASSERT_EQ(&tree, handler.m_tree);
-            ParseEngine<EventHandlerTree> parser(&handler, test_case.opts);
+            ParseEngine<ParseHandlerTree> parser(&handler, test_case.opts);
             ASSERT_EQ(&handler, parser.m_evt_handler);
             ASSERT_EQ(&tree, parser.m_evt_handler->m_tree);
             parser.parse_in_place_ev(to_csubstr(test_case.fileline), to_substr(copy));
@@ -411,9 +411,9 @@ void test_engine_tree_from_yaml(EngineEvtTestCase const& test_case, std::string 
         return;
     }
     Tree parsed_tree = {};
-    EventHandlerTree handler(&parsed_tree, parsed_tree.root_id());
+    ParseHandlerTree handler(&parsed_tree, parsed_tree.root_id());
     ASSERT_EQ(&parsed_tree, handler.m_tree);
-    ParseEngine<EventHandlerTree> parser(&handler, test_case.opts);
+    ParseEngine<ParseHandlerTree> parser(&handler, test_case.opts);
     ASSERT_EQ(&handler, parser.m_evt_handler);
     ASSERT_EQ(&parsed_tree, parser.m_evt_handler->m_tree);
     std::vector<char> copy(yaml.begin(), yaml.end()); // g++ 4.8 fails with std::string
@@ -442,12 +442,12 @@ void test_engine_tree_from_yaml(EngineEvtTestCase const& test_case, std::string 
     // compare to the original (resolved) tree from above
     if(!test_case.opts.resolve_tags())
         return;
-    ParserOptions unresolved_opts = test_case.opts;
+    ParseOptions unresolved_opts = test_case.opts;
     bool resolve_all = test_case.opts.resolve_tags_all();
     unresolved_opts.resolve_tags(false);
     Tree unresolved_tree;
-    EventHandlerTree unresolved_handler(&unresolved_tree, unresolved_tree.root_id());
-    ParseEngine<EventHandlerTree> unresolved_parser(&unresolved_handler, unresolved_opts);
+    ParseHandlerTree unresolved_handler(&unresolved_tree, unresolved_tree.root_id());
+    ParseEngine<ParseHandlerTree> unresolved_parser(&unresolved_handler, unresolved_opts);
     std::vector<char> unresolved_copy(yaml.begin(), yaml.end()); // g++ 4.8 fails with std::string
     unresolved_parser.parse_in_place_ev(to_csubstr(test_case.fileline), to_substr(unresolved_copy));
     TagCache tag_cache;
@@ -483,7 +483,7 @@ void test_engine_roundtrip_tree_from_events(EngineEvtTestCase const& test_case, 
         return;
     SCOPED_TRACE("roundtrip_tree_from_events");
     Tree event_tree = {};
-    EventHandlerTree handler(&event_tree, event_tree.root_id());
+    ParseHandlerTree handler(&event_tree, event_tree.root_id());
     event_producer(handler);
     {
         SCOPED_TRACE("test_invariants_orig");

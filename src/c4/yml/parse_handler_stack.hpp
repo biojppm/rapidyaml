@@ -1,5 +1,5 @@
-#ifndef C4_YML_EVENT_HANDLER_STACK_HPP_
-#define C4_YML_EVENT_HANDLER_STACK_HPP_
+#ifndef C4_YML_PARSE_HANDLER_STACK_HPP_
+#define C4_YML_PARSE_HANDLER_STACK_HPP_
 
 #ifndef C4_YML_DETAIL_STACK_HPP_
 #include "c4/yml/detail/stack.hpp"
@@ -34,7 +34,7 @@ namespace yml {
 /** Use this class a base of implementations of event handler to
  * simplify the stack logic. */
 template<class HandlerImpl, class HandlerState>
-struct EventHandlerStack
+struct ParseHandlerStack
 {
     static_assert(std::is_base_of<ParserState, HandlerState>::value,
                   "ParserState must be a base of HandlerState");
@@ -50,8 +50,8 @@ public:
 
 protected:
 
-    EventHandlerStack() : m_stack(), m_curr(), m_parent(), m_src() {} // NOLINT
-    EventHandlerStack(Callbacks const& cb) : m_stack(cb), m_curr(), m_parent(), m_src() {} // NOLINT
+    ParseHandlerStack() : m_stack(), m_curr(), m_parent(), m_src() {} // NOLINT
+    ParseHandlerStack(Callbacks const& cb) : m_stack(cb), m_curr(), m_parent(), m_src() {} // NOLINT
 
 protected:
 
@@ -141,4 +141,4 @@ protected:
 
 // NOLINTEND(*-signed-bitwise)
 
-#endif /* C4_YML_EVENT_HANDLER_STACK_HPP_ */
+#endif /* C4_YML_PARSE_HANDLER_STACK_HPP_ */

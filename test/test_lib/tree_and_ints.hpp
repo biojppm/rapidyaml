@@ -19,8 +19,8 @@ struct TreeAndInts
     txtbuf  src_ints_noresize_orig;
     txtbuf  src_ints_noresize;
     int flags; // TestCaseFlags_e
-    TreeAndInts(csubstr src, ParserOptions const& opts={}, int flags=0);
-    void parse(csubstr src, ParserOptions const& opts={}, int flags=0);
+    TreeAndInts(csubstr src, ParseOptions const& opts={}, int flags=0);
+    void parse(csubstr src, ParseOptions const& opts={}, int flags=0);
     TreeAndInts() noexcept : tree(), ints(), ints_noresize(), src_ints(), src_ints_noresize(), flags() {}
     TreeAndInts(TreeAndInts &&that) noexcept
         : tree(std::move(that.tree))

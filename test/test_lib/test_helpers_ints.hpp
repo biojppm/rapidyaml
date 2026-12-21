@@ -8,13 +8,14 @@
 #include <c4/yml/writer_file.hpp>
 #include <c4/yml/writer_ostream.hpp>
 #include <c4/yml/parse_engine.hpp>
-#include <c4/yml/extra/event_handler_ints.hpp>
-#include <c4/yml/extra/ints_utils.hpp>
-#include <c4/yml/extra/ints_format.hpp>
-#include <c4/yml/extra/emitter_ints.hpp>
-#include <c4/yml/extra/emitter_ints.def.hpp>
-#include <c4/yml/extra/ints_reference_resolver.hpp>
-#include <c4/yml/extra/ints_to_testsuite.hpp>
+#include <c4/yml/extra/ievt/ievt_parse_handler.hpp>
+#include <c4/yml/extra/ievt/ievt_utils.hpp>
+#include <c4/yml/extra/ievt/ievt_format.hpp>
+#include <c4/yml/extra/ievt/ievt_format.def.hpp>
+#include <c4/yml/extra/ievt/ievt_emitter.hpp>
+#include <c4/yml/extra/ievt/ievt_emitter.def.hpp>
+#include <c4/yml/extra/ievt/ievt_resolver.hpp>
+#include <c4/yml/extra/ievt/ievt_to_testsuite.hpp>
 #include <c4/span.hpp>
 #endif
 
@@ -59,7 +60,7 @@ void test_events_ints(IntEventWithScalar const* expected, size_t expected_sz,
                       csubstr parsed_source,
                       csubstr arena);
 
-void test_events_ints_compare(ievt::Buffers const& expected, ievt::Buffers const& actual,
+void test_events_ints_compare(ievt::ievtbufs const& expected, ievt::ievtbufs const& actual,
                               evt_bits mask_ignore=0);
 
 
@@ -84,7 +85,7 @@ inline void verify_visit_seq(cspan<ievt::evt_bits> evts, cspan<ievt::evt_size> e
     verify_visit_seq(evts.data(), static_cast<evt_size>(evts.size()),
                      expected.data(), static_cast<evt_size>(expected.size()));
 }
-inline void verify_visit_seq(ievt::evtbuf evts, cspan<ievt::evt_size> expected)
+inline void verify_visit_seq(ievt::ievtbuf evts, cspan<ievt::evt_size> expected)
 {
     verify_visit_seq(evts.ptr, evts.len,
                      expected.data(), static_cast<evt_size>(expected.size()));
@@ -96,7 +97,7 @@ inline void verify_visit_seq(cspan<ievt::evt_bits> evts)
 {
     verify_visit_seq(evts.data(), static_cast<evt_size>(evts.size()));
 }
-inline void verify_visit_seq(ievt::evtbuf evts)
+inline void verify_visit_seq(ievt::ievtbuf evts)
 {
     verify_visit_seq(evts.ptr, evts.len);
 }
@@ -107,10 +108,10 @@ inline void verify_visit_seq(ievt::evtbuf evts)
 C4_SUPPRESS_WARNING_PUSH
 C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
 
-struct TestBuffers : public ievt::Buffers
+struct TestBuffers : public ievt::ievtbufs
 {
     Callbacks callbacks;
-    Buffers unresolved;
+    ievtbufs unresolved;
     bool owned;
 
 public:
@@ -146,7 +147,7 @@ public:
     {
         destroy();
     }
-    TestBuffers() noexcept : ievt::Buffers(), callbacks(get_callbacks()), unresolved(), owned(false) {}
+    TestBuffers() noexcept : ievt::ievtbufs(), callbacks(get_callbacks()), unresolved(), owned(false) {}
     TestBuffers(TestBuffers &&that) noexcept { mv_(&that); }
     TestBuffers(TestBuffers const&) = delete;
     TestBuffers& operator= (TestBuffers &&that) noexcept { if(&that != this) { destroy(); mv_(&that); } return *this; }
@@ -154,7 +155,7 @@ public:
 
     void mv_(TestBuffers* that) noexcept
     {
-        this->ievt::Buffers::operator=(*that);
+        this->ievt::ievtbufs::operator=(*that);
         unresolved = that->unresolved;
         callbacks = that->callbacks;
         owned = that->owned;
@@ -188,7 +189,7 @@ public:
 public:
 
     template<bool resize_buffers>
-    void get_buffers(extra::ievt::EventHandlerInts<resize_buffers> &handler, bool transfer_ownership)
+    void get_buffers(extra::ievt::ParseHandlerIevt<resize_buffers> &handler, bool transfer_ownership)
     {
         handler.get_buffers(this, transfer_ownership);
         owned = transfer_ownership;
@@ -198,7 +199,7 @@ public:
 public:
 
     template<bool resize_buffers>
-    void prepare_parse(ievt::EventHandlerInts<resize_buffers> &handler,
+    void prepare_parse(ievt::ParseHandlerIevt<resize_buffers> &handler,
                        substr parsed_yaml,
                        evt_size evts_cap=-1, size_t arena_size=npos)
     {
@@ -212,7 +213,7 @@ public:
     }
 
     template<bool resize_buffers>
-    bool resize_post_parse(ievt::EventHandlerInts<resize_buffers> &handler, substr parsed_yaml)
+    bool resize_post_parse(ievt::ParseHandlerIevt<resize_buffers> &handler, substr parsed_yaml)
     {
         bool ret = false;
         if C4_IF_CONSTEXPR (resize_buffers)
@@ -259,19 +260,19 @@ public:
             if(unresolved.arena.str)
                 unresolved.arena = yml::detail::destroy(unresolved.arena, callbacks);
         }
-        unresolved.Buffers::operator=(*this);
+        unresolved.ievtbufs::operator=(*this);
         evts = {};
     }
     void resolve_resize(ResolveOptions const& opts={}, ResolveParams const& params={})
     {
         prepare_resolve_();
-        ievt::ReferenceResolver res;
+        ievt::IevtResolver res;
         res.resolve_resize(unresolved, &evts, opts, params);
     }
     void resolve_noresize(ResolveOptions const& opts={}, ResolveParams const& params={})
     {
         prepare_resolve_();
-        ievt::ReferenceResolver res;
+        ievt::IevtResolver res;
         evt_size sz1 = res.resolve_noresize(unresolved, evts, opts, params);
         evts = detail::resize(evts, res.required_capacity_dst(), callbacks);
         evt_size sz2 = res.resolve_noresize_retry(evts);
@@ -290,11 +291,10 @@ public:
 
 public:
 
-    void print(bool print_all=false) const
+    void print() const
     {
-        evt_size sz = print_all ? evts.cap : evts.len;
         WriterFile writer;
-        format_ints_as_c_data(writer, src, arena, evts.ptr, sz, true);
+        ievt::format_ints_as_c_data(writer, *this, true);
     }
 
     evt_size num_ints() const
@@ -348,7 +348,7 @@ public:
         ievt::test_events_ints_invariants(src, arena, evts.ptr, evts.len);
     }
 
-    void test_compare(ievt::Buffers const& that, evt_bits mask_ignore=0) const
+    void test_compare(ievt::ievtbufs const& that, evt_bits mask_ignore=0) const
     {
         SCOPED_TRACE("test_compare");
         ievt::test_events_ints_compare(that, *this, mask_ignore);
@@ -367,9 +367,7 @@ public:
     void test_expected_testsuite(csubstr expected_events, bool ignore_doc_style=false) const
     {
         SCOPED_TRACE("compare_testsuite");
-        std::string actual_events = events_ints_to_testsuite<std::string>(
-            src, arena,
-            evts.ptr, evts.len);
+        std::string actual_events = ievt::ievt_to_testsuite<std::string>(*this);
         _c4dbgpf("~~~\n{}~~~\n", actual_events);
         test_compare_events(expected_events,
                             to_csubstr(actual_events),
@@ -384,38 +382,38 @@ public:
     void emit_yaml(FILE* file, EmitOptions const& opts={}, evt_size pos=0) const
     {
         ASSERT_TRUE(pos <= evts.len);
-        ievt::EmitterInts<WriterFile> emitter(opts, file);
+        ievt::IevtEmitter<WriterFile> emitter(opts, file);
         emitter.emit_as(EMIT_YAML, evts.ptr, evts.len, pos, src, arena);
     }
     void emit_json(FILE* file, EmitOptions const& opts={}, evt_size pos=0) const
     {
         ASSERT_TRUE(pos <= evts.len);
-        ievt::EmitterInts<WriterFile> emitter(opts, file);
+        ievt::IevtEmitter<WriterFile> emitter(opts, file);
         emitter.emit_as(EMIT_JSON, evts.ptr, evts.len, pos, src, arena);
     }
 
     template<class Stream>
     void emit_yaml_stream(Stream &stream, EmitOptions const& opts={}, evt_size pos=0) const
     {
-        ievt::EmitterInts<WriterOStream<Stream>> emitter(opts, &stream);
+        ievt::IevtEmitter<WriterOStream<Stream>> emitter(opts, &stream);
         emitter.emit_as(EMIT_YAML, evts.ptr, evts.len, pos, src, arena);
     }
     template<class Stream>
     void emit_json_stream(Stream &stream, EmitOptions const& opts={}, evt_size pos=0) const
     {
-        ievt::EmitterInts<WriterOStream<Stream>> emitter(opts, &stream);
+        ievt::IevtEmitter<WriterOStream<Stream>> emitter(opts, &stream);
         emitter.emit_as(EMIT_JSON, evts.ptr, evts.len, pos, src, arena);
     }
 
     size_t emit_yaml(substr yaml, EmitOptions const& opts={}, evt_size pos=0) const
     {
-        ievt::EmitterInts<WriterBuf> emitter(opts, yaml);
+        ievt::IevtEmitter<WriterBuf> emitter(opts, yaml);
         emitter.emit_as(EMIT_YAML, evts.ptr, evts.len, pos, src, arena);
         return emitter.get_result(/*error_on_excess*/false).len;
     }
     size_t emit_json(substr json, EmitOptions const& opts={}, evt_size pos=0) const
     {
-        ievt::EmitterInts<WriterBuf> emitter(opts, json);
+        ievt::IevtEmitter<WriterBuf> emitter(opts, json);
         emitter.emit_as(EMIT_JSON, evts.ptr, evts.len, pos, src, arena);
         return emitter.get_result(/*error_on_excess*/false).len;
     }
@@ -464,8 +462,8 @@ public:
 };
 
 
-void parse_ints(substr src, TestBuffers *ints, ParserOptions const& opts={});
-void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParserOptions const& opts={});
+void parse_ints(substr src, TestBuffers *ints, ParseOptions const& opts={});
+void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParseOptions const& opts={});
 
 
 //-----------------------------------------------------------------------------

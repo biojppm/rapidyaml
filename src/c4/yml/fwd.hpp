@@ -13,11 +13,11 @@ struct NodeType;
 class NodeRef;
 class ConstNodeRef;
 class Tree;
-struct ReferenceResolver;
+struct TreeResolver;
 template<class EventHandler> class ParseEngine;
-struct EventHandlerTree;
-using Parser = ParseEngine<EventHandlerTree>;
-struct ParserOptions;
+struct ParseHandlerTree;
+using Parser = ParseEngine<ParseHandlerTree>;
+struct ParseOptions;
 struct EmitOptions;
 struct ResolveOptions;
 
