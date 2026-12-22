@@ -125,9 +125,9 @@ const scalar_style_spec scalars[] = {
     // dubious
     __("+.notinf", P, P, D), _("+.:", S, S, D),
     __("-.notinf", P, P, D), _("-:", S, S, D),
-    __(":", S, S, D), _(": ", S, S, D), _(":\t", S, S, D), _(":\n", S, S, D), _(":\r\n", D, D, D),
-    __("-", S, S, D), _("- ", S, S, D), _("-\t", S, S, D), _("-\n", S, S, D), _("-\r\n", D, D, D),
-    __("?", S, S, D), _("? ", S, S, D), _("?\t", S, S, D), _("?\n", S, S, D), _("?\r\n", D, D, D),
+    __(":", S, S, D), _(": ", S, S, D), _(":\t", S, S, D), _(":\n", S, S, D), _(":\na", S, S, D), _(":\n\na", S, S, D), _(":\r\n", D, D, D),
+    __("-", S, S, D), _("- ", S, S, D), _("-\t", S, S, D), _("-\n", S, S, D), _("-\na", S, S, D), _("-\n\na", S, S, D), _("-\r\n", D, D, D),
+    __("?", S, S, D), _("? ", S, S, D), _("?\t", S, S, D), _("?\n", S, S, D), _("?\na", S, S, D), _("?\n\na", S, S, D), _("?\r\n", D, D, D),
     __(":a", P, P, D), _(":ab", P, P, D), _(":a b", P, P, D), _(":a\tb", P, P, D),
     __("-a", P, P, D), _("-ab", P, P, D), _("-a b", P, P, D), _("-a\tb", P, P, D),
     __("?a", P, P, D), _("?ab", P, P, D), _("?a b", P, P, D), _("?a\tb", P, P, D),

@@ -83,7 +83,7 @@ bool scalar_style_query_plain_flow(csubstr scalar) noexcept
     case '#': case '`': case '%': case '@':
         return false;
     case '-': case ':': case '?':
-        if(scalar.len == 1 || (scalar.str[1] == ' ' || scalar.str[1] == '\t'))
+        if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
             return false;
         break;
     }
@@ -164,7 +164,7 @@ bool scalar_style_query_plain_block(csubstr scalar) noexcept
     case '#': case '`': case '%': case '@':
         return false;
     case '-': case ':': case '?':
-        if (scalar.len == 1 || (scalar.str[1] == ' ' || scalar.str[1] == '\t'))
+        if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
             return false;
         break;
     }
