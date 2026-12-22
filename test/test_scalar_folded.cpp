@@ -2031,5 +2031,40 @@ TEST(block_literal, indentation_indicator_1)
     }
 }
 
+TEST(block_folded, emit_indented_blocks)
+{
+    const csubstr cases[] = {
+        csubstr("a\n b\nc\n d"),
+        csubstr("a\n b\nc\n d\n"),
+        csubstr("a\n b\n\nc\n d"),
+        csubstr("a\n\tb\nc\n\td"),
+        csubstr("a\n b\n\tb\n c"),
+        csubstr(" a\n\n b"),
+        csubstr(" a\n\n b\n"),
+        csubstr(" b\n\n\na"),
+        csubstr(" b\n\n\na\n"),
+        csubstr("\n b\na\n b"),
+        csubstr("\n\n\tb\n b"),
+        csubstr("a\n \nb"),
+        csubstr("a\n b\n\n c\n\n"),
+    };
+    for(csubstr expected : cases)
+    {
+        RYML_TRACE_FMT("expected=[{}]~~~{}~~~", expected.len, escaped_scalar(expected));
+        Tree orig;
+        orig.rootref().set_map();
+        NodeRef n = orig.rootref()["k"];
+        n.set_val(expected);
+        n.set_val_style(SCALAR_FOLDED);
+        std::string emitted = emitrs_yaml<std::string>(orig);
+        RYML_TRACE_FMT("emitted=~~~\n{}\n~~~", emitted);
+        test_check_emit_check(to_csubstr(emitted), [&](Tree const& t){
+            ASSERT_TRUE(t.rootref().is_map());
+            ASSERT_TRUE(t.rootref().has_child("k"));
+            EXPECT_EQ(t["k"].val(), expected);
+        });
+    }
+}
+
 } // namespace yml
 } // namespace c4

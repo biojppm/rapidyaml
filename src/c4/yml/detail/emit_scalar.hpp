@@ -149,52 +149,6 @@ void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ile
 
 
 
-inline C4_NODISCARD bool _is_indented_block(csubstr s, size_t prev, size_t i) noexcept
-{
-    if(prev == 0 && s.begins_with_any(" \t"))
-        return true;
-    const size_t pos = s.first_not_of('\n', i);
-    return (pos != npos) && (s.str[pos] == ' ' || s.str[pos] == '\t');
-}
-
-
-template<class Emitter>
-C4_NODISCARD size_t emit_indented_block_(Emitter *em, csubstr s, size_t i, typename Emitter::indent_type ilevel)
-{
-    //_c4dbgpf("indblock@i={} rem=[{}]~~~\n{}~~~", i, s.sub(i).len, s.sub(i));
-    RYML_ASSERT_BASIC_(i > 0);
-    RYML_ASSERT_BASIC_(s.str[i-1] == '\n');
-    RYML_ASSERT_BASIC_(i < s.len);
-    RYML_ASSERT_BASIC_(s.str[i] == ' ' || s.str[i] == '\t' || s.str[i] == '\n');
-again:
-    size_t pos = s.find("\n ", i);
-    if(pos == npos)
-        pos = s.find("\n\t", i);
-    if(pos != npos)
-    {
-        ++pos;
-        //_c4dbgpf("indblock line@i={} rem=[{}]~~~\n{}~~~", i, s.range(i, pos).len, s.range(i, pos));
-        em->indent_(ilevel + 1);
-        em->write_(s.range(i, pos));
-        i = pos;
-        goto again; // NOLINT
-    }
-    // consume the newlines after the indented block
-    // to prevent them from being escaped
-    pos = s.find('\n', i);
-    if(pos != npos)
-    {
-        const size_t pos2 = s.first_not_of('\n', pos);
-        pos = (pos2 != npos) ? pos2 : pos;
-        //_c4dbgpf("indblock line@i={} rem=[{}]~~~\n{}~~~", i, s.range(i, pos).len, s.range(i, pos));
-        em->indent_(ilevel + 1);
-        em->write_(s.range(i, pos));
-        i = pos;
-    }
-    return i;
-}
-
-
 template<class Emitter>
 void emit_scalar_literal_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
@@ -260,52 +214,23 @@ void emit_scalar_folded_(Emitter *em, csubstr s, typename Emitter::indent_type i
     {
         em->newl_();
         size_t pos = 0; // tracks the last character that was already written
-        for(size_t i = 0; i < trimmed.len; ++i)
+        bool prev_indented = true; // newlines at the start are not folded
+        while(pos < trimmed.len)
         {
-            if(trimmed[i] != '\n')
-                continue;
-            // escape newline sequences
-            if( ! detail::_is_indented_block(s, pos, i))
-            {
-                if(pos < i)
-                {
-                    em->indent_(ilevel + 1);
-                    em->write_(s.range(pos, i));
-                    i = detail::emit_escaped_newlines_(em, s, i);
-                    pos = i + 1;
-                }
-                else
-                {
-                    if(i+1 < s.len)
-                    {
-                        if(s.str[i+1] == '\n')
-                        {
-                            ++i;
-                            i = detail::emit_escaped_newlines_(em, s, i);
-                            pos = i+1;
-                        }
-                        else
-                        {
-                            em->newl_();
-                            pos = i+1;
-                        }
-                    }
-                }
-            }
-            else // do not escape newlines in indented blocks
-            {
-                ++i;
-                em->indent_(ilevel + 1);
-                em->write_(s.range(pos, i));
-                if(pos > 0 || !s.begins_with_any(" \t"))
-                    i = detail::emit_indented_block_(em, s, i, ilevel);
-                pos = i;
-            }
-        }
-        if(pos < trimmed.len)
-        {
+            const size_t first = trimmed.first_not_of('\n', pos);
+            RYML_ASSERT_BASIC_(first != npos);
+            const bool indented = (trimmed.str[first] == ' ' || trimmed.str[first] == '\t');
+            // only newlines between two lines without indentation are folded
+            if(!prev_indented && !indented)
+                em->newl_();
+            for( ; pos < first; ++pos)
+                em->newl_();
+            pos = trimmed.find('\n', first);
+            if(pos == npos)
+                pos = trimmed.len;
             em->indent_(ilevel + 1);
-            em->write_(trimmed.sub(pos));
+            em->write_(trimmed.range(first, pos));
+            prev_indented = indented;
         }
     }
     for(size_t i = !is_newline_only; i < numnewlines_at_end; ++i)
