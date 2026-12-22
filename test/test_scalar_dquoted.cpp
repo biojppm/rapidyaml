@@ -1,5 +1,6 @@
 #include "./test_lib/test_utils.hpp"
 #include "./test_lib/test_helpers_tree.hpp"
+#include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
 #include <c4/yml/parse_engine.def.hpp>
 #include <c4/yml/emit.hpp>
@@ -923,6 +924,7 @@ TEST(double_quoted, github253)
         root["s"].set_val("t\rt", VAL_DQUO);
         std::string s = emitrs_yaml<std::string>(tree);
         EXPECT_EQ(s, "s: \"t\\rt\"\n");
+        test_emit_yaml_same_ints_(tree, s);
         Tree tree2 = parse_in_arena(to_csubstr(s));
         EXPECT_EQ(tree2["s"].val(), tree["s"].val());
     }
