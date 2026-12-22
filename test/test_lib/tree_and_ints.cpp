@@ -248,18 +248,19 @@ void test_emit_yaml_same_ints(ConstNodeRef n, std::string const& expected, EmitO
             print_tree(*n.tree());
             return;
         }
+        // parsing filters the source in place, so restore it before parsing again
+        const std::string orig = emitted_tree;
         {
             SCOPED_TRACE("resize");
             IntBufs ints_resize;
             parse_ints(to_substr(emitted_tree), &ints_resize);
             test_emit_yaml_ints_(ints_resize, 0, expected, opts);
         }
+        emitted_tree = orig;
         {
             SCOPED_TRACE("noresize");
             IntBufs ints_noresize;
-            txtbuf orig;
-            orig.assign(emitted_tree);
-            parse_ints_noresize(orig, to_substr(emitted_tree), &ints_noresize);
+            parse_ints_noresize(to_csubstr(orig), to_substr(emitted_tree), &ints_noresize);
             test_emit_yaml_ints_(ints_noresize, 0, expected, opts);
         }
     }
