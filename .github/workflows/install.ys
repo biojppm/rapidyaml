@@ -19,7 +19,7 @@ jobs:
       (!contains(github.event.head_commit.message, 'skip test_install')) ||
       contains(github.event.head_commit.message, 'only test_install')
     name: ${{matrix.name}}/${{matrix.bt}}
-    continue-on-error: true
+    continue-on-error: false
     runs-on: ${{matrix.os}}
     strategy:
       fail-fast: false

@@ -19,7 +19,7 @@ jobs:
         - {clang: 22, std: 17, bt: Release, tgt: json, bin: json_ints_resize}
         - {clang: 22, std: 17, bt: Release, tgt: yaml, bin: yaml_ints_noresize}
         - {clang: 22, std: 17, bt: Release, tgt: json, bin: json_ints_noresize}
-    env: {DURATION: 120, SEED: 37}
+    env: {DURATION: 180, SEED: 37}
     steps:
       - :: checkout-action-docker
       - name: install
@@ -59,15 +59,22 @@ jobs:
       - name: check fails
         run: |
           set -xe
-          git ls-files -o yaml_fails
-          fails=`git ls-files -o yaml_fails`
+          cd build/extern/rapidyaml-data/fuzz
+          fails=`git ls-files -o ${{matrix.tgt}}_fails`
           if [ -n "$fails" ] ; then
-            mkdir -p fails-${{matrix.bin}}
-            tar cf - $fails | (cd fails-${{matrix.bin}} && tar xvf -)
+            echo "FUZZ_FAILED=1" >> "$GITHUB_ENV"
+            mkdir -p $GITHUB_WORKSPACE/fails-${{matrix.bin}}
+            tar cf - $fails | (cd $GITHUB_WORKSPACE/fails-${{matrix.bin}} && tar xvf -)
           fi
       - name: upload artifacts
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: fuzzfails-${{matrix.bin}}
           path: fails-${{matrix.bin}}/
           if-no-files-found: ignore
+      - name: fail on fuzz findings
+        if: env.FUZZ_FAILED == '1'
+        run: |
+          echo "libFuzzer found crash input(s); see the fuzzfails-${{matrix.bin}} artifact"
+          exit 1
