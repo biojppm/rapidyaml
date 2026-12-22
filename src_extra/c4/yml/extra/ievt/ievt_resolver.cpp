@@ -1201,7 +1201,8 @@ auto IevtResolver::push_keymap_() -> keymap_id
     _c4dbgpf("keymap push! depth={}", m_keymaps.m_num_actv);
     keymap_id id = m_keymaps.push(m_anchor_map.m_arr.m_callbacks);
     KnownKeys *kk = &m_keymaps.get(id);
-    kk->reset(m_opts);
+    kk->opts(m_opts);
+    kk->clear();
     kk->m_known_keys.m_small_limit = static_cast<id_type>(m_params.known_keys_linear_threshold);
     return id;
 }

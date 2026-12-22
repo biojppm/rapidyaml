@@ -49,8 +49,10 @@ void TreeResolver::reset_(Tree *t_, ResolveOptions const& opts, ResolveParams co
     m_tree = t_;
     m_opts = opts;
     m_size_limit = m_opts.max_size(m_tree->size());
+    m_anchors.clear();
     m_anchors.m_small_limit = static_cast<id_type>(p.anchor_map_linear_threshold);
-    m_known_keys.reset(m_opts);
+    m_known_keys.clear();
+    m_known_keys.opts(m_opts);
     m_known_keys.m_known_keys.m_small_limit = static_cast<id_type>(p.known_keys_linear_threshold);
     grow_branch_size_mem_();
 }

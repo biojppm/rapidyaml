@@ -126,7 +126,7 @@ void sample_float_precision();      ///< control precision of serialized floats
 /** @defgroup doc_quickstart_emit Emitting
  * @ingroup doc_quickstart
  * @{ */
-void sample_emit_to_container();    ///< emit to memory, eg a string or vector-like container
+void sample_emit_to_container();    ///< emit to memory, eg a string or vector<char>-like container
 void sample_emit_to_stream();       ///< emit to a stream, eg std::ostream
 void sample_emit_to_file();         ///< emit to a FILE*
 void sample_emit_nested_node();     ///< pick a nested node as the root when emitting
@@ -148,6 +148,7 @@ void sample_style_flow_ml_indent(); ///< control indentation of FLOW_ML1 and FLO
  * @{ */
 void sample_anchors_and_aliases();  ///< deal with YAML anchors and aliases
 void sample_anchors_and_aliases_create(); ///< how to create YAML anchors and aliases
+void sample_resolve_options();      ///< how to control to create YAML anchors and aliases
 /** @} */
 /** @defgroup doc_quickstart_tags YAML tags
  * @ingroup doc_quickstart
@@ -277,6 +278,7 @@ int main(int argc, const char* argv[])
     sample_json();
     sample_anchors_and_aliases();
     sample_anchors_and_aliases_create();
+    sample_resolve_options();
     sample_tags();
     sample_tag_directives();
     sample_docs();
@@ -5910,7 +5912,10 @@ So, depending on the number of anchor/alias nodes, this is a
 potentially expensive operation, with a best-case linear complexity
 (from the initial traversal) and a worst-case quadratic complexity (if
 every node has an alias/anchor). This potential cost is the reason for
-requiring an explicit call to @ref c4::yml::Tree::resolve() */
+requiring an explicit call to @ref c4::yml::Tree::resolve()
+
+ryml gives you a high level of control over the merge result. See @ref
+sample_resolve_options() below for more details. */
 void sample_anchors_and_aliases()
 {
     std::string unresolved = ""
@@ -5987,7 +5992,7 @@ void sample_anchors_and_aliases()
 }
 
 /** demonstrates how to use the API to programatically create anchors
- * and aliases */
+ * and aliases, and then resolve the resulting tree. */
 void sample_anchors_and_aliases_create()
 {
     // part 1: anchor/ref
@@ -6011,7 +6016,7 @@ void sample_anchors_and_aliases_create()
               // (because no style was set)
               "nref: '*vanchor'"     "\n"
               "");
-        t.resolve();
+        t.resolve(); // resolve!
         CHECK(ryml::emitrs_yaml<std::string>(t) == ""
               "kanchor: 2"           "\n"
               "vanchor: 3"           "\n"
@@ -6040,7 +6045,7 @@ void sample_anchors_and_aliases_create()
               "notcopy: {test: *orig,<<: *orig}"     "\n"
               "notref: {<<: '*orig'}"                "\n"
               "");
-        t.resolve();
+        t.resolve(); // resolve!
         CHECK(ryml::emitrs_yaml<std::string>(t) == ""
               "orig: {foo: bar,baz: bat}"                                "\n"
               "copy: {foo: bar,baz: bat}"                                "\n"
@@ -6068,13 +6073,191 @@ void sample_anchors_and_aliases_create()
               "orig3: &orig3 {and: more}"                 "\n"
               "copy: {<<: [*orig1,*orig2,*orig3]}"        "\n"
               "");
-        t.resolve();
+        t.resolve(); // resolve!
         CHECK(ryml::emitrs_yaml<std::string>(t) == ""
               "orig1: {foo: bar}"                        "\n"
               "orig2: {baz: bat}"                        "\n"
               "orig3: {and: more}"                       "\n"
               "copy: {foo: bar,baz: bat,and: more}"      "\n");
     }
+}
+
+
+/** ryml gives you powerful settings to control how a tree should be
+resolved, and also allows you to uniqify keys in maps even if there
+are no references at all in those maps. See @ref
+c4::yml::ResolveOptions for the full list of these settings. */
+void sample_resolve_options()
+{
+    // In the examples above, we were using a temporary TreeResolver
+    // object inside the .resolve() calls. But the resolver is an
+    // expensive object, so you can and should reuse it across
+    // multiple calls:
+    ryml::TreeResolver resolver{};
+    // let's define helpers for quick comparison:
+    auto check_resolved_parse = [&](ryml::csubstr yaml,
+                                    ryml::ResolveOptions opts,
+                                    ryml::csubstr resolved){
+        ryml::Tree tree = ryml::parse_in_arena(yaml);
+        tree.resolve(&resolver, opts); // reuse the resolver!
+        auto emit_opts = ryml::EmitOptions{}.force_flow_spc(true);
+        auto actual = ryml::emitrs_yaml<std::string>(tree, emit_opts);
+        CHECK(actual == resolved);
+    };
+    // as a first point, you can control the precedence of elements
+    // in the merge operator `<<: *ref`.
+    //
+    // The default merge behavior is this: when keys clash in a map
+    // with merge elements `<<: *ref`,
+    //   1) original elements always have precedence over merged-in elements
+    //   2) the first instance of a key prevails over subsequent instances
+    //
+    // Here's a first example of a merge:
+    check_resolved_parse(
+        "base: &foo {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n"
+        "map1: {a: a-original, b: b-original, <<: *foo, b: b-origrep}\n"
+        "map2: {a: a-original, <<: *foo, b: b-original, b: b-origrep}\n"
+        "map3: {<<: *foo, a: a-original, b: b-original, b: b-origrep}\n"
+        "",
+        ryml::ResolveOptions{},
+        "base: {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n" // anchor was removed!
+        "map1: {a: a-original, b: b-original, c: c-mergedin}\n" // a- and b-original prevailed
+        "map2: {a: a-original, c: c-mergedin, b: b-original}\n"
+        "map3: {c: c-mergedin, a: a-original, b: b-original}\n"
+        "");
+    // Note that no overrides occur (b-origrep was removed because an
+    // earlier element prevailed), and note how ryml places the
+    // selected in first-seen order.
+    //
+    // The placement rule is this: the selected value for each key is
+    // placed in/moved to the first occurrence of that key in the
+    // destination map. So eg if the key order in the base map had
+    // been a->b->c instead of c->a->b, then the resulting order in
+    // map1,map2,map3 would have been a->b->c with the values same as
+    // above. So in this example c is now always in last place,
+    // because in every case it was seen after a and b:
+    check_resolved_parse(
+        "base: &foo {a: a-mergedin, b: b-mergedin, c: c-mergedin}\n"
+        "map1: {a: a-original, b: b-original, <<: *foo, b: b-origrep}\n"
+        "map2: {a: a-original, <<: *foo, b: b-original, b: b-origrep}\n"
+        "map3: {<<: *foo, a: a-original, b: b-original, b: b-origrep}\n"
+        "",
+        ryml::ResolveOptions{},
+        "base: {a: a-mergedin, b: b-mergedin, c: c-mergedin}\n"
+        "map1: {a: a-original, b: b-original, c: c-mergedin}\n"
+        "map2: {a: a-original, b: b-original, c: c-mergedin}\n"
+        "map3: {a: a-original, b: b-original, c: c-mergedin}\n"
+        "");
+    // ---------------------------------------------------------------
+    // we find the no-override default behavior highly unintuitive and
+    // contrary to what would be expected in most situations. So we
+    // have added ResolveOptions::pick_last() to achieve overrides:
+    check_resolved_parse(
+        "base: &foo {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n" // same as above
+        "map1: {a: a-original, b: b-original, <<: *foo, b: b-origrep}\n"
+        "map2: {a: a-original, <<: *foo, b: b-original, b: b-origrep}\n"
+        "map3: {<<: *foo, a: a-original, b: b-original, b: b-origrep}\n"
+        "",
+        ryml::ResolveOptions{}.pick_last(true),
+        "base: {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n"
+        "map1: {a: a-original, b: b-origrep, c: c-mergedin}\n" // b-origrep prevailed
+        "map2: {a: a-original, c: c-mergedin, b: b-origrep}\n"
+        "map3: {c: c-mergedin, a: a-original, b: b-origrep}\n"
+        "");
+    // and next, we have added a setting to disable the priority of
+    // original elements to achieve fully order-dependent results
+    // regardless of origin. With these two settings, whatever key
+    // element comes latest prevails:
+    check_resolved_parse(
+        "base: &foo {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n" // same as above
+        "map1: {a: a-original, b: b-original, <<: *foo, b: b-origrep}\n"
+        "map2: {a: a-original, <<: *foo, b: b-original, b: b-origrep}\n"
+        "map3: {<<: *foo, a: a-original, b: b-original, b: b-origrep}\n"
+        "",
+        ryml::ResolveOptions{}.pick_last(true).priority_original(false),
+        "base: {c: c-mergedin, a: a-mergedin, b: b-mergedin}\n"
+        "map1: {a: a-mergedin, b: b-origrep, c: c-mergedin}\n" // a-mergedin
+        "map2: {a: a-mergedin, c: c-mergedin, b: b-origrep}\n"
+        "map3: {c: c-mergedin, a: a-original, b: b-origrep}\n" // a-original
+        "");
+    // there is also ResolveOptions::priority_mergedin(). When the
+    // value of these two settings is equal, ie when they are equally
+    // enabled or disabled, none of them has precedence.
+    //
+    // ----------------------------------------------------------------
+    // The resolver may also be used to merge map keys even if they
+    // have no merge elements present. Consider this situation:
+    check_resolved_parse(
+        "base: &foo {a: merged-in}\n"
+        "merge: {<<: *foo, a: original, a: last}\n"
+        "nomerge: {a: first, a: last}\n"
+        "",
+        ryml::ResolveOptions{},
+        "base: {a: merged-in}\n"
+        "merge: {a: original}\n"
+        "nomerge: {a: first, a: last}\n" // no merge was done here!
+        "");
+    // To ensure that any existing repeated keys are merged, you can
+    // opt-in to ResolveOptions::merge_always(), which causes the
+    // resolver to inspect every map in the tree. This is disabled by
+    // default because it is expensive, as the resolver will have to
+    // fill a map with known keys to detect key conflicts and select
+    // keys as per the other settings, which is why by default this is
+    // done only for maps with merge elements:
+    check_resolved_parse( // input same as above
+        "base: &foo {a: merged-in}\n"
+        "merge: {<<: *foo, a: original, a: last}\n"
+        "nomerge: {a: first, a: last}\n"
+        "",
+        ryml::ResolveOptions{}.merge_always(true),
+        "base: {a: merged-in}\n"
+        "merge: {a: original}\n"
+        "nomerge: {a: first}\n" // ok, merged. first prevails
+        "");
+    // and you can mix with .pick_last() to get the sensible behavior:
+    check_resolved_parse( // input same as above
+        "base: &foo {a: merged-in}\n"
+        "merge: {<<: *foo, a: original, a: last}\n"
+        "nomerge: {a: first, a: last}\n"
+        "",
+        ryml::ResolveOptions{}.merge_always(true).pick_last(true),
+        "base: {a: merged-in}\n"
+        "merge: {a: last}\n"
+        "nomerge: {a: last}\n" // merged, last prevails
+        "");
+    //
+    // ----------------------------------------------------------------
+    // Another useful setting is ResolveOptions::clear_anchors(). It
+    // instructs ryml to keep/discard the original anchors in the
+    // resolved tree. Note that original anchors are not copied when
+    // inserting referenced elements, while tags are always copied:
+    check_resolved_parse(
+        "&ak0 !tk0 k0: &av0 !tv0 v0\n"
+        "&ak1 !tk1 k1: &av1 !tv1 v1\n"
+        "&ak2 !tk2 k2: &av2 !tv2 v2\n"
+        "*av0 :\n"
+        "  *av0 : *ak0\n"
+        "  *ak0 : *ak1\n"
+        "  *av2 : *ak2\n"
+        "",
+        ryml::ResolveOptions{}.clear_anchors(false),
+        "&ak0 !tk0 k0: &av0 !tv0 v0\n" // original anchors were kept
+        "&ak1 !tk1 k1: &av1 !tv1 v1\n"
+        "&ak2 !tk2 k2: &av2 !tv2 v2\n"
+        "!tv0 v0:\n"                   // ... but were not duplicated
+        "  !tv0 v0: !tk0 k0\n"
+        "  !tk0 k0: !tk1 k1\n"
+        "  !tv2 v2: !tk2 k2\n"
+        "");
+    //
+    // There are more settings!
+    //
+    //   - ResolveOptions::max_size_multiplier() - keep tree expansion in check
+    //   - ResolveOptions::keep_repeated_keys()
+    //   - ResolveOptions::err_on_repeated_keys()
+    //   - ResolveOptions::accept_multiple_anchors()
+    //   - ResolveOptions::ignore_missing_anchors()
+    //   - ResolveOptions::whole_scope()
 }
 
 
