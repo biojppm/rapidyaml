@@ -139,7 +139,7 @@ public:
      * estimate_capacity_min_size() bytes. Only parses into a
      * @ref Tree use this option; to size the buffer of the integer
      * event handlers, see @ref
-     * extra::ievt::estimate_events_size().
+     * extra::ievt::ievt_estimate_events_size().
      * Enabled by default. */
     ParseOptions& estimate_capacity(bool enabled) noexcept
     {

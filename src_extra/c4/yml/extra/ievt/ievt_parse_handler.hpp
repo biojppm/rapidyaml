@@ -91,7 +91,7 @@ using ParseHandlerIevtResize = ParseHandlerIevt<true>;
  * ParseHandlerIevtNoResize::required_size_events() and @ref
  * ParseHandlerIevtNoResize::required_size_arena() can be used to retrieve to
  * necessary information. To get an estimation of the number of events
- * before parsing, see @ref extra::ievt::estimate_events_size().
+ * before parsing, see @ref extra::ievt::ievt_estimate_events_size().
  *
  * Typical code to parse YAML with this handler will look like this:
  *
@@ -129,7 +129,7 @@ using ParseHandlerIevtResize = ParseHandlerIevt<true>;
  * }
  * ```
  *
- * The result of @ref extra::ievt::estimate_events_size() (click to see more
+ * The result of @ref extra::ievt::ievt_estimate_events_size() (click to see more
  * info) must be an overprediction: it overpredicts for every single
  * case among the many hundreds covered in the unit tests. This is
  * deliberate, and aims at ensuring that a retry parse is not

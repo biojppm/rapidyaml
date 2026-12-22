@@ -424,7 +424,7 @@ struct TestSequenceLevel
             _nfo_logf("level[{}]: parsing source to ints [noresize]:\n{}", level, src_ints_noresize);
             SCOPED_TRACE("noresize");
             buffer_ints_noresize.resize(32);
-            int size_estimated = extra::ievt::estimate_events_size(to_csubstr(src_ints_noresize));
+            int size_estimated = extra::ievt::ievt_estimate_events_size(to_csubstr(src_ints_noresize));
             evt_handler_ints_noresize.m_stack.m_callbacks = get_callbacks();
             evt_handler_ints_noresize.reset(to_substr(src_ints_noresize), to_substr(arena_ints_noresize), buffer_ints_noresize.data(), (I)buffer_ints_noresize.size());
             parser_ints_noresize.parse_in_place_ev(filename, to_substr(src_ints_noresize));
@@ -489,7 +489,7 @@ struct TestSequenceLevel
             _nfo_logf("level[{}]: parsing source to ints [noresize]:\n{}", level, src_ints_noresize);
             SCOPED_TRACE("noresize");
             buffer_ints_noresize_json.resize(32);
-            int size_estimated = extra::ievt::estimate_events_size(to_csubstr(src_ints_noresize_json));
+            int size_estimated = extra::ievt::ievt_estimate_events_size(to_csubstr(src_ints_noresize_json));
             evt_handler_ints_noresize_json.m_stack.m_callbacks = get_callbacks();
             evt_handler_ints_noresize_json.reset(to_substr(src_ints_noresize_json), to_substr(arena_ints_noresize_json), buffer_ints_noresize_json.data(), (I)buffer_ints_noresize_json.size());
             parser_ints_noresize_json.parse_json_in_place_ev(filename, to_substr(src_ints_noresize_json));

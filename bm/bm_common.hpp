@@ -125,7 +125,7 @@ struct IevtDataNoResize : public ryml::extra::ievt::ievtbufs
     }
     void resize(ryml::csubstr src_)
     {
-        resize((size_t)ryml::extra::ievt::estimate_events_size(src_), src_.len);
+        resize((size_t)ryml::extra::ievt::ievt_estimate_events_size(src_), src_.len);
     }
     void resize(size_t evt_sz, size_t arn_sz)
     {
@@ -183,7 +183,7 @@ struct IevtObjectsResize
     ryml::extra::ievt::ievtbufs data;
     void reserve(ryml::csubstr src)
     {
-        handler.reserve_evts(ryml::extra::ievt::estimate_events_size(src));
+        handler.reserve_evts(ryml::extra::ievt::ievt_estimate_events_size(src));
         handler.reserve_arena(src.len);
     }
 };

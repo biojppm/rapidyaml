@@ -18,41 +18,39 @@ namespace yml {
 namespace extra {
 namespace ievt {
 
-RYML_EXPORT evt_size estimate_events_size(csubstr src)
+RYML_EXPORT evt_size ievt_estimate_events_size(csubstr src)
 {
-    evt_size count = 7; // BSTR + BDOC + =VAL + EDOC + ESTR
+    evt_size count = 10; // BSTR + BDOC + BMAP + SCLR + SCLR + EMAP + EDOC + ESTR
     for(size_t i = 0; i < src.len; ++i)
     {
         switch(src.str[i])
         {
-        case ':': // this has strings preceding/following it
-        case ',': // overestimate, assume map
+        // these have (or are likely to have) a string following it
+        case ',': // overestimate, assume map (to cover for cases like {map,without,colons})
         case '%': // assume TAGD->string + TAGV->string
             count += 6;
             break;
-        // these have (or are likely to have) a string following it
+        case ':':
         case '-':
-        case '&':
-        case '*':
-        case '<':
-        case '!':
+        case '\n':
         case '\'':
         case '"':
         case '|':
         case '>':
-        case '\n':
+        case '&':
+        case '*':
+        case '!':
+        case '<':
             count += 3;
             break;
         case '[':
         case ']':
-            count += 4;
+            count += 5;
             break;
         case '{':
         case '}':
-            count += 7;
-            break;
         case '?':
-            count += 5;
+            count += 8;
             break;
         }
     }
@@ -82,10 +80,13 @@ ievtbuf resize(ievtbuf buf, evt_size cap, Callbacks const& cb)
     }
     return buf;
 }
-ievtbuf destroy(ievtbuf buf, Callbacks const& cb)
+ievtbuf destroy(cievtbuf buf, Callbacks const& cb)
 {
     if(buf.ptr)
-        cb.m_free(buf.ptr, static_cast<size_t>(buf.cap) * sizeof(evt_size), cb.m_user_data);
+    {
+        void* ptr = static_cast<void*>(const_cast<evt_bits*>(buf.ptr)); // NOLINT
+        cb.m_free(ptr, static_cast<size_t>(buf.cap) * sizeof(evt_size), cb.m_user_data);
+    }
     return {};
 }
 

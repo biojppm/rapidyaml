@@ -61,7 +61,14 @@ public:
         , m_opts()
     {}
 
-    void reset(ResolveOptions opts_) noexcept { m_opts = opts_; }
+    void opts(ResolveOptions opts_) noexcept { m_opts = opts_; }
+
+    void clear()
+    {
+        m_known_keys.clear();
+        m_unique_keys.clear();
+        m_all_entries = {};
+    }
 
 public:
 

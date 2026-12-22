@@ -298,6 +298,17 @@ void bm_rymlints_estimate(bm::State& st)
     s_bm_case->report(st);
 }
 
+void bm_ryml_estimate(bm::State& st)
+{
+    c4::csubstr src = c4::to_csubstr(s_bm_case->in_place).trimr('\0');
+    for(auto _ : st)
+    {
+        auto sz = c4::yml::estimate_tree_capacity(src);
+        bm::DoNotOptimize(sz);
+    }
+    s_bm_case->report(st);
+}
+
 
 void bm_rymlints_yaml_noresize_inplace(bm::State& st)
 {
@@ -1052,6 +1063,10 @@ BENCHMARK(bm_rymlints_yaml_resize_inplace_nofilter_reserve);
 BENCHMARK(bm_rymlints_yaml_resize_inplace_nofilter);
 BENCHMARK(bm_rymlints_yaml_resize_inplace_reserve);
 BENCHMARK(bm_rymlints_yaml_resize_inplace);
+
+
+
+BENCHMARK(bm_ryml_estimate);
 
 
 BENCHMARK(bm_ryml_json_inplace_reuse_nofilter_reserve);

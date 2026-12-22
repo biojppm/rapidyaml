@@ -50,6 +50,10 @@ public:
 
 public:
 
+    void emit_as(EmitType_e type, cievtbufs evts, int startpos=0)
+    {
+        emit_as(type, evts.evts.ptr, evts.evts.len, startpos, evts.src, evts.arena);
+    }
     void emit_as(EmitType_e type,
                  evt_bits const* evts,
                  evt_size evts_size,
