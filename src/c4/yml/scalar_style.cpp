@@ -7,6 +7,9 @@
 #ifndef C4_YML_ERROR_HPP_
 #include "c4/yml/error.hpp"
 #endif
+#ifndef C4_YML_DETAIL_SWAR_HPP_
+#include "c4/yml/detail/swar.hpp"
+#endif
 
 #include <cstdint>
 #include <cstring>
@@ -15,33 +18,113 @@
 namespace c4 {
 namespace yml {
 
+namespace {
+// whether a byte needs a closer look in scalar_style_query_squo(): LF,
+// and the bytes which may start a character that can only be written
+// as an escape sequence in a double-quoted scalar. These are the C0
+// controls except TAB, DEL, and the lead bytes of the C1 controls
+// (0xC2) and of U+FFFE and U+FFFF (0xEF).
+C4_ALWAYS_INLINE bool squo_needs_check_(uint8_t c) noexcept
+{
+    if C4_LIKELY(static_cast<uint8_t>(c - UINT8_C(0x20)) < UINT8_C(0x5f)) // printable ASCII
+        return false;
+    if(c >= UINT8_C(0x80))
+        return c == UINT8_C(0xc2) || c == UINT8_C(0xef);
+    return c != '\t';
+}
+
+// whether the character starting at scalar[i] can be written in a
+// single-quoted scalar. The bytes after the lead byte of a character
+// are accepted on their own, so the caller may check every byte.
+C4_ALWAYS_INLINE bool squo_char_ok_(csubstr scalar, size_t i) noexcept
+{
+    const uint8_t curr = static_cast<uint8_t>(scalar.str[i]);
+    if C4_LIKELY(!squo_needs_check_(curr))
+        return true;
+    if(curr == '\n')
+    {
+        // see https://www.yaml.info/learn/quote.html#noplain
+        // cannot have whitespace around a newline, as it would be
+        // folded away when parsing
+        if(i > 0 && (scalar.str[i - 1] == ' ' || scalar.str[i - 1] == '\t'))
+            return false;
+        if(i + 1 < scalar.len && (scalar.str[i + 1] == ' ' || scalar.str[i + 1] == '\t'))
+            return false;
+        return true;
+    }
+    if(curr == UINT8_C(0xc2))
+    {
+        // the C1 controls are C2 80..C2 9F; NEL (C2 85) is printable
+        if(i + 1 < scalar.len)
+        {
+            const uint8_t next = static_cast<uint8_t>(scalar.str[i + 1]);
+            return next < UINT8_C(0x80) || next > UINT8_C(0x9f) || next == UINT8_C(0x85);
+        }
+        return true;
+    }
+    if(curr == UINT8_C(0xef))
+    {
+        // U+FFFE and U+FFFF are EF BF BE and EF BF BF
+        return !(i + 2 < scalar.len && scalar.str[i + 1] == '\xbf'
+                 && (scalar.str[i + 2] == '\xbe' || scalar.str[i + 2] == '\xbf'));
+    }
+    // the C0 controls other than TAB and LF, and DEL. A raw CR is a
+    // line break, which parsers normalize away, also inside quotes. It
+    // can only be kept as the escape sequence \r of a double-quoted
+    // scalar.
+    return false;
+}
+} // namespace
+
 bool scalar_style_query_squo(csubstr scalar) noexcept
 {
-    // see https://www.yaml.info/learn/quote.html#noplain
-    // cannot have whitespace around a newline, as it would be
-    // folded away when parsing
-    for(size_t i = 0; i < scalar.len; ++i)
+    size_t i = 0;
+    // shorter scalars are checked faster one byte at a time
+    if(scalar.len >= detail::swar_min_len_)
     {
-        const uint8_t curr = static_cast<uint8_t>(scalar.str[i]);
-        // only '\n' and '\r' are acted on below. Both are <= '\r',
-        // so a single test skips most bytes.
-        if C4_LIKELY(curr > '\r')
-            continue;
-        if(curr == '\n')
+        while(i + detail::swar_size_ <= scalar.len)
         {
-            if(i > 0 && (scalar.str[i - 1] == ' ' || scalar.str[i - 1] == '\t'))
-                return false;
-            if(i + 1 < scalar.len && (scalar.str[i + 1] == ' ' || scalar.str[i + 1] == '\t'))
-                return false;
-        }
-        else if(curr == '\r')
-        {
-            // a raw CR is a line break, which parsers normalize away,
-            // also inside quotes. It can only be kept as the escape
-            // sequence \r of a double-quoted scalar.
-            return false;
+            // skip a whole word when none of its bytes needs a closer look
+            const detail::swar_word mask = detail::swar_squo_mask_(scalar.str + i);
+            if C4_LIKELY(!mask)
+            {
+                i += detail::swar_size_;
+                continue;
+            }
+            const size_t end = i + detail::swar_size_;
+            const bool single = detail::swar_single_bit_(mask);
+            i += detail::swar_first_nzbyte_(mask);
+            // the characters U+00A0..U+00BF (C2 A0..C2 BF), such as NBSP
+            // and the copyright sign, are flagged by their lead byte but
+            // always accepted: skip a run of them, also past this word.
+            // The outer test is only for speed: most flagged bytes are not C2.
+            if C4_UNLIKELY(scalar.str[i] == '\xc2')
+            {
+                while(i + 1u < scalar.len && scalar.str[i] == '\xc2'
+                      && static_cast<uint8_t>(static_cast<uint8_t>(scalar.str[i + 1u]) - UINT8_C(0xa0)) < UINT8_C(0x20))
+                    i += 2u;
+            }
+            if(single)
+            {
+                // no other byte of this word needs a closer look. i is
+                // already past the word when a run skipped above ends
+                // beyond it.
+                if(i < end)
+                {
+                    if(!squo_char_ok_(scalar, i))
+                        return false;
+                    i = end;
+                }
+                continue;
+            }
+            for( ; i < end; ++i)
+                if(!squo_char_ok_(scalar, i))
+                    return false;
         }
     }
+    for( ; i < scalar.len; ++i)
+        if(!squo_char_ok_(scalar, i))
+            return false;
     return true;
 }
 

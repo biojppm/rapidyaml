@@ -12,6 +12,9 @@
 #ifndef C4_YML_PARSE_HANDLER_TREE_HPP_
 #include "c4/yml/parse_handler_tree.hpp"
 #endif
+#ifndef C4_YML_DETAIL_SWAR_HPP_
+#include "c4/yml/detail/swar.hpp"
+#endif
 
 
 //-----------------------------------------------------------------------------
@@ -316,83 +319,35 @@ Tree parse_json_in_arena(                  csubstr json                         
 
 //-----------------------------------------------------------------------------
 
-namespace {
-// estimate_tree_capacity() reads the source one machine word at a
-// time, and tests all the bytes of a word at once. These helpers do
-// that. A "mark" is a word that has 0x80 in each byte that passed a
-// test, and 0 in each other byte. Nothing here depends on the byte
-// order, because each byte of a word is tested apart from the others,
-// and the marks are added up without regard to their position.
-
-#if C4_WORDSIZE == 8
-using est_word_type = uint64_t;
-#else
-using est_word_type = uint32_t;
-#endif
-static_assert(sizeof(est_word_type) == C4_WORDSIZE, "the loop steps by C4_WORDSIZE");
-
-/** a word with the byte b in each of its bytes */
-C4_ALWAYS_INLINE est_word_type est_bcast_(uint8_t b) noexcept
-{
-    return (~static_cast<est_word_type>(0) / static_cast<est_word_type>(0xff)) * b; // 0x0101...01 * b
-}
-
-/** mark the bytes of w that are equal to c. Any w and any c.
- *
- * How: x = w ^ bcast(c) has a zero byte where w has c. In each byte,
- * (x & 0x7f) + 0x7f sets the high bit if one of the low 7 bits is
- * set, and it cannot carry into the next byte. OR-ing x also sets the
- * high bit when the high bit of x is set. So the high bit is clear
- * only for a zero byte of x. OR-ing 0x7f and inverting keeps only
- * that high bit. */
-C4_ALWAYS_INLINE est_word_type mark_bytes_eq_(est_word_type w, char c) noexcept
-{
-    const est_word_type lo7 = est_bcast_(0x7f);
-    const est_word_type x = w ^ est_bcast_(static_cast<uint8_t>(c));
-    return ~(((x & lo7) + lo7) | x | lo7);
-}
-
-/** add up the bytes of w, as numbers from 0 to 255. The sum is at
- * most 8*255, so it fits in the 16-bit lane that the multiply fills */
-C4_ALWAYS_INLINE id_type sum_bytes_(est_word_type w) noexcept
-{
-    const est_word_type lo8 = (~static_cast<est_word_type>(0) / static_cast<est_word_type>(0xffff)) * 0xffu; // 0x00ff00ff...
-    const est_word_type pairs = (w & lo8) + ((w >> 8u) & lo8); // 16-bit lanes, each <= 510
-    // the multiply adds all the 16-bit lanes into the top lane
-    const est_word_type lanes = ~static_cast<est_word_type>(0) / static_cast<est_word_type>(0xffff); // 0x00010001...
-    return static_cast<id_type>((pairs * lanes) >> ((8u * sizeof(est_word_type)) - 16u));
-}
-} // namespace
-
 RYML_EXPORT id_type estimate_tree_capacity(csubstr src)
 {
     id_type num_nodes = 1; // root
     size_t i = 0;
-    // Each step loads two words: the word at i, and the word at i+1,
-    // to see the byte that follows each dash. Each byte adds at most 1
-    // to its byte of acc, so acc is added up every 255 words, before a
-    // byte can overflow.
-    while(i + C4_WORDSIZE < src.len)
+    // This reads the source one machine word at a time, and marks the
+    // bytes that count in all the bytes of a word at once (see
+    // c4/yml/detail/swar.hpp). Each step loads two words: the word at
+    // i, and the word at i+1, to see the byte that follows each
+    // dash. Each byte adds at most 1 to its byte of acc, so acc is
+    // added up every 255 words, before a byte can overflow.
+    while(i + detail::swar_size_ < src.len)
     {
-        const size_t words = (src.len - i - 1) / C4_WORDSIZE;
-        const size_t e = i + (C4_WORDSIZE * (words < 255u ? words : 255u));
-        est_word_type acc = 0;
-        for( ; i < e; i += C4_WORDSIZE)
+        const size_t words = (src.len - i - 1) / detail::swar_size_;
+        const size_t e = i + (detail::swar_size_ * (words < 255u ? words : 255u));
+        detail::swar_word acc = 0;
+        for( ; i < e; i += detail::swar_size_)
         {
-            est_word_type w;
-            est_word_type next;
-            memcpy(&w, src.str + i, C4_WORDSIZE);
-            memcpy(&next, src.str + i + 1, C4_WORDSIZE);
+            const detail::swar_word w = detail::swar_load_(src.str + i);
+            const detail::swar_word next = detail::swar_load_(src.str + i + 1);
             // '{' or '[': '[' | 0x20 == '{'
-            const est_word_type node = mark_bytes_eq_(w, '\n')
-                | mark_bytes_eq_(w, ',')
-                | mark_bytes_eq_(w | est_bcast_(0x20), '{');
+            const detail::swar_word node = detail::swar_eq_marks_(w, '\n')
+                | detail::swar_eq_marks_(w, ',')
+                | detail::swar_eq_marks_(w | (detail::swar_ones_ * 0x20u), '{');
             // "- " or a dash at the end of a line
-            const est_word_type entry = mark_bytes_eq_(w, '-')
-                & (mark_bytes_eq_(next, ' ') | mark_bytes_eq_(next, '\n'));
+            const detail::swar_word entry = detail::swar_eq_marks_(w, '-')
+                & (detail::swar_eq_marks_(next, ' ') | detail::swar_eq_marks_(next, '\n'));
             acc += (node | entry) >> 7u;
         }
-        num_nodes += sum_bytes_(acc);
+        num_nodes += static_cast<id_type>(detail::swar_sum_bytes_(acc));
     }
     for( ; i < src.len; ++i)
     {
