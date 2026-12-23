@@ -506,6 +506,34 @@ TEST(emit_nested, container_key_2)
     }
 }
 
+TEST(emit_nested, alias_key)
+{
+    // the name of an anchor may start with '*', or be '<<'
+    for(const char *yaml : {"&a key: *a\n", "*a : v\n", "*a : &b !t v\n", "*a :\n  - b\n", "*a : *b\n",
+                            "**a : v\n", "*<< : v\n", "*a : **b\n", "*a : *<<\n"})
+    {
+        RYML_TRACE_FMT("yaml={}", to_csubstr(yaml));
+        TreeAndInts ti(to_csubstr(yaml));
+        test_emit_yaml_(ti, yaml);
+        ASSERT_TRUE(ti.ints.evts.ptr[3] & xievt::KEY_);
+        test_emit_yaml_(ti.tree.rootref().first_child(), ti.ints, 3, with_key, yaml);
+    }
+}
+
+TEST(emit, alias_special_names)
+{
+    for(const char *yaml : {"- &a wrong\n- &*a right\n- **a\n",
+                            "- &<< a\n- *<<\n",
+                            "a: &*a b\nc: **a\n",
+                            "[&*a a,**a,&<< b,*<<]",
+                            "{x: &*a a,y: &<< b,**a : *<<,*<< : **a}"})
+    {
+        RYML_TRACE_FMT("yaml={}", to_csubstr(yaml));
+        TreeAndInts ti(to_csubstr(yaml));
+        test_emit_yaml_(ti, yaml);
+    }
+}
+
 
 //-----------------------------------------------------------------------------
 

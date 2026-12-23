@@ -196,12 +196,8 @@ private:
     }
     void write_ref_(csubstr ref)
     {
-        if(ref != "<<")
-        {
-            if(!ref.begins_with('*'))
-                write_('*');
-            write_(ref);
-        }
+        write_('*'); // the events have the name without the leading '*'
+        write_(ref);
     }
 
     C4_ALWAYS_INLINE csubstr getstr_(evt_size id) noexcept
