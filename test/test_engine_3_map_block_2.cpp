@@ -632,6 +632,73 @@ ENGINE_TEST_ERRLOC(ContainerKey3Block4_C2SP_0_scalar_dquo,
                     "\"multiline\n"
                     " scalar\": 42\n"
                     "")
+
+ENGINE_TEST_ERRLOC(MultilineImplicitKeySeqSquo, Location(2,7),
+                   "- 'a\n"
+                   "  b': 1\n")
+ENGINE_TEST_ERRLOC(MultilineImplicitKeySeqDquo, Location(2,7),
+                   "- \"c\n"
+                   "  d\": 1\n")
+ENGINE_TEST_ERRLOC(MultilineImplicitKeyRootSquo, Location(2,5),
+                   "'a\n"
+                   "b': 1\n")
+ENGINE_TEST_ERRLOC(MultilineImplicitKeyRootDquo, Location(2,5),
+                   "\"c\n"
+                   "d\": 1\n")
+
+TEST(MultilineImplicitKeyExistingDestinations, rejects_squoted_and_dquoted_keys)
+{
+    for(bool unknown_child : {false, true})
+    {
+        for(const char *yaml : {"'a\nb': 1\n", "\"c\nd\": 1\n"})
+        {
+            SCOPED_TRACE(yaml);
+            Tree tree;
+            tree.rootref().set_map();
+            id_type parse_root = tree.root_id();
+            if(unknown_child)
+            {
+                NodeRef child = tree.rootref().append_child();
+                child.set_key("slot");
+                parse_root = child.id();
+            }
+            std::string yaml_str(yaml);
+            std::vector<char> src(yaml_str.begin(), yaml_str.end());
+            ExpectError::check_error_parse(&tree, [&]{
+                ParseHandlerTree handler(&tree, parse_root);
+                ParseEngine<ParseHandlerTree> parser(&handler);
+                parser.parse_in_place_ev(to_csubstr("multiline quoted implicit key"), to_substr(src));
+            }, Location(2,5));
+        }
+    }
+}
+
+TEST(MultilineQuotedScalars, values_explicit_keys_and_flow_keys_remain_valid)
+{
+    Tree tree;
+    std::string yaml =
+        "values:\n"
+        "  - 'line\n"
+        "    break'\n"
+        "  - \"other\n"
+        "    value\"\n"
+        "explicit:\n"
+        "  ? 'key\n"
+        "    part'\n"
+        "  : value\n"
+        "flow: {'flow\n"
+        "       key': value}\n";
+    std::vector<char> src(yaml.begin(), yaml.end());
+    ParseHandlerTree handler(&tree, tree.root_id());
+    ParseEngine<ParseHandlerTree> parser(&handler);
+    parser.parse_in_place_ev(to_csubstr("multiline quoted scalar valid cases"), to_substr(src));
+
+    EXPECT_EQ(tree["values"][0].val(), "line break");
+    EXPECT_EQ(tree["values"][1].val(), "other value");
+    EXPECT_EQ(tree["explicit"]["key part"].val(), "value");
+    EXPECT_EQ(tree["flow"]["flow key"].val(), "value");
+}
+
 ENGINE_TEST_ERRLOC_(ContainerKey3Block4_C2SP_0, HAS_CONTAINER_KEYS,
                     Location(2,4),
                     "[23\n"

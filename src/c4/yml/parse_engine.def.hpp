@@ -6399,6 +6399,8 @@ seqblck_start:
             }
             else
             {
+                if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                    _c4err("multiline key");
                 _c4dbgp("seqblck[RVAL]: start mapblck, set scalar as key");
                 _handle_block_check_leading_tabs(startmark);
                 _c4addrem_flags(RNXT, RVAL);
@@ -6427,6 +6429,8 @@ seqblck_start:
             }
             else
             {
+                if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                    _c4err("multiline key");
                 _c4dbgp("seqblck[RVAL]: start mapblck, set scalar as key");
                 _c4addrem_flags(RNXT, RVAL);
                 _handle_block_check_leading_tabs(startmark);
@@ -8695,6 +8699,8 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
                 }
                 else
                 {
+                    if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                        _c4err("multiline key");
                     _c4dbgp("usty[RMAP]: start new block map, set scalar as key");
                     _c4add_flags(RNXT);
                     _handle_annotations_before_start_mapblck(startline);
@@ -8717,6 +8723,8 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
                 }
                 else
                 {
+                    if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                        _c4err("multiline key");
                     _c4dbgp("usty[RMAP]: start new block map, set double-quoted scalar as key");
                     _c4add_flags(RNXT);
                     _handle_annotations_before_start_mapblck(startline);
@@ -8887,6 +8895,8 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
                 }
                 else
                 {
+                    if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                        _c4err("multiline key");
                     _c4dbgp("usty[UNK]: start new block map, set scalar as key");
                     _c4add_flags(RNXT);
                     _handle_annotations_before_start_mapblck(startline);
@@ -8913,6 +8923,8 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
                 }
                 else
                 {
+                    if C4_UNLIKELY(m_evt_handler->m_curr->pos.line > startline)
+                        _c4err("multiline key");
                     _c4dbgp("usty[UNK]: start new block map, set double-quoted scalar as key");
                     _c4add_flags(RNXT);
                     _handle_annotations_before_start_mapblck(startline);
