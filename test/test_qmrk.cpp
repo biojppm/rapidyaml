@@ -1,5 +1,7 @@
-#include "./test_lib/test_helpers_tree.hpp"
+#include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
+#include "c4/yml/std/string.hpp"
+#include "c4/yml/emit.hpp"
 #include "c4/yml/parse.hpp"
 #endif
 
@@ -138,6 +140,71 @@ TEST(qmrk, test_suite_FRK4)
         ASSERT_TRUE(t.rootref().has_child(csubstr{}));
         EXPECT_EQ(t[csubstr{}].val(), csubstr("bar"));
     });
+}
+
+
+//-----------------------------------------------------------------------------
+
+namespace {
+
+namespace xievt = extra::ievt;
+
+// check that parsing the yaml gives a map with this key, which both
+// emitters write back in the same way, also when they start at the key
+void test_explicit_key_roundtrip(std::string const& yaml, csubstr key)
+{
+    TreeAndInts ti(to_csubstr(yaml));
+    ConstNodeRef child = ti.tree.rootref().last_child();
+    ASSERT_TRUE(child.readable());
+    EXPECT_EQ(child.key(), key);
+    test_emit_yaml_(ti, yaml);
+    ASSERT_EQ(ti.tree.rootref().num_children(), 1u);
+    const EmitOptions opts = EmitOptions{}.emit_nonroot_key(true);
+    test_emit_yaml_tree_(child, yaml, opts);
+    xievt::evt_size keypos = 0;
+    while(!(ti.ints.evts.ptr[keypos] & xievt::KEY_))
+    {
+        keypos = xievt::nextpos(ti.ints.evts.ptr, keypos);
+        ASSERT_LT(keypos, ti.ints.evts.len);
+    }
+    test_emit_yaml_ints_(ti.ints, keypos, yaml, opts);
+}
+#define test_explicit_key_roundtrip_(...) SCOPED_CALL(test_explicit_key_roundtrip, (__VA_ARGS__))
+
+} // namespace
+
+
+TEST(qmrk, emit_before_anchor_and_tag)
+{
+    for(const char *props : {"", "&a ", "!t ", "&a !t "})
+    {
+        for(const char *scalar : {"|\n  key\n", ">\n  key\n", "|-\n  key\n"})
+        {
+            const csubstr key = csubstr("key\n").first(to_csubstr(scalar).begins_with("|-") ? 3 : 4);
+            for(const char *val : {" v\n", " &b !u v\n", "\n  a: b\n", " &b !u\n  - a\n", " {a: b}\n"})
+            {
+                const std::string yaml = std::string("? ") + props + scalar + ":" + val;
+                RYML_TRACE_FMT("yaml=[[[\n{}]]]", to_csubstr(yaml));
+                TreeAndInts ti(to_csubstr(yaml));
+                EXPECT_EQ(ti.tree.rootref().first_child().key(), key);
+                test_emit_yaml_(ti, yaml);
+                // also when nested
+                std::string nested = "- - ";
+                for(char c : yaml)
+                {
+                    nested += c;
+                    if(c == '\n')
+                        nested += "    ";
+                }
+                nested.resize(nested.size() - 4);
+                TreeAndInts tin(to_csubstr(nested));
+                EXPECT_EQ(tin.tree[0][0].first_child().key(), key);
+                test_emit_yaml_(tin, nested);
+            }
+        }
+        for(const char *scalar : {"|\n  key\n", ">\n  key\n"})
+            test_explicit_key_roundtrip_(std::string("? ") + props + scalar + ": v\n", "key\n");
+    }
 }
 
 } // namespace yml
