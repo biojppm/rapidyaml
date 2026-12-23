@@ -252,23 +252,27 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
     if(evt & (ievt::SCLR|ievt::ALIA))
     {
         csubstr key = getstr_(keypos);
-        evt_bits keystyle = (evt & detail::styles_ievt_sclr);
-        if(!keystyle)
-            keystyle = detail::scalar_style_choose_block_ievt(key);
-        if(keystyle & (ievt::FOLD|ievt::LITL))
+        const bool qmrk = evt & (ievt::FOLD|ievt::LITL);
+        if(qmrk)
         {
             write_('?');
             pend_space_();
-            pos = write_tag_or_anchor(pos, keypos);
-            write_pws_and_pend_(PWS_NEWL_);
-            blck_write_scalar_(key, keystyle);
+        }
+        pos = write_tag_or_anchor(pos, keypos);
+        if(evt & ievt::SCLR)
+        {
+            if(!(evt & detail::styles_ievt_sclr))
+                evt |= detail::scalar_style_choose_block_ievt(key);
+            write_pws_and_pend_(PWS_NONE_);
+            blck_write_scalar_(key, evt);
         }
         else
         {
-            pos = write_tag_or_anchor(pos, keypos);
-            write_pws_and_pend_(PWS_NONE_);
-            blck_write_scalar_(key, keystyle);
+            write_pws_and_pend_(PWS_SPACE_); // pend the space after the alias
+            write_ref_(key);
         }
+        if(qmrk)
+            pend_newl_();
         write_pws_and_pend_(PWS_SPACE_);
         write_(':');
         ++m_ilevel;
@@ -386,8 +390,8 @@ evt_size IevtEmitter<Writer>::visit_doc_val_(evt_size pos)
     }
     else
     {
-        write_('*');
-        write_(val);
+        write_pws_and_pend_(PWS_NONE_);
+        write_ref_(val);
     }
     return pos;
 }
