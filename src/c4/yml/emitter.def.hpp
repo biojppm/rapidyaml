@@ -552,6 +552,10 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     if(!(ty.m_bits & (KEY_STYLE|KEYREF)))
         ty.m_bits |= (scalar_style_choose_block(key).m_bits & KEY_STYLE);
     write_pws_and_pend_(PWS_NONE_);
+    // the '?' must come before the anchor and the tag of the key
+    const bool use_qmrk = !(ty.m_bits & KEYREF) && (ty.m_bits & detail::styles_block_key_);
+    if(use_qmrk)
+        write_("? ");
     if(ty.m_bits & KEYANCH)
     {
         write_pws_and_pend_(PWS_SPACE_);
@@ -571,18 +575,10 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     else
     {
         write_pws_and_pend_(PWS_NONE_);
-        const type_bits use_qmrk = ty.m_bits & detail::styles_block_key_;
-        if(!use_qmrk)
-        {
-            blck_write_scalar_(key, ty.m_bits & KEY_STYLE);
-        }
-        else
-        {
-            write_("? ");
-            blck_write_scalar_(key, ty.m_bits & KEY_STYLE);
-            pend_newl_();
-        }
+        blck_write_scalar_(key, ty.m_bits & KEY_STYLE);
     }
+    if(use_qmrk)
+        pend_newl_();
     write_pws_and_pend_(PWS_SPACE_); // pend the space after the colon
     write_(':');
     if(ty.m_bits & VALANCH)
