@@ -12,7 +12,8 @@
 - [PR#672](https://github.com/biojppm/rapidyaml/pull/672) Parser: block scalar: fix empty scalar swallowing the next document marker, by @Wleeaf
 - [PR#673](https://github.com/biojppm/rapidyaml/pull/673) Parser: block scalar: accept empty scalar with explicit indentation indicator, by @Wleeaf
 - [PR#674](https://github.com/biojppm/rapidyaml/pull/674) Parser: block scalar: Reject text after the header indicators, by @Wleeaf
-- [PR#676](https://github.com/biojppm/rapidyaml/pull/676) Tree: touch only used nodes, by @calpeyser. **~10% parse time improv on benchhmarks, kudos!**.
+- [PR#676](https://github.com/biojppm/rapidyaml/pull/676) Tree: touch only used nodes, by @calpeyser. **~10% parse time improv on benchmarks, kudos!**.
+- [PR#677](https://github.com/biojppm/rapidyaml/pull/677) Tree: add auto reserve of the tree from a source estimate, by @calpeyser. **~15% parse time improv on benchmarks, kudos!**.
 - [PR#682](https://github.com/biojppm/rapidyaml/pull/682): Parser: ensure error on excess tags/anchors. Fixes [#680](https://github.com/biojppm/rapidyaml/issues/680).
 - [PR#683](https://github.com/biojppm/rapidyaml/pull/683): Parser: ensure error on unterminated seq+map `[:`
 - [PR#686](https://github.com/biojppm/rapidyaml/pull/686): Parser: fix parse of container keys in block mode, eg `- ? []:`
@@ -47,15 +48,43 @@
 - [PR#716](https://github.com/biojppm/rapidyaml/pull/716): resolve + ievt emit: follow-up fixes.
 - [PR#717](https://github.com/biojppm/rapidyaml/pull/717): resolve + ievt emit: follow-up fixes.
 - [PR#718](https://github.com/biojppm/rapidyaml/pull/718): parser: ensure error on tokens trailing flow container docs (fixes [#696](https://github.com/biojppm/rapidyaml/issues/696)).
+- [PR#720](https://github.com/biojppm/rapidyaml/pull/720): doc: describe the settings needed for full test-suite conformance, by @lyn1dev.
+- Fuzz fixes: address problems previously hidden by asserts using the error callback, now exposed by fuzzing with `RYML_ABORT_ON_ASSERT` (thanks to @Haind03 for flagging this situation in [#680](https://github.com/biojppm/rapidyaml/issues/680)):
+  - [PR#719](https://github.com/biojppm/rapidyaml/pull/719): mostly parser (container keys, BOMs, anchors, tags), ievt resolve
+  - [PR#724](https://github.com/biojppm/rapidyaml/pull/724): mostly parser (container keys, BOMs), ievt emit, resolve (ievt and tree)
+  - [PR#730](https://github.com/biojppm/rapidyaml/pull/730): mostly parser (container keys, BOMs), resolve (ievt and tree)
+  - [PR#734](https://github.com/biojppm/rapidyaml/pull/734): mostly ievt resolve
+- Test and CI improvements: [PR#721](https://github.com/biojppm/rapidyaml/pull/721), [PR#723](https://github.com/biojppm/rapidyaml/pull/723), [PR#731](https://github.com/biojppm/rapidyaml/pull/731), [PR#733](https://github.com/biojppm/rapidyaml/pull/733)
+- [PR#729](https://github.com/biojppm/rapidyaml/pull/729): parser (fixes [#728](https://github.com/biojppm/rapidyaml/issues/728)):
+   - ensure plain scalars cannot start with any of @]} (or backtick)
+   - ensures `%YAML` versions have non-empty major/minor
+- [PR#732](https://github.com/biojppm/rapidyaml/pull/732): emit fix: escape all C0 control characters in JSON, by @czrocklee. **~20% emit time improv on emit benchmarks, kudos!**.
+- [PR#735](https://github.com/biojppm/rapidyaml/pull/735): emit fix: double-quote scalars containing a carriage return, by @czrocklee.
+- [PR#736](https://github.com/biojppm/rapidyaml/pull/736): emit improv: find ':' and '#' in long plain scalars with memchr(), by @czrocklee. **~10-20% emit time improv on emit benchmarks, kudos!**.
+- [PR#738](https://github.com/biojppm/rapidyaml/pull/738): ievt parse: improve resize-buffer performance by writing only the sentinel value and avoiding unnecessary page faults from a full memset. Follow-up to #676 .
+- [PR#741](https://github.com/biojppm/rapidyaml/pull/741): parser: fix parsing of comments before comma on next line in flow mode (fixes [#739](https://github.com/biojppm/rapidyaml/issues/739)).
+- [PR#742](https://github.com/biojppm/rapidyaml/pull/742): internal: do not use std::forward multiple times for callables (fixes [#725](https://github.com/biojppm/rapidyaml/issues/725)).
+- [PR#743](https://github.com/biojppm/rapidyaml/pull/743): fix clang-tidy warnings.
+- [PR#744](https://github.com/biojppm/rapidyaml/pull/744): ievt: cleanup names, files.
+- [PR#746](https://github.com/biojppm/rapidyaml/pull/746): ci: fail fuzz job when libFuzzer records crash inputs; gate test_install on job failures, by @0xcindersec (fixes [#745](https://github.com/biojppm/rapidyaml/issues/745)) .
+- [PR#747](https://github.com/biojppm/rapidyaml/pull/744): tools: add ievt resolve/emit to ryml-parse-emit. ensure resolvers can be reused by clearing keymaps.
+- [PR#748](https://github.com/biojppm/rapidyaml/pull/748): emit fix: folded block scalar indentation around indented lines, by @sevenv1.
+- [PR#749](https://github.com/biojppm/rapidyaml/pull/749): emit fix: quote plain scalars starting with '-', ':' or '?' before a newline, by @sevenv1.
+- [PR#727](https://github.com/biojppm/rapidyaml/pull/727): docs: clarify parse_in_place buffer mutation - #727#727, by @NginxL (fixes [#346](https://github.com/biojppm/rapidyaml/issues/346)).
 
 
 ### Thanks
 
+- @calpeyser
+- @czrocklee
 - @AlexandrKhromov2005
 - @chrisburr
 - @musicinmybrain
 - @fhgffy
 - @sjh9714
 - @Wleeaf
-- @calpeyser
 - @TellowKrinkle
+- @NginxL
+- @lyn1dev
+- @0xcindersec
+- @sevenv1

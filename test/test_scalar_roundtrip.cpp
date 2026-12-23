@@ -15,15 +15,13 @@
 
 RYML_DEFINE_TEST_MAIN()
 
+C4_SUPPRESS_WARNING_PUSH
+C4_SUPPRESS_WARNING_MSVC(4996) // deprecated
 C4_SUPPRESS_WARNING_GCC_CLANG("-Wold-style-cast")
+C4_SUPPRESS_WARNING_GCC_CLANG("-Wdeprecated-declarations")
 #if defined(__clang__) && (__clang_major__ >= 13)
 C4_SUPPRESS_WARNING_CLANG("-Wreserved-identifier")
 #endif
-
-C4_SUPPRESS_WARNING_GCC_CLANG_PUSH
-C4_SUPPRESS_WARNING_MSVC_PUSH
-C4_SUPPRESS_WARNING_GCC_CLANG("-Wdeprecated-declarations")
-C4_SUPPRESS_WARNING_MSVC(4996) // deprecated
 // NOLINTBEGIN(*-signed-bitwise)
 
 namespace c4 {
@@ -33,6 +31,7 @@ namespace {
 struct scalar_style_spec
 {
     csubstr scalar;
+    NodeType style_initial;
     NodeType style_flow;
     NodeType style_block;
     NodeType style_json;
@@ -46,12 +45,17 @@ const csubstr zerolen("", size_t(0));
 const NodeType P = SCALAR_PLAIN;
 const NodeType S = SCALAR_SQUO;
 const NodeType D = SCALAR_DQUO;
+const NodeType L = SCALAR_LITERAL;
+const NodeType F = SCALAR_FOLDED;
 int elmcount = 0;
 int entrycount = 0;
 const scalar_style_spec scalars[] = {
-    #define _(s, flow, block, json) scalar_style_spec{csubstr(s), flow, block, json, elmcount++, __LINE__, entrycount++}
-    #define __(s, flow, block, json) scalar_style_spec{csubstr(s), flow, block, json, elmcount++, __LINE__, (entrycount = 0, entrycount++)}
-    #define ___(s, flow, block, json) scalar_style_spec{s, flow, block, json, elmcount++, __LINE__, entrycount++}
+    #define _i(s, init, flow, block, json) scalar_style_spec{csubstr(s), init, flow, block, json, elmcount++, __LINE__, entrycount++}
+    #define __i(s, init, flow, block, json) scalar_style_spec{csubstr(s), init, flow, block, json, elmcount++, __LINE__, (entrycount = 0, entrycount++)}
+    #define ___i(s, init, flow, block, json) scalar_style_spec{s, init, flow, block, json, elmcount++, __LINE__, entrycount++}
+    #define _(s, flow, block, json) _i(s, NOTYPE, flow, block, json)
+    #define __(s, flow, block, json) __i(s, NOTYPE, flow, block, json)
+    #define ___(s, flow, block, json) ___i(s, NOTYPE, flow, block, json)
     // special
     ___(mknullstr(), P, P, D),
     ___(zerolen, S, S, D),
@@ -171,6 +175,56 @@ const scalar_style_spec scalars[] = {
     /*                          */__("but?\nvalidplain",    P, P, D), _("also\n?validplain", P, P, D),
     __("# invalidplain", S, S, D), _("but# validplain",     P, P, D), _("while #invalidplain", S, S, D),
     /*                          */__("but#\nvalidplain",    P, P, D), _("while\n#invalidplain", S, S, D),
+    //
+    // fixed styles (set initially) -----------------------------------------------------------
+    //
+    // from scalar_folded:
+    __i("a\n b\nc\n d", F, D, F, D)   , _i("a\n b\nc\n d", L, D, L, D),
+    __i("a\n b\nc\n d\n", F, D, F, D) , _i("a\n b\nc\n d\n", L, D, L, D),
+    __i("a\n b\n\nc\n d", F, D, F, D) , _i("a\n b\n\nc\n d", L, D, L, D),
+    __i("a\n\tb\nc\n\td", F, D, F, D) , _i("a\n\tb\nc\n\td", L, D, L, D),
+    __i("a\n b\n\tb\n c", F, D, F, D) , _i("a\n b\n\tb\n c", L, D, L, D),
+    __i(" a\n\n b", F, D, F, D)       , _i(" a\n\n b", L, D, L, D),
+    __i(" a\n\n b\n", F, D, F, D)     , _i(" a\n\n b\n", L, D, L, D),
+    __i(" b\n\n\na", F, S, F, D)      , _i(" b\n\n\na", L, S, L, D),
+    __i(" b\n\n\na\n", F, S, F, D)    , _i(" b\n\n\na\n", L, S, L, D),
+    __i("\n b\na\n b", F, D, F, D)    , _i("\n b\na\n b", L, D, L, D),
+    __i("\n\n\tb\n b", F, D, F, D)    , _i("\n\n\tb\n b", L, D, L, D),
+    __i("a\n \nb", F, D, F, D)        , _i("a\n \nb", L, D, L, D),
+    __i("a\n b\n\n c\n\n", F, D, F, D), _i("a\n b\n\n c\n\n", L, D, L, D),
+    __i("\n\nliteral\n \n\ntext\n", F, D, F, D), _i("\n\nliteral\n \n\ntext\n", L, D, L, D),
+    __i("\n\n# child1\n", F, S, F, D) , _i("\n\n# child1\n", F, S, F, D),
+    __i("Sammy Sosa completed another fine season with great stats.\n"
+        "63 Home Runs 0.288 Batting Average\n"
+        "What a year!\n", F, S, F, D),
+    __i("Sammy Sosa completed another fine season with great stats.\n"
+        "  63 Home Runs\n"
+        "  0.288 Batting Average\n"
+        "What a year!\n", F, D, F, D),
+    __i("Sammy Sosa completed another fine season with great stats.\n"
+        "\n"
+        "  63 Home Runs\n"
+        "  0.288 Batting Average\n"
+        "\n"
+        "What a year!\n", F, D, F, D),
+    __i("Sammy Sosa completed another fine season with great stats.\n"
+        "\n"
+        "\n"
+        "  63 Home Runs\n"
+        "  0.288 Batting Average\n"
+        "\n"
+        "\n"
+        "What a year!\n", F, D, F, D),
+    __i("Sammy Sosa completed another fine season with great stats.\n"
+        "\n"
+        "\n"
+        "\n"
+        "  63 Home Runs\n"
+        "  0.288 Batting Average\n"
+        "\n"
+        "\n"
+        "\n"
+        "What a year!\n", F, D, F, D),
 };
 std::string namefor(scalar_style_spec const& param)
 {
@@ -327,12 +381,14 @@ ievt::evt_bits to_ievt(NodeType ty)
         return ievt::DQUO;
     else if(ty == S || (ty & (KEY_SQUO|VAL_SQUO)))
         return ievt::SQUO;
+    else if(ty == L || (ty & (KEY_LITERAL|VAL_LITERAL)))
+        return ievt::LITL;
+    else if(ty == F || (ty & (KEY_FOLDED|VAL_FOLDED)))
+        return ievt::FOLD;
     RYML_ERR_BASIC_("unknown type");
 }
 
-#ifndef SCOPED_CALL
-#define SCOPED_CALL(fn, ...) do { SCOPED_TRACE(#fn); fn __VA_ARGS__; } while(0)
-#endif
+
 using pfn_ints_check = std::function<void(ievt::TestBuffers const&)>;
 void test_ints_roundtrip(txtbuf const& emitted, pfn_ints_check const& check)
 {
@@ -375,7 +431,13 @@ void test_scalar_roundtrip_as_root(scalar_style_spec const& p, NodeType expected
     {
         SCOPED_TRACE("tree");
         Tree orig;
-        orig.rootref().set_val(scalar);
+        {
+            NodeRef r = orig;
+            orig.rootref().set_val(scalar);
+            EXPECT_FALSE(r.type().is_val_styled()); // no style is set
+            if(p.style_initial != NOTYPE)
+                r.set_val_style(p.style_initial);
+        }
         emitted = emitrs_yaml<txtbuf>(orig);
         const Tree parsed = parse_in_arena(to_csubstr(emitted));
         ConstNodeRef r = parsed.rootref();
@@ -408,7 +470,9 @@ void test_scalar_roundtrip_as_root(scalar_style_spec const& p, NodeType expected
     }
 }
 
-void test_scalar_roundtrip_on_seq(scalar_style_spec const& p, NodeType seq_style, NodeType expected_style)
+void test_scalar_roundtrip_on_seq(scalar_style_spec const& p,
+                                  NodeType seq_style,
+                                  NodeType expected_style)
 {
     csubstr scalar = p.scalar;
     if(!scalar.len)
@@ -423,8 +487,11 @@ void test_scalar_roundtrip_on_seq(scalar_style_spec const& p, NodeType seq_style
         r.set_seq(seq_style);
         for(size_t i = 0; i < num_vals; ++i)
         {
-            r.append_child().set_val(scalar);
-            EXPECT_FALSE(r.type().is_val_styled()); // no style is set
+            NodeRef ch = r.append_child();
+            ch.set_val(scalar);
+            EXPECT_FALSE(ch.is_val_styled()); // no style is set
+            if(p.style_initial != NOTYPE)
+                ch.set_val_style(p.style_initial);
         }
         emitted = emitrs_yaml<txtbuf>(orig);
         const Tree roundtrip = parse_in_arena(to_csubstr(emitted));
@@ -478,7 +545,7 @@ void test_scalar_roundtrip_on_map(scalar_style_spec const& p,
         return;
     SHOWPARAM(p, "roundtrip_on_map", 0);
     csubstr names[] = {"0", "1", "2", "3"};
-    bool valid_as_key = (npos == p.scalar.find('\n'));
+    bool valid_as_key = (npos == p.scalar.find('\n') && p.style_initial != KEY_FOLDED && p.style_initial != KEY_LITERAL);
     txtbuf emitted;
     {
         Tree orig;
@@ -498,6 +565,12 @@ void test_scalar_roundtrip_on_map(scalar_style_spec const& p,
             v.set_val(scalar);
             EXPECT_FALSE(k.type().is_key_styled()); // no style is set
             EXPECT_FALSE(v.type().is_val_styled()); // no style is set
+            if(p.style_initial != NOTYPE)
+            {
+                v.set_val_style(p.style_initial);
+                if(valid_as_key)
+                    k.set_key_style(p.style_initial);
+            }
         }
         emitted = emitrs_yaml<txtbuf>(orig);
         _c4dbgpf("scalar=~~~{}~~~", escaped_scalar(to_csubstr(scalar), true));
@@ -660,6 +733,8 @@ TEST_P(TestScalarStyle, query_plain_block_invalid_at_end)
 TEST_P(TestScalarStyle, choose_flow)
 {
     scalar_style_spec const& p = GetParam();
+    if(p.style_initial != NOTYPE)
+        return;
     NodeType actual = scalar_style_choose_flow(p.scalar);
     NodeType expected = p.style_flow.m_bits;
     SHOWPARAM(p, "\n  actual  ={}\n  expected={}", showtype(actual), showtype(expected));
@@ -671,6 +746,8 @@ TEST_P(TestScalarStyle, choose_flow)
 TEST_P(TestScalarStyle, choose_block)
 {
     scalar_style_spec const& p = GetParam();
+    if(p.style_initial != NOTYPE)
+        return;
     NodeType actual = scalar_style_choose_block(p.scalar);
     NodeType expected = p.style_block.m_bits;
     SHOWPARAM(p, "\n  actual  ={}\n  expected={}", showtype(actual), showtype(expected));
@@ -682,6 +759,8 @@ TEST_P(TestScalarStyle, choose_block)
 TEST_P(TestScalarStyle, choose_json)
 {
     scalar_style_spec const& p = GetParam();
+    if(p.style_initial != NOTYPE)
+        return;
     NodeType actual = scalar_style_json_choose(p.scalar);
     NodeType expected = p.style_json.m_bits;
     SHOWPARAM(p, "\n  actual  ={}\n  expected={}", showtype(actual), showtype(expected));
@@ -741,8 +820,8 @@ TEST_P(TestScalarStyle, roundtrip_map_block)
                                  p.style_block & VAL_STYLE);
 }
 
-// NOLINTEND(*-signed-bitwise)
-C4_SUPPRESS_WARNING_POP
-
 } // namespace yml
 } // namespace c4
+
+// NOLINTEND(*-signed-bitwise)
+C4_SUPPRESS_WARNING_POP

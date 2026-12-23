@@ -5,7 +5,7 @@
 #include "c4/yml/parse_engine.def.hpp"
 #include "c4/yml/parse_handler_tree.hpp"
 #endif
-#include "test_lib/test_helpers_tree.hpp"
+#include "test_lib/tree_and_ints.hpp"
 
 RYML_DEFINE_TEST_MAIN()
 
@@ -1878,157 +1878,59 @@ TEST(block_folded, test_suite_W4TN)
 
 TEST(block_folded, error_on_folded_in_seqflow)
 {
-    Tree t;
-    ExpectError::check_error_parse(&t, [&t]{
-        t = parse_in_arena("[\n  >\n    a\n,]");
-    });
+    test_parse_err_yaml_("[\n  >\n    a\n,]");
 }
 
 
 TEST(block_folded, error_on_folded_in_mapflow)
 {
-    Tree t;
-    ExpectError::check_error_parse(&t, [&t]{
-        t = parse_in_arena("{\n b: >\n    a\n,}");
-    });
+    test_parse_err_yaml_("{\n b: >\n    a\n,}");
 }
 
 TEST(block_literal, indentation_indicator_0)
 {
-    {
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena(">0");
-        });
-    }
-    {
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena(">10");
-        });
-    }
-    {
-        Tree t = parse_in_arena(">1");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">3");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">4");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">5");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">6");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">7");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">8");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
-    {
-        Tree t = parse_in_arena(">9");
-        EXPECT_EQ(t.rootref().val(), "");
-    }
+    auto test_indentation_ = [](csubstr input){
+        const TreeAndInts ti(input);
+        EXPECT_EQ(ti.tree.rootref().val(), "");
+        EXPECT_EQ(ti.ints.getstr(2), "");
+    };
+    test_parse_err_yaml_(">0");
+    SCOPED_CALL(test_indentation_, (">1"));
+    SCOPED_CALL(test_indentation_, (">2"));
+    SCOPED_CALL(test_indentation_, (">3"));
+    SCOPED_CALL(test_indentation_, (">4"));
+    SCOPED_CALL(test_indentation_, (">5"));
+    SCOPED_CALL(test_indentation_, (">6"));
+    SCOPED_CALL(test_indentation_, (">7"));
+    SCOPED_CALL(test_indentation_, (">8"));
+    SCOPED_CALL(test_indentation_, (">9"));
+    test_parse_err_yaml_(">10");
 }
 
 TEST(block_literal, indentation_indicator_1)
 {
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >42949672950");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >0zza");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >zza");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >  zza");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >#");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t = parse_in_arena("--- > # comment\n  a");
-        EXPECT_EQ(t.docref(0).val(), "a\n");
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >0");
-        });
-    }
-    {
-        SCOPED_TRACE("here");
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t]{
-            t = parse_in_arena("--- >10");
-        });
-    }
-    {
-        Tree t = parse_in_arena("--- >1");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >3");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >4");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >5");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >6");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >7");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >8");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
-    {
-        Tree t = parse_in_arena("--- >9");
-        EXPECT_EQ(t.docref(0).val(), "");
-    }
+    auto test_indentation_ = [](csubstr input, csubstr scalar){
+        const TreeAndInts ti(input);
+        EXPECT_EQ(ti.tree.docref(0).val(), scalar);
+        EXPECT_EQ(ti.ints.getstr(2), scalar);
+    };
+    test_parse_err_yaml_("--- >42949672950");
+    test_parse_err_yaml_("--- >0zza");
+    test_parse_err_yaml_("--- >zza");
+    test_parse_err_yaml_("--- >  zza");
+    test_parse_err_yaml_("--- >#");
+    SCOPED_CALL(test_indentation_, ("--- > # comment\n  a", "a\n"));
+    test_parse_err_yaml_("--- >0");
+    test_parse_err_yaml_("--- >10");
+    SCOPED_CALL(test_indentation_, ("--- >1", ""));
+    SCOPED_CALL(test_indentation_, ("--- >2", ""));
+    SCOPED_CALL(test_indentation_, ("--- >3", ""));
+    SCOPED_CALL(test_indentation_, ("--- >4", ""));
+    SCOPED_CALL(test_indentation_, ("--- >5", ""));
+    SCOPED_CALL(test_indentation_, ("--- >6", ""));
+    SCOPED_CALL(test_indentation_, ("--- >7", ""));
+    SCOPED_CALL(test_indentation_, ("--- >8", ""));
+    SCOPED_CALL(test_indentation_, ("--- >9", ""));
 }
 
 TEST(block_folded, emit_indented_blocks)

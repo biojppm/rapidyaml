@@ -497,6 +497,26 @@ void sample_quick_overview()
     // please note that for brevity and clarity, many of the examples
     // here are parsing in the arena, and not reusing tree or parser.
 
+    // Regarding mutability: `parse_in_place()` requires a mutable
+    // source buffer. Parsing generally modifies that buffer while
+    // filtering scalars, although it can leave the buffer unchanged
+    // when no filtering is needed. Whether any particular document
+    // will require filtering is not known before parsing, so a
+    // mutable buffer is always required. If the source is read-only,
+    // use `parse_in_arena()` which is a wrapper over
+    // `parse_in_place()`: it first copies the input into the tree's
+    // arena and then parses that copy in place. Casting away `const`
+    // to use read-only memory with `parse_in_place()` is unsafe.
+    //
+    // This in-place parsing behavior is separate from changing node
+    // values later, which is a completely different
+    // aspect. Serializing a value to a node does not touch the
+    // original source buffer; serialization uses the tree's
+    // arena. Likewise, declaring the tree `const` only prevents
+    // further mutation through the tree after parsing. It does not
+    // make the initial parse read-only or change the requirement for
+    // a mutable input buffer.
+
 
     //------------------------------------------------------------------
     // API overview
@@ -2002,7 +2022,19 @@ void sample_parse_in_place()
     char src[] = "{foo: 1, bar: [2, 3]}"; // ryml can parse in situ
     ryml::substr srcview = src; // a mutable view to the source buffer
     ryml::Tree tree = ryml::parse_in_place(srcview); // you can also reuse the tree and/or parser
-    ryml::ConstNodeRef root = tree.crootref(); // get a constant reference to the root
+    ryml::ConstNodeRef root = tree; // get a constant reference to the root
+    auto with_spaces = ryml::EmitOptions{}.force_flow_spc(true);
+
+    // Regarding mutability: `parse_in_place()` requires a mutable
+    // source buffer. Parsing generally modifies that buffer while
+    // filtering scalars, although it can leave the buffer unchanged
+    // when no filtering is needed. Whether any particular document
+    // will require filtering is not known before parsing, so a
+    // mutable buffer is always required.
+
+    // in this case, no scalars required filtering, so the source
+    // buffer is still the same:
+    CHECK(srcview == ryml::emitrs_yaml<std::string>(tree, with_spaces));
 
     CHECK(root.is_map());
     CHECK(root["foo"].is_keyval());
@@ -2042,6 +2074,37 @@ void sample_parse_in_place()
     ryml::csubstr csrcview = srcview; // ok, can assign from mutable to immutable
     //tree = ryml::parse_in_place(csrcview); // compile error, cannot mutate an immutable view
     (void)csrcview;
+
+    // This in-place parsing behavior is separate from changing node
+    // values later, which is a completely different
+    // aspect. Serializing a value to a node does not touch the
+    // original source buffer at all:
+
+    CHECK(srcview == ryml::emitrs_yaml<std::string>(tree, with_spaces));
+    CHECK(srcview == "{foo: 1, bar: [2, 3]}");
+    CHECK(tree.arena().len == 0);
+    // let's mutate the tree. we can do it because the tree is not const:
+    tree["foo"].save(foo * 10);
+    tree["bar"][0].save(bar0 * 10);
+    tree["bar"][1].save(bar1 * 10);
+    tree["bar"][2].save(bar1 * 100); // add a new child too
+    // now the emitted yaml changed:
+    CHECK("{foo: 10, bar: [20, 30, 300]}" == ryml::emitrs_yaml<std::string>(tree, with_spaces));
+    // ... but the original source is still the same:
+    CHECK("{foo: 1, bar: [2, 3]}" == srcview);
+    // ... because the serialized values went to the arena:
+    CHECK(tree.arena() == "102030300");
+
+    // Likewise, declaring the tree `const` only prevents further
+    // mutation through the tree after parsing. It does not make the
+    // initial parse read-only or change the requirement for a mutable
+    // input buffer.
+
+    // If the source is read-only, use `parse_in_arena()` which is a
+    // wrapper over `parse_in_place()`: it first copies the input into
+    // the tree's arena and then parses that copy in place. Casting
+    // away `const` to use read-only memory with `parse_in_place()` is
+    // unsafe.
 }
 
 
@@ -2054,7 +2117,7 @@ void sample_parse_in_arena()
     // to parse read-only memory, ryml will copy first to the tree's
     // arena, and then parse the copied buffer:
     ryml::Tree tree = ryml::parse_in_arena("{foo: 1, bar: [2, 3]}");
-    ryml::ConstNodeRef root = tree.crootref(); // get a const reference to the root
+    ryml::ConstNodeRef root = tree; // get a const reference to the root
 
     CHECK(root.is_map());
     CHECK(root["foo"].is_keyval());
@@ -2075,9 +2138,12 @@ void sample_parse_in_arena()
     CHECK(bar0 == 2);
     CHECK(bar1 == 3);
 
-    // NOTE. parse_in_arena() cannot accept ryml::substr. Overloads
-    // receiving substr buffers are declared, but intentionally left
-    // undefined, so this will cause a /linker/ error
+    // NOTE. To avoid unintended accidental copies, parse_in_arena()
+    // cannot accept ryml::substr, ie a mutable source buffer. That's
+    // because in this case it would be preferable to call
+    // `parse_in_place()` instead. So overloads receiving substr
+    // buffers are declared, but intentionally left undefined, such
+    // that this will cause a /linker/ error:
     char src[] = "{foo: is it really true}";
     ryml::substr srcview = src;
     //tree = ryml::parse_in_place(srcview); // linker error, overload intentionally undefined

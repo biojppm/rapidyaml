@@ -47,7 +47,7 @@ void test_parse_err_yaml_tree(csubstr yaml)
         parse_in_arena(yaml);
         // if we reach this, it's a failure
         failed = true;
-    }, /*only_basic*/false));
+    }));
     if(failed)
         print_tree(tree);
 }
@@ -63,7 +63,7 @@ void test_parse_err_yaml_ints(csubstr yaml)
             parse_ints(src, &ints);
             // if we reach this, it's a failure
             failed = true;
-        }, /*only_basic*/false));
+        }));
         if(failed)
             ints.print();
     }
@@ -76,7 +76,7 @@ void test_parse_err_yaml_ints(csubstr yaml)
             parse_ints_noresize(yaml, src, &ints);
             // if we reach this, it's a failure
             failed = true;
-        }, /*only_basic*/false));
+        }));
         if(failed)
             ints.print();
     }
