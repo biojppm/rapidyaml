@@ -261,6 +261,33 @@ TEST(Tree, move_assign_diff_callbacks)
     }
 }
 
+TEST(Tree, reuse_moved_from)
+{
+    {
+        Tree src = parse_in_arena("{a: 1}");
+        Tree dst(std::move(src));
+        test_invariants(dst);
+        src.reserve(4);
+        src.rootref() |= MAP;
+        src["x"] = "1";
+        Tree expected = parse_in_arena("{x: 1}");
+        test_invariants(src);
+        test_compare(src, expected);
+    }
+    {
+        Tree src = parse_in_arena("{a: 1}");
+        Tree dst;
+        dst = std::move(src);
+        test_invariants(dst);
+        src.reserve(4);
+        src.rootref() |= MAP;
+        src["x"] = "1";
+        Tree expected = parse_in_arena("{x: 1}");
+        test_invariants(src);
+        test_compare(src, expected);
+    }
+}
+
 TEST(Tree, std_interop)
 {
     CallbacksTester cbt;

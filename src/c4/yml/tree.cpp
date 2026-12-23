@@ -200,8 +200,8 @@ void Tree::_clear()
     m_buf = nullptr;
     m_cap = 0;
     m_size = 0;
-    m_free_head = 0;
-    m_free_tail = 0;
+    m_free_head = NONE;
+    m_free_tail = NONE;
     m_first_unused = 0;
     m_arena = {};
     m_arena_pos = 0;
