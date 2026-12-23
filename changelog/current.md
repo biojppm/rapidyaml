@@ -72,6 +72,7 @@
 - [PR#749](https://github.com/biojppm/rapidyaml/pull/749): emit fix: quote plain scalars starting with '-', ':' or '?' before a newline, by @sevenv1.
 - [PR#727](https://github.com/biojppm/rapidyaml/pull/727): docs: clarify parse_in_place buffer mutation - #727#727, by @NginxL (fixes [#346](https://github.com/biojppm/rapidyaml/issues/346)).
 - [PR#754](https://github.com/biojppm/rapidyaml/pull/754): Tree: fix reuse of moved-from trees after move construction or assignment, by @eps82-pitt.
+- [PR#755](https://github.com/biojppm/rapidyaml/pull/755): parser: reject multiline quoted scalars as implicit block map keys (fixes [#472](https://github.com/biojppm/rapidyaml/issues/472)), by @eps82-pitt.
 
 
 ### Thanks
