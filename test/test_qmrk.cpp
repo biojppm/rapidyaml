@@ -207,5 +207,74 @@ TEST(qmrk, emit_before_anchor_and_tag)
     }
 }
 
+TEST(qmrk, emit_multiline_plain_and_squo_keys)
+{
+    // an implicit key must fit in one line
+    const csubstr key = "key 1\nkey 2";
+    for(const char *scalar : {"'key 1\n\n  key 2'\n", "key 1\n\n  key 2\n"})
+    {
+        for(const char *val : {" v\n", " &b !u v\n", "\n  a: b\n", " &b !u\n  - a\n", " {a: b}\n"})
+        {
+            const std::string yaml = std::string("? ") + scalar + ":" + val;
+            RYML_TRACE_FMT("yaml=[[[\n{}]]]", to_csubstr(yaml));
+            TreeAndInts ti(to_csubstr(yaml));
+            EXPECT_EQ(ti.tree.rootref().first_child().key(), key);
+            test_emit_yaml_(ti, yaml);
+        }
+        test_explicit_key_roundtrip_(std::string("? ") + scalar + ": v\n", key);
+    }
+    // also when nested
+    {
+        const std::string yaml = "- a: b\n  ? 'key 1\n\n    key 2'\n  :\n    ? key 1\n\n      key 2\n    : v\n  c: d\n";
+        TreeAndInts ti(to_csubstr(yaml));
+        EXPECT_EQ(ti.tree[0][1].key(), key);
+        EXPECT_EQ(ti.tree[0][1][0].key(), key);
+        test_emit_yaml_(ti, yaml);
+    }
+    // the '?' comes before the anchor and the tag
+    {
+        Tree tree = parse_in_arena("? 'key 1\n\n  key 2'\n: v\n");
+        tree[0].set_key_anchor("a");
+        tree[0].set_key_tag("!t");
+        test_emit_yaml_tree_(tree, "? &a !t 'key 1\n\n  key 2'\n: v\n");
+    }
+    // double-quoted keys have the newline escaped, and need no '?'
+    {
+        TreeAndInts ti("? \"key 1\n\n  key 2\"\n: v\n");
+        test_emit_yaml_(ti, "\"key 1\\nkey 2\": v\n");
+    }
+    // flow maps can have multiline implicit keys
+    {
+        TreeAndInts ti("{'key 1\n\n  key 2': v}");
+        EXPECT_EQ(ti.tree.rootref().first_child().key(), "key 1\nkey 2");
+        test_emit_yaml_(ti, "{\n  'key 1\n\n    key 2': v\n}\n");
+    }
+}
+
+TEST(qmrk, emit_multiline_keys_without_style)
+{
+    for(csubstr key : {csubstr("key 1\nkey 2"), csubstr("key\n"), csubstr("\nkey"), csubstr("\n"), csubstr("key 1: \\\nkey 2")})
+    {
+        RYML_TRACE_FMT("key=[[[{}]]]", key);
+        Tree tree;
+        NodeRef root = tree.rootref();
+        root.set_map();
+        root[key].set_val("v");
+        root["other"].set_map();
+        root["other"][key].set_seq();
+        root["other"][key].append_child().set_val("v");
+        const std::string yaml = emitrs_yaml<std::string>(tree);
+        RYML_TRACE_FMT("yaml=[[[\n{}]]]", to_csubstr(yaml));
+        const Tree result = parse_in_arena(to_csubstr(yaml));
+        ConstNodeRef rroot = result.rootref();
+        ASSERT_EQ(rroot.num_children(), 2u);
+        EXPECT_EQ(rroot[0].key(), key);
+        EXPECT_EQ(rroot[0].val(), "v");
+        ASSERT_EQ(rroot[1].num_children(), 1u);
+        EXPECT_EQ(rroot[1][0].key(), key);
+        EXPECT_EQ(rroot[1][0][0].val(), "v");
+    }
+}
+
 } // namespace yml
 } // namespace c4

@@ -47,9 +47,15 @@ C4_ALWAYS_INLINE bool query_blck_cont_or_(evt_bits evt, evt_bits flowstyle) noex
 {
     return (evt & flowstyle) || /*blck*/!(evt & ievt::FLOW);
 }
-C4_ALWAYS_INLINE bool key_requires_qmark_block(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
+inline bool scalar_key_requires_qmark_block(evt_bits evt, csubstr key) noexcept
 {
-    return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap|ievt::LITL|ievt::FOLD); // NOLINT
+    if(evt & (ievt::LITL|ievt::FOLD))
+        return true;
+    // an implicit key must fit in one line, so a key taking several
+    // lines needs the '?'. Double-quoted keys have their newlines escaped.
+    if((evt & ievt::DQUO) || key.first_of('\n') == npos)
+        return false;
+    return (evt & styles_ievt_sclr) || !(scalar_style_choose_block_ievt(key) & ievt::DQUO);
 }
 C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
 {
@@ -252,7 +258,7 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
     if(evt & (ievt::SCLR|ievt::ALIA))
     {
         csubstr key = getstr_(keypos);
-        const bool qmrk = evt & (ievt::FOLD|ievt::LITL);
+        const bool qmrk = (evt & ievt::SCLR) && detail::scalar_key_requires_qmark_block(evt, key);
         if(qmrk)
         {
             write_('?');
@@ -686,12 +692,26 @@ evt_size IevtEmitter<Writer>::visit_blck_seq_(evt_size pos)
 
 
 template<class Writer>
+C4_NODISCARD bool IevtEmitter<Writer>::key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT
+{
+    const evt_bits bits = detail::get_all_bits_key_or_val_(m_evts, m_evts_size, pos);
+    if(bits & detail::mask_seqmap)
+        return true;
+    if(!(bits & ievt::SCLR))
+        return false;
+    while(!(m_evts[pos] & ievt::SCLR)) // skip the anchor and the tag
+        pos = ievt::nextpos(m_evts, pos);
+    return detail::scalar_key_requires_qmark_block(m_evts[pos], getstr_(pos));
+}
+
+template<class Writer>
 evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
     bool statenew = true;
     bool statekey = true;
+    bool qmrk = false;
     ++pos;
     evt_bits evt = {};
     while(pos < m_evts_size)
@@ -711,7 +731,8 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
         {
             if(statekey)
             {
-                if(!detail::key_requires_qmark_block(m_evts, m_evts_size, pos))
+                qmrk = key_requires_qmark_block_(pos);
+                if(!qmrk)
                 {
                     write_pws_and_pend_(PWS_NONE_);
                 }
@@ -739,7 +760,7 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
             }
             blck_write_scalar_(val, evt);
             pos += 3;
-            if(evt & (ievt::LITL|ievt::FOLD))
+            if((evt & (ievt::LITL|ievt::FOLD)) || (statekey && qmrk))
                 pend_newl_();
             goto statenext; // NOLINT
         }

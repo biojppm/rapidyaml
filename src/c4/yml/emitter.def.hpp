@@ -552,8 +552,12 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     if(!(ty.m_bits & (KEY_STYLE|KEYREF)))
         ty.m_bits |= (scalar_style_choose_block(key).m_bits & KEY_STYLE);
     write_pws_and_pend_(PWS_NONE_);
+    // an implicit key must fit in one line, so a key taking several
+    // lines needs the '?'. Double-quoted keys have their newlines escaped.
+    const bool use_qmrk = !(ty.m_bits & KEYREF)
+        && ((ty.m_bits & detail::styles_block_key_)
+            || (!(ty.m_bits & KEY_DQUO) && key.first_of('\n') != npos));
     // the '?' must come before the anchor and the tag of the key
-    const bool use_qmrk = !(ty.m_bits & KEYREF) && (ty.m_bits & detail::styles_block_key_);
     if(use_qmrk)
         write_("? ");
     if(ty.m_bits & KEYANCH)
