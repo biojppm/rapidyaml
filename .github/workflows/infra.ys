@@ -104,3 +104,20 @@ jobs:
           which doxygen
           doxygen --version
           make -C doc html DOXY_FORCE_VER=1 DOXY_DIR=$DOXY_DIR
+
+
+  # Report only: lists which kinds of checks the workflows run and whether
+  # each one can fail the build. Add fail-on-weakened: true under with: to
+  # make it a gate. The action is pinned to the v1.45 commit.
+  zanadir:
+    :: setup-job('infra' 'zanadir')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - :: checkout-action
+      - name: zanadir v1.45 (report only)
+        uses: MustacheCase/zanadir-action@2cc2be8f0565dd5101fe54652398ad4005eff8ec
+        with:
+          dir: .
+          config: .zanadir.yaml
