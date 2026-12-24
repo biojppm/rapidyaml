@@ -18,7 +18,7 @@ namespace yml {
 template<class OStream>
 struct WriterOStream
 {
-    OStream* m_stream;
+    OStream* C4_RESTRICT m_stream;
 
     WriterOStream(OStream *s) noexcept : m_stream(s) {} // NOLINT
 

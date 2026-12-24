@@ -1,6 +1,7 @@
 import sys
 import os
 import re
+from copy import copy
 import yaml
 try:
     from yaml import CLoader as Loader, CDumper as Dumper
@@ -18,6 +19,30 @@ from dataclasses import dataclass
 import prettytable
 
 
+rymlbmname = {
+    "tree": {
+        "parse": "ryml_yaml_tree_inplace_reuse_reserve",
+        "emit" : "ryml_yaml_tree_str_reserve",
+    },
+    "ievt": {
+        "emit": "ryml_yaml_ievt_str_reserve",
+    },
+    "ievt.resize": {
+        "parse": "ryml_yaml_ievt_resize_inplace_reuse",
+    },
+    "ievt.noresize": {
+        "parse": "ryml_yaml_ievt_noresize_inplace_reuse",
+    },
+}
+aka = {
+    "ryml_yaml_tree_inplace_reuse_reserve": "ryml.tree",
+    "ryml_yaml_tree_str_reserve": "ryml.tree",
+    "ryml_yaml_ievt_str_reserve": "ryml.ievt",
+    "ryml_yaml_ievt_resize_inplace_reuse": "ryml.ievt_resize",
+    "ryml_yaml_ievt_noresize_inplace_reuse": "ryml.ievt_noresize",
+}
+
+
 def get_function_benchmark_(libname, run: bm.BenchmarkRun):
     for i, rbm in enumerate(run.entries):
         if rbm.meta.library == libname:
@@ -25,6 +50,18 @@ def get_function_benchmark_(libname, run: bm.BenchmarkRun):
     raise Exception(f"lib not found: {libname}. Existing: {[rbm.meta.function for rbm in run.entries]}")
 def get_function_benchmark(libname, run: bm.BenchmarkRun):
     return get_function_benchmark_(libname, run)[1]
+
+def filterout(li: list, filterout_indices: list):
+    out = []
+    for i in range(len(li)):
+        if i not in filterout_indices:
+            out.append(li[i])
+    return out
+def filterin(li: list, filterin_indices: list):
+    out = []
+    for i in filterin_indices:
+        out.append(li[i])
+    return out
 
 
 _dbg = False
@@ -108,35 +145,68 @@ def add_cols(table, propdata, vals, vals_rel=None, vals_pc=None):
         table.add_column(f"{hns}(%)", [f"{v_:7.2f}%" for v_ in vals_pc], align="r")
 
 
-
 def plot_bm_bars(bm_panel: bm.BenchmarkPanel,
                  getref,
                  panel_title_human: str,
                  outputfile_prefix: str):
+    plot_bm_bars_(bm_panel, getref, panel_title_human, outputfile_prefix,
+                 "-all", None)
+    validnames = []
+    for specval in rymlbmname.values():
+        for v in specval.values():
+            validnames.append(v)
+    print("WTF 0", validnames)
+    plot_bm_bars_(bm_panel, getref, panel_title_human, outputfile_prefix,
+                 "-cmp", lambda name: (not name.startswith("ryml")) or (name in validnames))
+
+
+def plot_bm_bars_(bm_panel: bm.BenchmarkPanel,
+                 getref,
+                 panel_title_human: str,
+                 outputfile_prefix: str,
+                 filter_suffix,
+                 filter_bars):
     assert os.path.isabs(outputfile_prefix), outputfile_prefix
+    shortnames = None
+    if filter_bars is None:
+        filterin_ = lambda li: li
+        for run in bm_panel.runs:
+            shortnames = [m.shorttitle for m in run.meta]
+            break
+    else:
+        filterin_indices = []
+        for run in bm_panel.runs:
+            shortnames = [m.shorttitle for m in run.meta]
+            for i, n in enumerate(shortnames):
+                if filter_bars(n):
+                    filterin_indices.append(i)
+            break
+        filterin_ = lambda li: filterin(li, filterin_indices)
+        shortnames = [aka.get(n, n) for n in shortnames]
+    shortnames = filterin_(shortnames)
     # make a comparison table
     atitle = lambda run: first(run.meta).shorttitle
     anchor = lambda run: f"{os.path.basename(outputfile_prefix)}-{atitle(run)}"
     anchorlink = lambda run: f"<pre><a href='#{anchor(run)}'>{atitle(run)}</a></pre>"
-    with open(f"{outputfile_prefix}.txt", "w") as tablefile:
-        with open(f"{outputfile_prefix}.md", "w") as mdfile:
+    with open(f"{outputfile_prefix}{filter_suffix}.txt", "w") as tablefile:
+        with open(f"{outputfile_prefix}{filter_suffix}.md", "w") as mdfile:
             print(f"## {panel_title_human}\n\n<p>Data type benchmark results:</p>\n<ul>\n",
                   "\n".join([f"  <li>{anchorlink(run)}</li>" for run in bm_panel.runs]),
                   "</ul>\n\n", file=mdfile)
             for run in bm_panel.runs:
                 table = prettytable.PrettyTable(title=f"{panel_title_human}")
-                table.add_column("function", [m.shorttitle for m in run.meta], align="l")
+                table.add_column("function", shortnames, align="l")
                 for prop in ("mega_bytes_per_second", "cpu_time_ms"):
                     ref = getref(run)
-                    bar_values = list(run.extract_plot_series(prop))
-                    bar_values_rel = list(run.extract_plot_series(prop, relative_to_entry=ref))
-                    bar_values_pc = list(run.extract_plot_series(prop, percent_of_entry=ref))
+                    bar_values = filterin_(list(run.extract_plot_series(prop)))
+                    bar_values_rel = filterin_(list(run.extract_plot_series(prop, relative_to_entry=ref)))
+                    bar_values_pc = filterin_(list(run.extract_plot_series(prop, percent_of_entry=ref)))
                     pd = bm_panel.first_run.property_plot_data(prop)
                     add_cols(table, pd, bar_values, bar_values_rel, bar_values_pc)
                 print(table, "\n\n")
                 print(table, "\n\n", file=tablefile)
-                pfx_bps = f"{os.path.basename(outputfile_prefix)}-mega_bytes_per_second"
-                pfx_cpu = f"{os.path.basename(outputfile_prefix)}-cpu_time_ms"
+                pfx_bps = f"{os.path.basename(outputfile_prefix)}{filter_suffix}-mega_bytes_per_second"
+                pfx_cpu = f"{os.path.basename(outputfile_prefix)}{filter_suffix}-cpu_time_ms"
                 print(f"""
 <br/>
 <br/>
@@ -163,17 +233,21 @@ def plot_bm_bars(bm_panel: bm.BenchmarkPanel,
         ps, ps_ = [], []
         pd = bm_panel.first_run.property_plot_data(prop)
         bar_label = f"{pd.human_name_short}{pd.qty_type.comment}"
-        outfilename = f"{outputfile_prefix}-{prop}"
+        outfilename = f"{outputfile_prefix}{filter_suffix}-{prop}"
         for run in bm_panel.runs:
-            bar_names = [m.shorttitle for m in run.meta]
-            bar_values = list(run.extract_plot_series(prop))
+            bar_names = shortnames
+            bar_values = filterin_(list(run.extract_plot_series(prop)))
             runtitle = f"{outfilename}"
             # to save each bokeh plot separately and also
             # a grid plot with all of them, we have to plot
             # twice because bokeh does not allow saving twice
             # the same plot from multiple pictures.
-            plotit = lambda: bm.plot_benchmark_run_as_bars(run, title=f"{panel_title_human}\n{bar_label}",
-                                                           bar_names=bar_names, bar_values=bar_values, bar_label=bar_label)
+            plotit = lambda: bm.plot_benchmark_run_as_bars(
+                run,
+                title=f"{panel_title_human}\n{bar_label}",
+                bar_names=bar_names,
+                bar_values=bar_values,
+                bar_label=bar_label)
             # make one plot to save:
             p, p_ = plotit()
             bm._bokeh_save_html(f"{runtitle}.html", p)
@@ -206,18 +280,22 @@ def plot_emit(dir_: str, filename, json_files):
                  f"{dir_}/ryml-bm-{fcase}")
 
 
-def plot_scatter_cmd(dir_: str, cmd: str):
+def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
     datafile = f"{dir_}/ryml-bm-{cmd}-scatter-_specs.yml"
     with open(datafile) as filein:
         data = yaml.load(filein, Loader=Loader)
     values = {}
     getref = lambda bmrun: get_function_benchmark_("yamlcpp", run=bmrun)
     values[cmd] = {}
+    if variant not in rymlbmname.keys():
+        raise Exception(f"invalid variant: {variant}")
+    if cmd not in rymlbmname[variant]:
+        raise Exception(f"invalid cmd: {cmd}")
     if cmd == "emit":
         meta = EmitMeta
         title = "Emit comparison"
         names = {
-            'rapidyaml': 'ryml_yaml_str_reserve',
+            f'ryml.{variant}': rymlbmname[variant][cmd],
             'yamlcpp': 'yamlcpp'
         }
         if os.name != 'nt':
@@ -226,7 +304,7 @@ def plot_scatter_cmd(dir_: str, cmd: str):
         meta = ParseMeta
         title = "Parse comparison"
         names = {
-            'rapidyaml': 'ryml_yaml_inplace_reuse_reserve',
+            f'ryml.{variant}': rymlbmname[variant][cmd],
             'yamlcpp': 'yamlcpp_arena',
             'libyaml': 'libyaml_arena_reuse',
         }
@@ -289,25 +367,35 @@ def plot_scatter_cmd(dir_: str, cmd: str):
         },
     }
     import matplotlib.pyplot as plt
+    filterout_names = [
+        "mid-config", # fyaml has crazy outlier results, 26828695.22x yamlcpp!
+    ]
     for propname, propresults in values[cmd].items():
         table = prettytable.PrettyTable(title=f"{cmd} {varspecs['vals'][propname]['title']}: all files")
-        runname = names['rapidyaml']
+        runname = names[f'ryml.{variant}']
         reffiles = values[cmd][propname]["bm_" + runname]['files']
         refsizes = values[cmd][propname]["bm_" + runname]['sizes']
+        filterout_indices = [reffiles.index(fname) for fname in filterout_names if fname in reffiles]
+        filterout_indices = sorted(filterout_indices, reverse=True)
+        filterout_ = lambda li: filterout(li, filterout_indices)
+        reffiles = filterout_(reffiles)
+        refsizes = filterout_(refsizes)
         table.add_column("file", reffiles, align="l")
         table.add_column("size (KB)", [f"{sz / 1000:.1f}" for sz in refsizes], align="r")
         for var in ('vals', 'rel'):
             for libname, runname in names.items():
                 result = values[cmd][propname]["bm_" + runname]
-                files = result['files']
-                sizes = result['sizes']
+                files = filterout_(result['files'])
+                sizes = filterout_(result['sizes'])
                 if files != reffiles or sizes != refsizes:
                     raise Exception("files not matching")
                 propdata = panel.first_run.property_plot_data(propname)
                 propdata.human_name_short = f"{libname}(x)" if var == 'rel' else libname
-                add_cols(table, propdata, result[var])
-        tablename = f"{dir_}/ryml-bm-{cmd}-scatter-{propname}.txt"
+                rvar = filterout_(result[var])
+                add_cols(table, propdata, rvar)
+        tablename = f"{dir_}/ryml-bm-{cmd}.{variant}-scatter-{propname}.txt"
         with open(tablename, "w") as tablefile:
+            print(tablename)
             print(table)
             print(table, file=tablefile)
         for var in ('vals', 'rel'):
@@ -315,8 +403,8 @@ def plot_scatter_cmd(dir_: str, cmd: str):
             vspecs = varspecs[var][propname]
             for libname, runname in names.items():
                 results = propresults["bm_" + runname]
-                x = [r / 1000 for r in results['sizes']]
-                y = results[var]
+                x = [r / 1000 for r in filterout_(results['sizes'])]
+                y = filterout_(results[var])
                 ax.scatter(x, y, label=libname)
             ax.set(title=f"{title}: {vspecs['title']}")
             ax.set_xscale('log')
@@ -328,15 +416,18 @@ def plot_scatter_cmd(dir_: str, cmd: str):
             ax.grid(True)
             if _dbg:
                 plt.show()
-            plotname = f"{dir_}/ryml-bm-{cmd}-scatter-{propname}-{var}.png"
+            plotname = f"{dir_}/ryml-bm-{cmd}.{variant}-scatter-{propname}-{var}.png"
             print(plotname)
             plt.savefig(plotname, bbox_inches='tight', dpi=100)
             plt.clf()
 
 
 def plot_scatter(dir_: str):
-    plot_scatter_cmd(dir_, "emit")
-    plot_scatter_cmd(dir_, "parse")
+    plot_scatter_cmd(dir_, "emit", "tree")
+    plot_scatter_cmd(dir_, "emit", "ievt")
+    plot_scatter_cmd(dir_, "parse", "tree")
+    plot_scatter_cmd(dir_, "parse", "ievt.resize")
+    plot_scatter_cmd(dir_, "parse", "ievt.noresize")
 
 
 def add_to_scatter(dir_: str, cmd: str, filename: str, filepath: str, json_files):

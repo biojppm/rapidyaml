@@ -269,9 +269,9 @@ struct Annotation
 
 /** This is the main driver of parsing logic: it scans the YAML or
  * JSON source for tokens, and emits the appropriate sequence of
- * parsing events to its event handler. The parse engine itself has no
- * special limitations, and *can* accomodate containers as keys; it is the
- * event handler may introduce additional constraints.
+ * parsing events to its event handler. The parse engine itself is
+ * itself fully conformant, and *can* accomodate containers as keys;
+ * it is the event handler may introduce additional constraints.
  *
  * There are two implemented handlers (see @ref doc_event_handlers,
  * which has important notes about the event model):
@@ -282,7 +282,7 @@ struct Annotation
  * - @ref extra::ievt::ParseHandlerIevtResize and
  *   extra::ievt::ParseHandlerIevtNoResize (see @ref
  *   doc_event_handlers_ints) are the handlers responsible for emitting
- *   integer-coded events. They is intended for implementing
+ *   integer-coded events. They are intended for implementing
  *   fully-conformant parsing in other programming languages
  *   (integration is currently under work for
  *   [YamlScript](https://github.com/yaml/yamlscript) and
@@ -321,19 +321,23 @@ public:
      * This should be larger than the expected depth of the parsed
      * YAML tree.
      *
-     * The parsing stack is the only (potential) heap memory used
-     * directly by the parser.
-     *
-     * If the requested capacity is below the default
+     * This object uses small-storage optimization (SSO) for its
+     * parsing stack. If the requested capacity is below the default
      * stack size of 16, the memory is used directly in the parser
      * object; otherwise it will be allocated from the heap.
+     *
+     * By default, the parsing stack is the only (potential) heap
+     * memory used directly by the parser. The other possible heap use
+     * is the location array, which is disabled by default: see @ref
+     * ParseEngine::reserve_locations() and @ref
+     * ParseOptions::locations().
      *
      * @note this reserves memory only for the parser itself; all the
      * allocations for the parsed tree will go through the tree's
      * allocator (when different).
      *
-     * @note for maximum efficiency, the tree and the arena can (and
-     * should) also be reserved. */
+     * @note for maximum efficiency, the tree and its arena should
+     * also be reserved. */
     void reserve_stack(id_type capacity)
     {
         RYML_ASSERT_BASIC_(m_evt_handler);
@@ -341,7 +345,8 @@ public:
     }
 
     /** Reserve a certain capacity for the array used to track node
-     * locations in the source buffer. */
+     * locations in the source buffer. This array merely contains the
+     * offsets of newline characters in the parsed source buffer. */
     void reserve_locations(size_t num_source_lines)
     {
         _resize_locations(num_source_lines);
@@ -354,7 +359,7 @@ public:
     /** @name getters */
     /** @{ */
 
-    /** Get the options used to build this parser object. */
+    /** Get the options to control parsing. */
     ParseOptions const& options() const { return m_options; }
 
     /** Get the current callbacks in the parser. */

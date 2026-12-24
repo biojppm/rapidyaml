@@ -591,6 +591,7 @@ C4_NODISCARD T* grow_buf(T* buf, size_t len, size_t next_len, Callbacks const& c
 
 RYML_EXPORT C4_NODISCARD substr resize(substr buf, size_t nextlen, Callbacks const& cb);
 RYML_EXPORT C4_NODISCARD substr destroy(substr buf, Callbacks const& cb);
+RYML_EXPORT C4_NODISCARD csubstr destroy(csubstr buf, Callbacks const& cb);
 } // detail
 
 

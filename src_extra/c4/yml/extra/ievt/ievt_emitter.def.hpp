@@ -39,19 +39,19 @@ enum : evt_bits { // NOLINT
     styles_ievt_sclr = ievt::PLAI|styles_ievt_quot,
     styles_ievt_cont = /*ievt::BLCK|*/ievt::FLOW|ievt::FSL_|ievt::FML1|ievt::FMLN,
 };
-inline bool query_blck_cont_(evt_bits evt) noexcept
+C4_ALWAYS_INLINE bool query_blck_cont_(evt_bits evt) noexcept
 {
     return !(evt & ievt::FLOW);
 }
-inline bool query_blck_cont_or_(evt_bits evt, evt_bits flowstyle) noexcept
+C4_ALWAYS_INLINE bool query_blck_cont_or_(evt_bits evt, evt_bits flowstyle) noexcept
 {
     return (evt & flowstyle) || /*blck*/!(evt & ievt::FLOW);
 }
-inline bool key_requires_qmark_block(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
+C4_ALWAYS_INLINE bool key_requires_qmark_block(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
 {
     return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap|ievt::LITL|ievt::FOLD); // NOLINT
 }
-inline bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
+C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
 {
     return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap);
 }
@@ -279,8 +279,8 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
     }
     else
     {
-        RYML_ASSERT_BASIC_(detail::seqormap(m_evts[keypos]));
-        evt_bits keystyle = (m_evts[keypos] & detail::styles_ievt_cont);
+        RYML_ASSERT_BASIC_(detail::seqormap(evt));
+        evt_bits keystyle = (evt & detail::styles_ievt_cont);
         write_('?');
         pend_space_();
         pos = write_tag_or_anchor(pos, keypos);

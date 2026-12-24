@@ -80,7 +80,7 @@ ryml is permissively licensed under the [MIT license](LICENSE.txt).
 ## YAML standard conformance
 
 ryml is fully conformant to the YAML specification, and it passes all
-of the cases in the YAML test suite. There are some minor deliberate
+of the cases in the YAML test suite. There are some deliberate
 deviations in default behavior; [refer to the relevant
 page](https://rapidyaml.readthedocs.io/latest/sphinx_yaml_standard.html)
 for more information.
@@ -90,16 +90,48 @@ for more information.
 
 Talk is cheap, so here are some performance plots with [an example yaml file](./bm/cases/travis.yml) using [parse](./bm/bm_parse.cpp) and [emit](./bm/bm_emit.cpp) benchmarks, comparing ryml with [yamlcpp](https://github.com/jbeder/yaml-cpp), [libyaml](https://github.com/yaml/libyaml) and [fyaml](https://github.com/pantoniou/libfyaml) (click the image to see the data):
 
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-travis.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-travis-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-travis.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-travis-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
+<table>
+<tr><th>Parse performance</th><th>Emit performance</th></tr>
+<tr>
+<td>
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse-travis-cmp.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse-travis-cmp-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
+</td>
+<td>
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit-travis-cmp.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit-travis-cmp-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
+</td>
+</tr>
+</table>
 
-To prove that this is not coincidence for a particular file, here are scatter plots across YAML files with different styles and sizes. The ryml variants are `ryml_yaml_inplace_reuse_reserve` and `ryml_yaml_str_reserve` from the plots above (again, click the image to see the data):
+To prove that this is not just coincidence with a particular file, here are scatter plots across YAML files with different styles and sizes. The ryml variants are the tree variants from the plots above (again, click each image to see its data):
 
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-scatter-mega_bytes_per_second-vals.png?raw=true" width="400" height="314"></a>
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-scatter-mega_bytes_per_second-vals.png?raw=true" width="400" height="314"></a>
+<table>
+<tr><th>Parse performance</th><th>Emit performance</th></tr>
+<tr>
+<td>
+
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse.tree-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse.tree-scatter-mega_bytes_per_second-vals.png?raw=true" width="400" height="314"></a>
+
+</td>
+<td>
+
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit.tree-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit.tree-scatter-mega_bytes_per_second-vals.png?raw=true" width="400" height="314"></a>
 <br>
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-parse-scatter-mega_bytes_per_second-rel.png?raw=true" width="400" height="314"></a>
-<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.16.0-pre/linux-release/ryml-bm-emit-scatter-mega_bytes_per_second-rel.png?raw=true" width="400" height="314"></a>
+
+</td>
+</tr>
+<tr>
+<td>
+
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse.tree-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse.tree-scatter-mega_bytes_per_second-rel.png?raw=true" width="400" height="314"></a>
+
+</td>
+<td>
+
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit.tree-scatter-mega_bytes_per_second.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit.tree-scatter-mega_bytes_per_second-rel.png?raw=true" width="400" height="314"></a>
+
+</td>
+</tr>
+</table>
 
 In absolute terms, ryml parses at ~200MB/s and emits at ~600MB/s, and is generally 30x (parse) / 150x (emit) faster than yamlcpp, and never less than 10x (parse) / 50x (emit). These are stark numbers, and justify the library name. For more details, [refer to this page](https://rapidyaml.readthedocs.io/latest/sphinx_is_it_rapid.html).
 
@@ -114,44 +146,23 @@ performance results. The benchmark code is the same as above, and it is reading 
 <tr><th>Parse performance</th><th>Emit performance</th></tr>
 <tr>
 <td>
-
-| parse               |    MB/s | MB/s(x) |
-|:--------------------|--------:|--------:|
-| ryml_json           |  908.00 |  40.31x |
-| ryml_yaml           |  881.58 |  39.13x |
-| libyaml_arena       |  135.06 |   6.00x |
-| libfyaml_arena      |  149.15 |   6.62x |
-| yamlcpp_arena       |   22.53 |   1.00x |
-| rapidjson_arena     |  756.93 |  33.60x |
-| rapidjson_inplace   | 1741.62 |  77.31x |
-| sajson_arena        |  592.57 |  26.30x |
-| sajson_inplace      |  599.41 |  26.61x |
-| jsoncpp_arena       |  298.60 |  13.25x |
-| nlohmann_arena      |  197.17 |   8.75x |
-
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse-compile_commands-cmp.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-parse-compile_commands-cmp-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
 </td>
 <td>
-
-| emit              |    MB/s | MB/s(x) |
-|-------------------|--------:|--------:|
-| ryml_yaml_str     |  805.03 | 128.36x |
-| ryml_json_str     | 1034.93 | 165.01x |
-| fyaml_str         |  425.42 |  67.83x |
-| yamlcpp           |    6.27 |   1.00x |
-| rapidjson         |  751.47 | 119.82x |
-| jsoncpp           |  562.65 |  89.71x |
-| nlohmann          |  299.40 |  47.74x |
-
+<a href="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit-compile_commands-cmp.txt"><img src="https://github.com/biojppm/rapidyaml-data/blob/master/bm/results/0.17.0-pre/linux-release/ryml-bm-emit-compile_commands-cmp-mega_bytes_per_second.png?raw=true" width="400" height="314"></a>
 </td>
 </tr>
 </table>
 
 So ryml beats most json parsers at their own game, with the only
-exception of rapidjson. As for emitting, rapidyaml is hands-down the
-fastest, exceeding all JSON libraries. Even parsing full YAML is at
-~200MB/s, which is still in the JSON performance ballpark, albeit at
-its lower end. This is something to be proud of, as the YAML
-specification is much more complex than JSON: [23449 vs 1969
+exception of rapidjson out of the tested libraries. (There are
+probably other JSON parsers faster than rapidyaml, certainly
+[simdjson](https://github.com/simdjson/simdjson)). As for emitting,
+rapidyaml is now much closer to the top-end of all JSON libraries
+tested. Even parsing full YAML is at ~200MB/s, which is still in the
+JSON performance ballpark, albeit at its lower end. This is something
+to be proud of, as the YAML specification is much more complex than
+JSON: [23449 vs 1969
 words](https://www.arp242.net/yaml-config.html#its-pretty-complex).
 
 
@@ -166,7 +177,7 @@ its [documentation](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__
 For example, here are some results for [`c4::xtoa<int64>()`](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__xtoa.html):
 
 <table>
-<tr><th>gcc 12.1</th><th>Visual Studio 2019</th></tr>
+<tr><th>gcc</th><th>Visual Studio</th></tr>
 <tr>
 <td>
 
@@ -182,7 +193,9 @@ For example, here are some results for [`c4::xtoa<int64>()`](https://rapidyaml.r
 </table>
 
 
+
 ------
+
 ## Companies and institutions using rapidyaml
 
 - [Google](https://github.com/google/jsonnet)
@@ -228,6 +241,7 @@ This list above was gathered in a quick web search. Please reach out if you'd ra
 
 
 -----
+
 ## Quick start
 
 If you're wondering whether ryml's speed comes at a convenience cost, you
@@ -295,6 +309,8 @@ and then parses that copy in place.
 > [!TIP]
 > Do see [the quickstart sample](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__quickstart.html), which covers everything in the library. In particular, do not start writing code without first [reading the quickstart overview](https://rapidyaml.readthedocs.io/latest/doxygen/group__doc__quickstart__overview.html). 
 
+
+------
 
 ## Using ryml in your project
 

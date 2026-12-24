@@ -345,10 +345,19 @@ substr resize(substr buf, size_t nextlen, Callbacks const& cb)
     }
     return buf;
 }
-substr destroy(substr buf, Callbacks const& cb)
+csubstr destroy(csubstr buf, Callbacks const& cb)
 {
     if(buf.len)
-        cb.m_free(buf.str, buf.len, cb.m_user_data);
+    {
+        void* ptr = static_cast<void*>(const_cast<char*>(buf.str)); // NOLINT
+        cb.m_free(ptr, buf.len, cb.m_user_data);
+    }
+    return {};
+}
+substr destroy(substr buf, Callbacks const& cb)
+{
+    csubstr cbuf = buf;
+    cbuf = destroy(cbuf, cb); (void)cbuf;
     return {};
 }
 
