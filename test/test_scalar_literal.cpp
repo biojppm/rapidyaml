@@ -1215,6 +1215,36 @@ TEST(block_literal, indentation_indicator_1)
         EXPECT_EQ(t.docref(0).val(), "a");
     }
     {
+        SCOPED_TRACE("indicator characters in the comment");
+        test_check_emit_check("lit: | # ignore[github-env] +1\n"
+                              "  a\n"
+                              "lit_tab: |\t# x-y\n"
+                              "  b\n"
+                              "lit_indent: |2 # x-y\n"
+                              "   c\n"
+                              "lit_strip: |- # x+y\n"
+                              "  d\n"
+                              "fold: > #-\n"
+                              "  e\n"
+                              "  f\n"
+                              "last: g\n", [](Tree const &t){
+            EXPECT_EQ(t["lit"].val(), "a\n");
+            EXPECT_EQ(t["lit_tab"].val(), "b\n");
+            EXPECT_EQ(t["lit_indent"].val(), " c\n");
+            EXPECT_EQ(t["lit_strip"].val(), "d");
+            EXPECT_EQ(t["fold"].val(), "e f\n");
+            EXPECT_EQ(t["last"].val(), "g");
+        });
+    }
+    for(csubstr yaml : {csubstr("--- |  -"), csubstr("--- | 2"), csubstr("--- >- -")})
+    {
+        SCOPED_TRACE(yaml);
+        Tree t;
+        ExpectError::check_error_parse(&t, [&t, yaml]{
+            t = parse_in_arena(yaml);
+        });
+    }
+    {
         SCOPED_TRACE("here");
         Tree t;
         ExpectError::check_error_parse(&t, [&t]{
