@@ -1,0 +1,3 @@
+# A C++ library: no service to load-test, and the only Dockerfile
+# (tools/test_suite) is a test helper, not a shipped image.
+excluded-categories: [Performance Testing, End Of Life, IaC Security]
