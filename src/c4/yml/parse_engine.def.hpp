@@ -2381,8 +2381,9 @@ void ParseEngine<EventHandler>::_scan_block_specs(BlockChomp_e *chomp, size_t *i
     _c4assert(m_evt_handler->m_curr->line_contents.rem.len > 0);
     csubstr rem = m_evt_handler->m_curr->line_contents.rem.sub(1);
     csubstr number{};
-    // the chomp sign can be on the left or on the right
-    size_t signpos = rem.first_of("-+");
+    // the chomp sign can be on the left or on the right. Look only at
+    // the indicators, as a trailing comment may also have these characters
+    size_t signpos = rem.left_of(rem.first_of(" \t")).first_of("-+");
     switch(signpos)
     {
     case npos:
