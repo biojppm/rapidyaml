@@ -132,7 +132,6 @@ private:
 
     void emit_yaml_(evt_size pos);
 
-
     C4_NODISCARD evt_size visit_stream_(evt_size pos);
     C4_NODISCARD evt_size visit_doc_(evt_size pos, bool expl);
     C4_NODISCARD evt_size visit_doc_val_(evt_size pos);

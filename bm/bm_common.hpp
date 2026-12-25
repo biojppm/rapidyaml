@@ -157,19 +157,6 @@ struct IevtObjectsNoResize
         return false;
     }
 };
-inline void parse_yaml_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
-{
-    dst->src = src;
-    parser.m_evt_handler->reset(*dst);
-    parser.parse_in_place_ev(filename, src);
-}
-inline void parse_json_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
-{
-    dst->src = src;
-    parser.m_evt_handler->reset(*dst);
-    parser.parse_json_in_place_ev(filename, src);
-}
-
 struct IevtObjectsResize
 {
     IevtObjectsResize(ryml::ParseOptions opts={})
@@ -187,6 +174,19 @@ struct IevtObjectsResize
         handler.reserve_arena(src.len);
     }
 };
+
+inline void parse_yaml_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
+{
+    dst->src = src;
+    parser.m_evt_handler->reset(*dst);
+    parser.parse_in_place_ev(filename, src);
+}
+inline void parse_json_ievt_noresize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserNoResize &parser, IevtDataNoResize *dst)
+{
+    dst->src = src;
+    parser.m_evt_handler->reset(*dst);
+    parser.parse_json_in_place_ev(filename, src);
+}
 inline void parse_yaml_ievt_resize_inplace(ryml::csubstr filename, ryml::substr src, IevtParserResize &parser, IevtObjectsResize *dst)
 {
     parser.m_evt_handler->reset(src);
@@ -199,6 +199,19 @@ inline void parse_json_ievt_resize_inplace(ryml::csubstr filename, ryml::substr 
     parser.parse_json_in_place_ev(filename, src);
     dst->data = parser.m_evt_handler->get_buffers();
 }
+
+#define MAKE_RESIDENT() MakeResident C4_XCAT(resident_, __LINE__)
+struct MakeResident // NOLINT
+{
+    ryml::Callbacks prev;
+    ~MakeResident() noexcept { ryml::set_callbacks(prev);}
+    MakeResident() : prev(ryml::get_callbacks())
+    {
+        auto resident = ryml::Callbacks{}.set_make_resident(&ryml::make_resident);
+        ryml::set_callbacks(resident);
+    }
+};
+
 
 
 //-----------------------------------------------------------------------------
@@ -238,16 +251,17 @@ struct BmCase
     void run(std::string name, int argc, char **argv)
     {
         bm_name = name;
+        bm::MaybeReenterWithoutASLR(argc, argv);
         bm::Initialize(&argc, argv);
         if(argc < 2)
         {
-            std::cout << R"(
-USAGE: bm <case.yml>
-)";
+            auto exename = ryml::to_csubstr(argv[0]).basename();
+            std::cout << "\nUSAGE: " << exename << " <input-file>\n";
             std::exit(1);
         }
         load(argv[1]);
         bm::RunSpecifiedBenchmarks();
+        bm::Shutdown();
     }
 
     void load(const char* file)

@@ -11,7 +11,6 @@ static BmCase * C4_RESTRICT s_bm_case = nullptr;
 
 int main(int argc, char** argv)
 {
-    bm::MaybeReenterWithoutASLR(argc, argv);
     BmCase fixture;
     s_bm_case = &fixture;
     s_bm_case->run("PARSE", argc, argv);
@@ -165,7 +164,7 @@ void bm_libfyaml_arena(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_yaml_arena(bm::State& st)
+void bm_ryml_yaml_tree_arena(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -175,14 +174,15 @@ void bm_ryml_yaml_arena(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_reserve(bm::State& st)
+void bm_ryml_yaml_tree_arena_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
     {
         st.PauseTiming();
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_in_arena(s_bm_case->filename, src, &tree);
@@ -190,7 +190,7 @@ void bm_ryml_yaml_arena_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_nofilter(bm::State& st)
+void bm_ryml_yaml_tree_arena_nofilter(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -204,8 +204,9 @@ void bm_ryml_yaml_arena_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_tree_arena_nofilter_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
@@ -213,7 +214,7 @@ void bm_ryml_yaml_arena_nofilter_reserve(bm::State& st)
         st.PauseTiming();
         ryml::ParseHandlerTree evth;
         ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_in_arena(&parser, s_bm_case->filename, src, &tree);
@@ -224,7 +225,7 @@ void bm_ryml_yaml_arena_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_json_arena(bm::State& st)
+void bm_ryml_json_tree_arena(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -235,15 +236,16 @@ void bm_ryml_json_arena(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_reserve(bm::State& st)
+void bm_ryml_json_tree_arena_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
     {
         ONLY_FOR_JSON;
         st.PauseTiming();
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_json_in_arena(s_bm_case->filename, src, &tree);
@@ -251,7 +253,7 @@ void bm_ryml_json_arena_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_nofilter(bm::State& st)
+void bm_ryml_json_tree_arena_nofilter(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -266,8 +268,9 @@ void bm_ryml_json_arena_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_nofilter_reserve(bm::State& st)
+void bm_ryml_json_tree_arena_nofilter_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
@@ -276,7 +279,7 @@ void bm_ryml_json_arena_nofilter_reserve(bm::State& st)
         st.PauseTiming();
         ryml::ParseHandlerTree evth;
         ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_json_in_arena(&parser, s_bm_case->filename, src, &tree);
@@ -287,7 +290,7 @@ void bm_ryml_json_arena_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_rymlints_estimate(bm::State& st)
+void bm_ryml_ievt_estimate(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -298,7 +301,7 @@ void bm_rymlints_estimate(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_estimate(bm::State& st)
+void bm_ryml_tree_estimate(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -310,7 +313,7 @@ void bm_ryml_estimate(bm::State& st)
 }
 
 
-void bm_rymlints_yaml_noresize_inplace(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -327,7 +330,7 @@ void bm_rymlints_yaml_noresize_inplace(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -342,7 +345,7 @@ void bm_rymlints_yaml_resize_inplace(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_yaml_noresize_inplace_reserve(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -357,7 +360,7 @@ void bm_rymlints_yaml_noresize_inplace_reserve(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace_reserve(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     IevtObjectsResize obj;
@@ -373,7 +376,7 @@ void bm_rymlints_yaml_resize_inplace_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_yaml_noresize_inplace_nofilter(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -392,7 +395,7 @@ void bm_rymlints_yaml_noresize_inplace_nofilter(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace_nofilter(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -407,7 +410,7 @@ void bm_rymlints_yaml_resize_inplace_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_yaml_noresize_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     IevtObjectsNoResize obj(ryml::ParseOptions().scalar_filtering(false));
@@ -422,7 +425,7 @@ void bm_rymlints_yaml_noresize_inplace_nofilter_reserve(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     IevtObjectsResize obj(ryml::ParseOptions().scalar_filtering(false));
@@ -441,7 +444,7 @@ void bm_rymlints_yaml_resize_inplace_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_rymlints_json_noresize_inplace(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -459,7 +462,7 @@ void bm_rymlints_json_noresize_inplace(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -475,7 +478,7 @@ void bm_rymlints_json_resize_inplace(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_json_noresize_inplace_reserve(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     size_t sz = (size_t)ryml::extra::estimate_events_ints_size(src);
@@ -492,7 +495,7 @@ void bm_rymlints_json_noresize_inplace_reserve(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace_reserve(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -509,7 +512,7 @@ void bm_rymlints_json_resize_inplace_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_json_noresize_inplace_nofilter(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -527,7 +530,7 @@ void bm_rymlints_json_noresize_inplace_nofilter(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace_nofilter(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -543,7 +546,7 @@ void bm_rymlints_json_resize_inplace_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_json_noresize_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     size_t sz = (size_t)ryml::extra::estimate_events_ints_size(src);
@@ -560,7 +563,7 @@ void bm_rymlints_json_noresize_inplace_nofilter_reserve(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -580,7 +583,7 @@ void bm_rymlints_json_resize_inplace_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_yaml_inplace(bm::State& st)
+void bm_ryml_yaml_tree_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -591,15 +594,16 @@ void bm_ryml_yaml_inplace(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_reserve(bm::State& st)
+void bm_ryml_yaml_tree_inplace_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
     {
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_in_place(s_bm_case->filename, src, &tree);
@@ -607,7 +611,7 @@ void bm_ryml_yaml_inplace_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_nofilter(bm::State& st)
+void bm_ryml_yaml_tree_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -622,8 +626,9 @@ void bm_ryml_yaml_inplace_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_tree_inplace_nofilter_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
@@ -632,7 +637,7 @@ void bm_ryml_yaml_inplace_nofilter_reserve(bm::State& st)
         s_bm_case->prepare(kResetInPlace);
         ryml::ParseHandlerTree evth;
         ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_in_place(&parser, s_bm_case->filename, src, &tree);
@@ -643,7 +648,7 @@ void bm_ryml_yaml_inplace_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_json_inplace(bm::State& st)
+void bm_ryml_json_tree_inplace(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -657,8 +662,9 @@ void bm_ryml_json_inplace(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_reserve(bm::State& st)
+void bm_ryml_json_tree_inplace_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
@@ -666,7 +672,7 @@ void bm_ryml_json_inplace_reserve(bm::State& st)
         ONLY_FOR_JSON;
         st.PauseTiming();
         s_bm_case->prepare(kResetInPlace);
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_json_in_place(s_bm_case->filename, src, &tree);
@@ -674,7 +680,7 @@ void bm_ryml_json_inplace_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_nofilter(bm::State& st)
+void bm_ryml_json_tree_inplace_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -690,8 +696,9 @@ void bm_ryml_json_inplace_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_nofilter_reserve(bm::State& st)
+void bm_ryml_json_tree_inplace_nofilter_reserve(bm::State& st)
 {
+    MAKE_RESIDENT();
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
     for(auto _ : st)
@@ -701,7 +708,7 @@ void bm_ryml_json_inplace_nofilter_reserve(bm::State& st)
         s_bm_case->prepare(kResetInPlace);
         ryml::ParseHandlerTree evth;
         ryml::Parser parser(&evth, ryml::ParseOptions().scalar_filtering(false));
-        ryml::Tree tree(s_resident_callbacks);
+        ryml::Tree tree;
         tree.reserve(cap);
         st.ResumeTiming();
         ryml::parse_json_in_place(&parser, s_bm_case->filename, src, &tree);
@@ -712,7 +719,7 @@ void bm_ryml_json_inplace_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_yaml_arena_reuse(bm::State& st)
+void bm_ryml_yaml_tree_arena_reuse(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -723,7 +730,7 @@ void bm_ryml_yaml_arena_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_reuse_reserve(bm::State& st)
+void bm_ryml_yaml_tree_arena_reuse_reserve(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -735,7 +742,7 @@ void bm_ryml_yaml_arena_reuse_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_reuse_nofilter(bm::State& st)
+void bm_ryml_yaml_tree_arena_reuse_nofilter(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -746,7 +753,7 @@ void bm_ryml_yaml_arena_reuse_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_arena_reuse_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_tree_arena_reuse_nofilter_reserve(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -761,7 +768,7 @@ void bm_ryml_yaml_arena_reuse_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_json_arena_reuse(bm::State& st)
+void bm_ryml_json_tree_arena_reuse(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -773,7 +780,7 @@ void bm_ryml_json_arena_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_reuse_reserve(bm::State& st)
+void bm_ryml_json_tree_arena_reuse_reserve(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -786,7 +793,7 @@ void bm_ryml_json_arena_reuse_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_reuse_nofilter(bm::State& st)
+void bm_ryml_json_tree_arena_reuse_nofilter(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     for(auto _ : st)
@@ -798,7 +805,7 @@ void bm_ryml_json_arena_reuse_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_arena_reuse_nofilter_reserve(bm::State& st)
+void bm_ryml_json_tree_arena_reuse_nofilter_reserve(bm::State& st)
 {
     c4::csubstr src = c4::to_csubstr(s_bm_case->src).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -814,7 +821,7 @@ void bm_ryml_json_arena_reuse_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_rymlints_yaml_noresize_inplace_reuse(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_noresize.data.resize(src);
@@ -826,7 +833,7 @@ void bm_rymlints_yaml_noresize_inplace_reuse(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace_reuse(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_resize.reserve(src);
@@ -839,7 +846,7 @@ void bm_rymlints_yaml_resize_inplace_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_yaml_noresize_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_yaml_ievt_noresize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_noresize_nofilter.data.resize(src);
@@ -851,7 +858,7 @@ void bm_rymlints_yaml_noresize_inplace_reuse_nofilter(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_yaml_resize_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_yaml_ievt_resize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_resize_nofilter.reserve(src);
@@ -867,7 +874,7 @@ void bm_rymlints_yaml_resize_inplace_reuse_nofilter(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_rymlints_json_noresize_inplace_reuse(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_noresize.data.resize(src);
@@ -880,7 +887,7 @@ void bm_rymlints_json_noresize_inplace_reuse(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace_reuse(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_resize.reserve(src);
@@ -894,7 +901,7 @@ void bm_rymlints_json_resize_inplace_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_rymlints_json_noresize_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_json_ievt_noresize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_noresize_nofilter.data.resize(src);
@@ -907,7 +914,7 @@ void bm_rymlints_json_noresize_inplace_reuse_nofilter(bm::State& st)
     }
     s_bm_case->report(st);
 }
-void bm_rymlints_json_resize_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_json_ievt_resize_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     s_bm_case->ievt_obj_resize_nofilter.reserve(src);
@@ -924,7 +931,7 @@ void bm_rymlints_json_resize_inplace_reuse_nofilter(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_yaml_inplace_reuse(bm::State& st)
+void bm_ryml_yaml_tree_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -935,7 +942,7 @@ void bm_ryml_yaml_inplace_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_reuse_reserve(bm::State& st)
+void bm_ryml_yaml_tree_inplace_reuse_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -947,7 +954,7 @@ void bm_ryml_yaml_inplace_reuse_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_yaml_tree_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -958,7 +965,7 @@ void bm_ryml_yaml_inplace_reuse_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_yaml_inplace_reuse_nofilter_reserve(bm::State& st)
+void bm_ryml_yaml_tree_inplace_reuse_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -973,7 +980,7 @@ void bm_ryml_yaml_inplace_reuse_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-void bm_ryml_json_inplace_reuse(bm::State& st)
+void bm_ryml_json_tree_inplace_reuse(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -985,7 +992,7 @@ void bm_ryml_json_inplace_reuse(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_reuse_reserve(bm::State& st)
+void bm_ryml_json_tree_inplace_reuse_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -998,7 +1005,7 @@ void bm_ryml_json_inplace_reuse_reserve(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_reuse_nofilter(bm::State& st)
+void bm_ryml_json_tree_inplace_reuse_nofilter(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     for(auto _ : st)
@@ -1010,7 +1017,7 @@ void bm_ryml_json_inplace_reuse_nofilter(bm::State& st)
     s_bm_case->report(st);
 }
 
-void bm_ryml_json_inplace_reuse_nofilter_reserve(bm::State& st)
+void bm_ryml_json_tree_inplace_reuse_nofilter_reserve(bm::State& st)
 {
     c4::substr src = c4::to_substr(s_bm_case->in_place).trimr('\0');
     ryml::id_type cap = estimate_capacity(src);
@@ -1026,89 +1033,73 @@ void bm_ryml_json_inplace_reuse_nofilter_reserve(bm::State& st)
 
 //-----------------------------------------------------------------------------
 
-BENCHMARK(bm_rymlints_estimate);
+BENCHMARK(bm_ryml_tree_estimate);
+BENCHMARK(bm_ryml_ievt_estimate);
+
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace_nofilter);
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace_reuse);
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace_reserve);
+BENCHMARK(bm_ryml_yaml_ievt_resize_inplace);
+
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace_nofilter);
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace_reuse);
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace_reserve);
+BENCHMARK(bm_ryml_yaml_ievt_noresize_inplace);
+
+BENCHMARK(bm_ryml_yaml_tree_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_tree_inplace_nofilter);
+BENCHMARK(bm_ryml_yaml_tree_inplace_reuse_reserve);
+BENCHMARK(bm_ryml_yaml_tree_inplace_reuse);
+BENCHMARK(bm_ryml_yaml_tree_inplace_reuse_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_tree_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_yaml_tree_inplace_reserve);
+BENCHMARK(bm_ryml_yaml_tree_inplace);
+
+BENCHMARK(bm_ryml_yaml_tree_arena_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_tree_arena_nofilter);
+BENCHMARK(bm_ryml_yaml_tree_arena_reuse_reserve);
+BENCHMARK(bm_ryml_yaml_tree_arena_reuse);
+BENCHMARK(bm_ryml_yaml_tree_arena_reuse_nofilter_reserve);
+BENCHMARK(bm_ryml_yaml_tree_arena_reuse_nofilter);
+BENCHMARK(bm_ryml_yaml_tree_arena_reserve);
+BENCHMARK(bm_ryml_yaml_tree_arena);
 
 
-BENCHMARK(bm_rymlints_json_noresize_inplace_reuse_nofilter);
-BENCHMARK(bm_rymlints_json_noresize_inplace_reuse);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace_nofilter);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace_reuse);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace_reserve);
+BENCHMARK(bm_ryml_json_ievt_resize_inplace);
 
-BENCHMARK(bm_rymlints_json_noresize_inplace_nofilter_reserve);
-BENCHMARK(bm_rymlints_json_noresize_inplace_nofilter);
-BENCHMARK(bm_rymlints_json_noresize_inplace_reserve);
-BENCHMARK(bm_rymlints_json_noresize_inplace);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace_nofilter);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace_reuse);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace_reserve);
+BENCHMARK(bm_ryml_json_ievt_noresize_inplace);
 
+BENCHMARK(bm_ryml_json_tree_inplace_nofilter_reserve);
+BENCHMARK(bm_ryml_json_tree_inplace_nofilter);
+BENCHMARK(bm_ryml_json_tree_inplace_reuse_reserve);
+BENCHMARK(bm_ryml_json_tree_inplace_reuse);
+BENCHMARK(bm_ryml_json_tree_inplace_reuse_nofilter_reserve);
+BENCHMARK(bm_ryml_json_tree_inplace_reuse_nofilter);
+BENCHMARK(bm_ryml_json_tree_inplace_reserve);
+BENCHMARK(bm_ryml_json_tree_inplace);
 
-BENCHMARK(bm_rymlints_json_resize_inplace_reuse_nofilter);
-BENCHMARK(bm_rymlints_json_resize_inplace_reuse);
-
-BENCHMARK(bm_rymlints_json_resize_inplace_nofilter_reserve);
-BENCHMARK(bm_rymlints_json_resize_inplace_nofilter);
-BENCHMARK(bm_rymlints_json_resize_inplace_reserve);
-BENCHMARK(bm_rymlints_json_resize_inplace);
-
-
-BENCHMARK(bm_rymlints_yaml_noresize_inplace_reuse_nofilter);
-BENCHMARK(bm_rymlints_yaml_noresize_inplace_reuse);
-
-BENCHMARK(bm_rymlints_yaml_noresize_inplace_nofilter_reserve);
-BENCHMARK(bm_rymlints_yaml_noresize_inplace_nofilter);
-BENCHMARK(bm_rymlints_yaml_noresize_inplace_reserve);
-BENCHMARK(bm_rymlints_yaml_noresize_inplace);
-
-
-BENCHMARK(bm_rymlints_yaml_resize_inplace_reuse_nofilter);
-BENCHMARK(bm_rymlints_yaml_resize_inplace_reuse);
-
-BENCHMARK(bm_rymlints_yaml_resize_inplace_nofilter_reserve);
-BENCHMARK(bm_rymlints_yaml_resize_inplace_nofilter);
-BENCHMARK(bm_rymlints_yaml_resize_inplace_reserve);
-BENCHMARK(bm_rymlints_yaml_resize_inplace);
-
-
-
-BENCHMARK(bm_ryml_estimate);
-
-
-BENCHMARK(bm_ryml_json_inplace_reuse_nofilter_reserve);
-BENCHMARK(bm_ryml_json_inplace_reuse_nofilter);
-BENCHMARK(bm_ryml_json_inplace_reuse_reserve);
-BENCHMARK(bm_ryml_json_inplace_reuse);
-
-BENCHMARK(bm_ryml_json_arena_reuse_nofilter_reserve);
-BENCHMARK(bm_ryml_json_arena_reuse_nofilter);
-BENCHMARK(bm_ryml_json_arena_reuse_reserve);
-BENCHMARK(bm_ryml_json_arena_reuse);
-
-BENCHMARK(bm_ryml_json_inplace_nofilter_reserve);
-BENCHMARK(bm_ryml_json_inplace_nofilter);
-BENCHMARK(bm_ryml_json_inplace_reserve);
-BENCHMARK(bm_ryml_json_inplace);
-
-BENCHMARK(bm_ryml_json_arena_nofilter_reserve);
-BENCHMARK(bm_ryml_json_arena_nofilter);
-BENCHMARK(bm_ryml_json_arena_reserve);
-BENCHMARK(bm_ryml_json_arena);
-
-
-BENCHMARK(bm_ryml_yaml_inplace_reuse_nofilter_reserve);
-BENCHMARK(bm_ryml_yaml_inplace_reuse_nofilter);
-BENCHMARK(bm_ryml_yaml_inplace_reuse_reserve);
-BENCHMARK(bm_ryml_yaml_inplace_reuse);
-
-BENCHMARK(bm_ryml_yaml_arena_reuse_nofilter_reserve);
-BENCHMARK(bm_ryml_yaml_arena_reuse_nofilter);
-BENCHMARK(bm_ryml_yaml_arena_reuse_reserve);
-BENCHMARK(bm_ryml_yaml_arena_reuse);
-
-BENCHMARK(bm_ryml_yaml_inplace_nofilter_reserve);
-BENCHMARK(bm_ryml_yaml_inplace_nofilter);
-BENCHMARK(bm_ryml_yaml_inplace_reserve);
-BENCHMARK(bm_ryml_yaml_inplace);
-
-BENCHMARK(bm_ryml_yaml_arena_nofilter_reserve);
-BENCHMARK(bm_ryml_yaml_arena_nofilter);
-BENCHMARK(bm_ryml_yaml_arena_reserve);
-BENCHMARK(bm_ryml_yaml_arena);
+BENCHMARK(bm_ryml_json_tree_arena_nofilter_reserve);
+BENCHMARK(bm_ryml_json_tree_arena_nofilter);
+BENCHMARK(bm_ryml_json_tree_arena_reuse_reserve);
+BENCHMARK(bm_ryml_json_tree_arena_reuse);
+BENCHMARK(bm_ryml_json_tree_arena_reuse_nofilter_reserve);
+BENCHMARK(bm_ryml_json_tree_arena_reuse_nofilter);
+BENCHMARK(bm_ryml_json_tree_arena_reserve);
+BENCHMARK(bm_ryml_json_tree_arena);
 
 
 BENCHMARK(bm_libyaml_arena);

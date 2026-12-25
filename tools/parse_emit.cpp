@@ -79,6 +79,7 @@ struct Args
     bool resolve_tags = false;
     bool resolve_refs = false;
     bool keep_refs = false;
+    bool clear_sty = false;
     bool print_tree = false;
     bool quiet = false;
     bool testsuite = false;
@@ -96,6 +97,7 @@ bool handle_arg(int argc, const char *argv[], int &i, Args &args)
     else if(is_arg0(arg, "-rr", "--resolve-refs"       )) args.resolve_refs = true;
     else if(is_arg0(arg, "-r" , "--resolve"            )) args.resolve_refs = args.resolve_tags = true;
     else if(is_arg0(arg, "-k" , "--keep-refs"          )) args.keep_refs = true;
+    else if(is_arg0(arg, "-c" , "--clear-sty"          )) args.clear_sty = true;
     else if(is_arg0(arg, "-p" , "--print-tree"         )) args.print_tree = true;
     else if(is_arg0(arg, "-q" , "--quiet"              )) args.quiet = true;
     else if(is_arg0(arg, "-j" , "--json"               )) args.emit_as_json = true;
@@ -129,6 +131,7 @@ Options:
   -rr,--resolve-refs     resolve references (default: %s)
   -r,--resolve           resolve tags and references (default: %s)
   -k,--keep-refs         keep refs and anchors after resolving (default: %s)
+  -c,--clear-sty         clear styles before emitting (default: %s)
   -p,--print-tree        print parsed rapidyaml tree/ievts before emitting (default: %s)
   -q,--quiet             do not emit (default: %s)
   -j,--json              emit json instead of yaml (default: %s)
@@ -147,6 +150,7 @@ Options:
             defs.resolve_refs ? "resolve refs" : "do not resolve refs",
             defs.resolve_tags && defs.resolve_refs ? "yes" : "no",
             defs.keep_refs ? "keep refs" : "remove refs",
+            defs.clear_sty ? "clear styles" : "do not clear styles",
             defs.print_tree ? "print tree" : "do not print tree",
             defs.quiet ? "do not emit" : "emit",
             defs.emit_as_json ? "emit as json" : "emit as yaml",
@@ -291,7 +295,7 @@ struct timed_section // NOLINT
             const auto time = since().count();
             fprintf(stderr, "%.6fms: %.*s", time, (int)name.len, name.str); // NOLINT
             if(num_bytes)
-                fprintf(stderr, " %zuB %.6fMB/s", num_bytes, ((double)num_bytes * 1.e-6) / (time * 1.e3)); // NOLINT
+                fprintf(stderr, " %.1fMB/s %zukB", ((double)num_bytes * 1.e-6) / (time * 1.e-3), num_bytes >> 10); // NOLINT
             fprintf(stderr, "\n"); // NOLINT
             fflush(stderr); // NOLINT
         }
@@ -312,14 +316,16 @@ size_t ievt_emit_buf(EmitType_e ty, substr buf, extra::ievt::cievtbufs ints, Emi
 template<class Container>
 void ievt_emitrs(EmitType_e ty, Container &result, extra::ievt::cievtbufs ints, EmitOptions opts={})
 {
-    result.resize(ints.src.len);
-    size_t sz = ievt_emit_buf(ty, to_substr(result), ints, opts);
-    result.resize(sz);
-    if(sz > ints.src.len)
+    TSB(ievt_emitrs, ints.src.len);
+    result.resize(result.capacity());
+    size_t len = result.size();
+    size_t req = ievt_emit_buf(ty, to_substr(result), ints, opts);
+    result.resize(req);
+    if(req > len)
     {
-        TSB(ievt_retry_emit, sz);
-        size_t sz2 = ievt_emit_buf(ty, to_substr(result), ints, opts);
-        RYML_CHECK_BASIC_(sz2 <= sz);
+        TSB(ievt_emitrs_retry, ints.src.len);
+        size_t now = ievt_emit_buf(ty, to_substr(result), ints, opts);
+        RYML_CHECK_BASIC_(now <= req);
     }
 }
 
@@ -352,6 +358,11 @@ void process_file_tree(Args const& args, ParseOptions opts, substr contents)
         else
             parse_json_in_place(args.filename, to_substr(contents), &tree, opts);
     }
+    if(args.clear_sty)
+    {
+        TSB(clear_sty, contents.len);
+        tree.clear_style(tree.root_id(), /*recursive*/true);
+    }
     if(args.print_tree)
     {
         TSB(print_tree_original, contents.len);
@@ -368,6 +379,8 @@ void process_file_tree(Args const& args, ParseOptions opts, substr contents)
         }
     }
     charbuf output;
+    if(args.reserve_size)
+        output.resize(contents.len * 2);
     if(args.testsuite)
     {
         {
@@ -384,7 +397,6 @@ void process_file_tree(Args const& args, ParseOptions opts, substr contents)
     {
         {
             TSB(emit_to_buffer, contents.len);
-            output.resize(contents.size()); // resize, not just reserve
             if(!args.emit_as_json)
                 emitrs_yaml(tree, &output);
             else
@@ -451,6 +463,16 @@ void process_file_ievt(Args const& args, ParseOptions opts, substr contents)
     ievtbufs ints = {};
     handler.get_buffers(&ints, /*transfer_ownership*/true);
     EmitType_e ety = args.emit_as_json ? EMIT_JSON : EMIT_YAML;
+    if(args.clear_sty)
+    {
+        TSB(clear_sty, contents.len);
+        namespace xi = extra::ievt;
+        enum : xi::evt_bits { // NOLINT
+            stymask = xi::PLAI|xi::SQUO|xi::DQUO|xi::LITL|xi::FOLD,
+        };
+        for(xi::evt_size pos = 0; pos < ints.evts.len; pos = xi::nextpos(ints.evts.ptr, pos))
+            ints.evts.ptr[pos] &= ~stymask;
+    }
     if(args.print_tree)
     {
         TSB(print_ievt, contents.len);
@@ -473,6 +495,8 @@ void process_file_ievt(Args const& args, ParseOptions opts, substr contents)
         }
     }
     charbuf output;
+    if(args.reserve_size)
+        output.resize(contents.len * 2);
     if(args.testsuite)
     {
         {
