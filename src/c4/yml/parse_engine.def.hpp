@@ -4592,14 +4592,14 @@ void ParseEngine<EventHandler>::_handle_annotations_before_blck_key_scalar()
     case 0:
         break;
     case 1:
-        _c4dbgpf("annotations_before_blck_key_scalar, anchor pending! {}", m_pending_anchors.annotations[0].str);
-        if C4_LIKELY (m_pending_anchors.annotations[0].line == m_evt_handler->m_curr->pos.line)
+        _c4dbgpf("annotations_before_blck_key_scalar, anchor pending! '{}'. anchorline={} vs currline={}. qmrk={}", m_pending_anchors.annotations[0].str, m_pending_anchors.annotations[0].line, m_evt_handler->m_curr->pos.line, has_any(QMRK));
+        if C4_LIKELY (m_pending_anchors.annotations[0].line == m_evt_handler->m_curr->pos.line || has_any(QMRK))
         {
             m_evt_handler->set_key_anchor(m_pending_anchors.annotations[0].str);
             _clear_annotations(&m_pending_anchors);
             break;
         }
-        // no break here.
+        // fallthrough.
     default: C4_UNLIKELY20
         _c4err("parse error");
     }
@@ -4608,14 +4608,14 @@ void ParseEngine<EventHandler>::_handle_annotations_before_blck_key_scalar()
     case 0:
         break;
     case 1:
-        _c4dbgpf("annotations_before_blck_key_scalar, tag pending! {}", maybe_null_str_(m_pending_tags.annotations[0].str));
-        if C4_LIKELY (m_pending_tags.annotations[0].line == m_evt_handler->m_curr->pos.line)
+        _c4dbgpf("annotations_before_blck_key_scalar, tag pending! '{}'", maybe_null_str_(m_pending_tags.annotations[0].str), m_pending_anchors.annotations[0].line, m_evt_handler->m_curr->pos.line, has_any(QMRK));
+        if C4_LIKELY (m_pending_tags.annotations[0].line == m_evt_handler->m_curr->pos.line || has_any(QMRK))
         {
             m_evt_handler->set_key_tag(m_pending_tags.annotations[0].str);
             _clear_annotations(&m_pending_tags);
             break;
         }
-        // no break here.
+        // fallthrough.
     default: C4_UNLIKELY20
         _c4err("parse error");
     }
@@ -7522,14 +7522,15 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
         _c4dbgpf("mapblck[QMRK]: scanning single-quoted scalar prevcolon={} line={}", m_prev_colon, startline);
         sc = _scan_scalar_squot();
         csubstr maybe_filtered = _maybe_filter_key_scalar_squot(sc); // KEY!
-        _c4addrem_flags(RKCL, QMRK);
         if(!_maybe_scan_following_colon())
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
+            _c4addrem_flags(RKCL, QMRK);
         }
         else
         {
+            _c4addrem_flags(RKCL, QMRK);
             _map_block_begin_map_block_qmrk(startline, startindent);
         }
         m_evt_handler->set_key_scalar_squoted(maybe_filtered);
@@ -7539,14 +7540,15 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
         _c4dbgpf("mapblck[QMRK]: scanning double-quoted scalar prevcolon={} line={}", m_prev_colon, startline);
         sc = _scan_scalar_dquot();
         csubstr maybe_filtered = _maybe_filter_key_scalar_dquot(sc); // KEY!
-        _c4addrem_flags(RKCL, QMRK);
         if(!_maybe_scan_following_colon())
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
+            _c4addrem_flags(RKCL, QMRK);
         }
         else
         {
+            _c4addrem_flags(RKCL, QMRK);
             _map_block_begin_map_block_qmrk(startline, startindent);
         }
         m_evt_handler->set_key_scalar_dquoted(maybe_filtered);
@@ -7575,14 +7577,15 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
     {
         _c4dbgpf("mapblck[QMRK]: plain scalar prevcolon={} line={}", m_prev_colon, startline);
         csubstr maybe_filtered = _maybe_filter_key_scalar_plain(sc, m_evt_handler->m_curr->indref); // KEY!
-        _c4addrem_flags(RKCL, QMRK);
         if(!_maybe_scan_following_colon())
         {
             _c4dbgp("mapblck[QMRK]: set as key");
             _handle_annotations_before_blck_key_scalar();
+            _c4addrem_flags(RKCL, QMRK);
         }
         else
         {
+            _c4addrem_flags(RKCL, QMRK);
             _map_block_begin_map_block_qmrk(startline, startindent);
         }
         m_evt_handler->set_key_scalar_plain(maybe_filtered);
