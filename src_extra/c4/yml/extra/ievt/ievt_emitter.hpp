@@ -151,6 +151,7 @@ private:
     C4_NODISCARD evt_size visit_blck_map_(evt_size pos);
 
     C4_NODISCARD evt_size kickoff_key(evt_size pos, evt_size keypos);
+    C4_NODISCARD bool key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT;
     C4_NODISCARD evt_size write_tag_or_anchor(evt_size pos, evt_size dst);
 
     void blck_write_scalar_(csubstr str, evt_bits type);

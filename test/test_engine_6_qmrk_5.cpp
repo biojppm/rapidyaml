@@ -768,6 +768,351 @@ ENGINE_TEST(MapKeyBlock6_2_flowmap,
 }
 
 
+//-----------------------------------------------------------------------------
+
+ENGINE_TEST(github759_0_plain, HAS_MULTILINE_SCALAR,
+            "? &a !t a\n"
+            "\n"
+            "  b\n"
+            ": c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL &a <!t> :a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_0_squo, HAS_MULTILINE_SCALAR,
+            "? &a !t 'a\n"
+            "\n"
+            "  b'\n"
+            ": c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL &a <!t> 'a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_squoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_0_dquo, HAS_MULTILINE_SCALAR,
+            "? &a !t \"a\n"
+            "\n"
+            "  b\"\n"
+            ": c\n"
+            ,
+            "&a !t \"a\\nb\": c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL &a <!t> \"a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_dquoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(github759_1_plain, HAS_MULTILINE_SCALAR,
+            "- ? &a !t a\n"
+            "\n"
+            "    b\n"
+            "  : c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a <!t> :a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_1_squo, HAS_MULTILINE_SCALAR,
+            "- ? &a !t 'a\n"
+            "\n"
+            "    b'\n"
+            "  : c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a <!t> 'a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_squoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_1_dquo, HAS_MULTILINE_SCALAR,
+            "- ? &a !t \"a\n"
+            "\n"
+            "    b\"\n"
+            "  : c\n"
+            ,
+            "- &a !t \"a\\nb\": c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a <!t> \"a\\nb\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_dquoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(github759_2_plain, HAS_MULTILINE_SCALAR,
+            "- ? &a0 !t a\n"
+            "\n"
+            "    b\n"
+            "  : c\n"
+            "  ? &a1 !t A\n"
+            "\n"
+            "    B\n"
+            "  : c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a0 <!t> :a\\nb\n"
+            "=VAL :c\n"
+            "=VAL &a1 <!t> :A\\nB\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a0"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_anchor("a1"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_plain("A\nB"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_2_squo, HAS_MULTILINE_SCALAR,
+            "- ? &a0 !t 'a\n"
+            "\n"
+            "    b'\n"
+            "  : c\n"
+            "  ? &a1 !t 'A\n"
+            "\n"
+            "    B'\n"
+            "  : c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a0 <!t> 'a\\nb\n"
+            "=VAL :c\n"
+            "=VAL &a1 <!t> 'A\\nB\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a0"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_squoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_anchor("a1"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_squoted("A\nB"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+ENGINE_TEST(github759_2_dquo, HAS_MULTILINE_SCALAR,
+            "- ? &a0 !t \"a\n"
+            "\n"
+            "    b\"\n"
+            "  : c\n"
+            "  ? &a1 !t \"A\n"
+            "\n"
+            "    B\"\n"
+            "  : c\n"
+            ,
+            "- &a0 !t \"a\\nb\": c\n"
+            "  &a1 !t \"A\\nB\": c\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP\n"
+            "=VAL &a0 <!t> \"a\\nb\n"
+            "=VAL :c\n"
+            "=VAL &a1 <!t> \"A\\nB\n"
+            "=VAL :c\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_anchor("a0"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_dquoted("a\nb"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_anchor("a1"));
+    ___(ps.set_key_tag("!t"));
+    ___(ps.set_key_scalar_dquoted("A\nB"));
+    ___(ps.set_val_scalar_plain("c"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(github759_3,
+            "- &a\n"
+            "  ? x\n"
+            "  : v\n"
+            ,
+            "- &a\n"
+            "  x: v\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+SEQ\n"
+            "+MAP &a\n"
+            "=VAL :x\n"
+            "=VAL :v\n"
+            "-MAP\n"
+            "-SEQ\n"
+            "-DOC\n"
+            "-STR\n"
+    )
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_seq_val_block());
+    ___(ps.set_val_anchor("a"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("x"));
+    ___(ps.set_val_scalar_plain("v"));
+    ___(ps.end_map_block());
+    ___(ps.end_seq_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 } // namespace yml
 } // namespace c4
 
