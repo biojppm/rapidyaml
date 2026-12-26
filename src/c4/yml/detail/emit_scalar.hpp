@@ -15,6 +15,32 @@ namespace c4 {
 namespace yml {
 namespace detail {
 
+C4_ALWAYS_INLINE C4_NODISCARD static bool scalar_is_multiline_(csubstr scalar) noexcept
+{
+    return scalar.find('\n') != csubstr::npos;
+}
+
+C4_ALWAYS_INLINE C4_NODISCARD bool emit_scalar_plain_is_docsimilar_(csubstr s) noexcept
+{
+    if(s.len >= 3)
+    {
+        char c = s.str[0];
+        switch(c)
+        {
+        case '-': case '.':
+            return s.str[1] == c && s.str[2] == c
+                && (s.len == 3
+                    || s.str[3] == ' '
+                    || s.str[3] == '\n'
+                    || s.str[3] == '\r'
+                    || s.str[3] == '\t');
+        }
+    }
+    return false;
+}
+
+
+//-----------------------------------------------------------------------------
 
 template<class Emitter>
 C4_NODISCARD size_t emit_escaped_newlines_(Emitter *em, csubstr s, size_t i)
@@ -37,13 +63,25 @@ C4_NODISCARD size_t emit_escaped_newlines_(Emitter *em, csubstr s, size_t i)
 }
 
 
+//-----------------------------------------------------------------------------
+// PLAIN
+
+template<class Emitter>
+C4_ALWAYS_INLINE void emit_scalar_plain_nonewl_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+{
+    if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
+    {
+        em->indent_(++ilevel); // indent the next line
+    }
+    em->write_(s);
+}
+
 template<class Emitter>
 void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
-    if C4_UNLIKELY(ilevel == 0 && (s.begins_with("...") || s.begins_with("---")))
+    if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
     {
-        em->indent_(ilevel + 1); // indent the next line
-        ++ilevel;
+        em->indent_(++ilevel); // indent the next line
     }
     size_t pos = 0; // tracks the last character that was already written
     for(size_t i = 0; i < s.len; ++i)
@@ -64,6 +102,9 @@ void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type il
         em->write_(s.sub(pos));
 }
 
+
+//-----------------------------------------------------------------------------
+// DQUO
 
 // writes everything up to (excluding) s[i] which was not yet written,
 // then esc in place of the width bytes starting at s[i]. Returns the
@@ -192,6 +233,31 @@ void emit_scalar_dquo_(Emitter *em, csubstr s)
 }
 
 
+//-----------------------------------------------------------------------------
+// SQUO
+
+template<class Emitter>
+void emit_scalar_squo_nonewl_(Emitter *em, csubstr s)
+{
+    size_t pos = 0; // tracks the last character that was already written
+    em->write_('\'');
+    for(size_t i = 0; i < s.len; ++i)
+    {
+        if(s[i] == '\'')
+        {
+            csubstr sub = s.range(pos, i+1);
+            //_c4dbgpf("squote at {}. writing ~~~{}~~~", i, sub);
+            em->write_(sub); // write everything up to (including) this squote
+            em->write_('\''); // write the squote again
+            pos = i+1;
+        }
+    }
+    // write remaining characters at the end of the string
+    if(pos < s.len)
+        em->write_(s.sub(pos));
+    em->write_('\'');
+}
+
 template<class Emitter>
 void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
@@ -225,11 +291,14 @@ void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ile
 }
 
 
+//-----------------------------------------------------------------------------
+// BLOCK
+
 
 template<class Emitter>
 void emit_scalar_literal_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
-    RYML_ASSERT_BASIC_(s.find("\r") == csubstr::npos);
+    RYML_ASSERT_BASIC_(s.find('\r') == csubstr::npos);
     csubstr trimmed = s.trimr('\n');
     const size_t numnewlines_at_end = s.len - trimmed.len;
     const bool is_newline_only = (trimmed.len == 0 && (s.len > 0));
@@ -272,7 +341,7 @@ void emit_scalar_literal_(Emitter *em, csubstr s, typename Emitter::indent_type 
 template<class Emitter>
 void emit_scalar_folded_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
-    RYML_ASSERT_BASIC_(s.find("\r") == csubstr::npos);
+    RYML_ASSERT_BASIC_(s.find('\r') == csubstr::npos);
     csubstr trimmed = s.trimr('\n');
     const size_t numnewlines_at_end = s.len - trimmed.len;
     const bool is_newline_only = (trimmed.len == 0 && (s.len > 0));

@@ -18,6 +18,9 @@ namespace yml {
 /** @cond dev */
 // fwd declarations
 class Tree;
+namespace detail {
+struct keyspecs;
+}
 /** @endcond */
 
 
@@ -141,7 +144,8 @@ private:
     void blck_seq_open_entry_(id_type id);
     void blck_map_open_entry_(id_type id);
     void blck_close_entry_(id_type id);
-    void blck_write_scalar_(csubstr str, type_bits type);
+    void blck_write_scalar_key_(csubstr str, type_bits ty, detail::keyspecs const& C4_RESTRICT ks);
+    void blck_write_scalar_val_(csubstr str, type_bits ty);
 
     void flow_seq_open_entry_(id_type id);
     void flow_map_open_entry_(id_type id);
