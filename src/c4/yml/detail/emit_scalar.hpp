@@ -17,7 +17,7 @@ namespace detail {
 
 C4_ALWAYS_INLINE C4_NODISCARD static bool scalar_is_multiline_(csubstr scalar) noexcept
 {
-    return scalar.find('\n') != csubstr::npos;
+    return memchr(scalar.str, '\n', scalar.len);
 }
 
 C4_ALWAYS_INLINE C4_NODISCARD bool emit_scalar_plain_is_docsimilar_(csubstr s) noexcept
