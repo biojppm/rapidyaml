@@ -6594,6 +6594,7 @@ seqblck_start:
         {
             _c4dbgp("seqblck[RVAL]: start child mapblck, explicit key");
             _c4addrem_flags(RNXT, RVAL);
+            _handle_annotations_before_blck_val_scalar();
             m_evt_handler->begin_map_val_block();
             _c4addrem_flags(RMAP|QMRK, RSEQ|RNXT|INDL);
             _set_indentation(startindent);
