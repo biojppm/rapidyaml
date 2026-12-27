@@ -782,6 +782,22 @@ TEST(emit, empty_seq_ml)
     test_emits_(ti, "[\n]\n", "[\n]\n");
 }
 
+TEST(emit, leading_bom_is_quoted)
+{
+    csubstr bom = "\xef\xbb\xbf" "a";
+    EXPECT_EQ(scalar_style_choose_block(bom), SCALAR_SQUO);
+    EXPECT_EQ(scalar_style_choose_flow(bom), SCALAR_SQUO);
+    Tree t;
+    NodeRef r = t.rootref();
+    r.set_map(BLOCK);
+    r[0].set_key(bom);
+    r[0].set_val(bom);
+    std::string yaml = emitrs_yaml<std::string>(t);
+    Tree parsed = parse_in_arena(to_csubstr(yaml));
+    EXPECT_EQ(parsed[0].key(), bom);
+    EXPECT_EQ(parsed[0].val(), bom);
+}
+
 TEST(emit, empty_key_squo)
 {
     {
