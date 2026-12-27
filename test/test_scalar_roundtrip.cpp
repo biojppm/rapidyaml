@@ -108,6 +108,9 @@ const scalar_style_spec scalars[] = {
     // printable characters, also those sharing a lead byte with the ones above
     __(P, P, D, "a\tb"), _(P, P, D, "a\xc2\x85""b"), _(P, P, D, "a\xc2\xa0""b"),
     __(P, P, D, "a\xe2\x80\xa8""b"), _(P, P, D, "a\xef\xbf\xbd""b"),
+    // a leading BOM is read as an encoding mark unless quoted
+    __(S, S, D, "\xef\xbb\xbf""a"), _(P, P, D, "a\xef\xbb\xbf"), _(P, P, D, "\xef\xbf\xbd""a"),
+    __i(S, S, S, D, "\xef\xbb\xbf""a"), _i(D, S, S, D, "\xef\xbb\xbf""a"),
     // numbers
     __(P, P, P, "0"), _(P, P, D, "00"), _(P, P, D, "000"),
     __(P, P, P, "1"), _(P, P, D, "01"), _(P, P, D, "001"),

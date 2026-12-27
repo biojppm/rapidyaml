@@ -169,6 +169,10 @@ bool scalar_style_query_plain_flow(csubstr scalar) noexcept
         if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
             return false;
         break;
+    case '\xef': C4_UNLIKELY20 // a leading BOM is read as an encoding mark
+        if(scalar.begins_with("\xef\xbb\xbf"))
+            return false;
+        break;
     }
     // bulk
     for(size_t i = 1; i + 1 < scalar.len; ++i)
@@ -248,6 +252,10 @@ bool scalar_style_query_plain_block(csubstr scalar) noexcept
         return false;
     case '-': case ':': case '?':
         if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
+            return false;
+        break;
+    case '\xef': C4_UNLIKELY20 // a leading BOM is read as an encoding mark
+        if(scalar.begins_with("\xef\xbb\xbf"))
             return false;
         break;
     }
