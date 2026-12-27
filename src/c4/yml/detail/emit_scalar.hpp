@@ -54,7 +54,7 @@ C4_ALWAYS_INLINE C4_NODISCARD bool emit_scalar_plain_is_docsimilar_(csubstr s) n
 //-----------------------------------------------------------------------------
 
 template<class Emitter>
-C4_NODISCARD size_t emit_escaped_newlines_(Emitter *em, csubstr s, size_t i)
+C4_NODISCARD size_t emit_escaped_newlines_(Emitter *C4_RESTRICT em, csubstr s, size_t i)
 {
     RYML_ASSERT_BASIC_(s.len > i);
     RYML_ASSERT_BASIC_(s.str[i] == '\n');
@@ -77,7 +77,7 @@ C4_NODISCARD size_t emit_escaped_newlines_(Emitter *em, csubstr s, size_t i)
 // PLAIN
 
 template<class Emitter>
-C4_ALWAYS_INLINE void emit_scalar_plain_nonewl_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+C4_ALWAYS_INLINE void emit_scalar_plain_nonewl_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
     if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
         em->indent_(++ilevel); // indent the whole scalar
@@ -136,7 +136,7 @@ void emit_scalar_plain_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::in
 // then esc in place of the width bytes starting at s[i]. Returns the
 // position up to which s was written.
 template<class Emitter>
-C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_esc_(Emitter *em, csubstr s, size_t pos, size_t i, csubstr esc, size_t width=1u)
+C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_esc_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i, csubstr esc, size_t width=1u)
 {
     RYML_ASSERT_BASIC_(pos <= i);
     if(pos < i) // there is nothing to write when escapes follow each other
@@ -150,7 +150,7 @@ C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_esc_(Emitter *em, csubstr 
 // controls and DEL (one byte), and for the C1 controls, whose second
 // UTF-8 byte is the code point.
 template<class Emitter>
-C4_NODISCARD C4_NO_INLINE size_t emit_scalar_dquo_hexesc_(Emitter *em, csubstr s, size_t pos, size_t i, size_t width)
+C4_NODISCARD C4_NO_INLINE size_t emit_scalar_dquo_hexesc_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i, size_t width)
 {
     constexpr const char hexdigits[] = "0123456789abcdef";
     const uint8_t cp = static_cast<uint8_t>(s.str[i + width - 1u]);
@@ -182,7 +182,7 @@ C4_ALWAYS_INLINE bool emit_scalar_dquo_needs_check_(uint8_t c) noexcept
 // The bytes after the lead byte of an escaped character never need an
 // escape themselves, so the caller may go on with s[i+1].
 template<class Emitter>
-C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_char_(Emitter *em, csubstr s, size_t pos, size_t i)
+C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_char_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i)
 {
     const uint8_t curr = static_cast<uint8_t>(s.str[i]);
     if C4_LIKELY(!emit_scalar_dquo_needs_check_(curr))
@@ -225,7 +225,7 @@ C4_NODISCARD C4_ALWAYS_INLINE size_t emit_scalar_dquo_char_(Emitter *em, csubstr
 }
 
 template<class Emitter>
-void emit_scalar_dquo_(Emitter *em, csubstr s)
+void emit_scalar_dquo_(Emitter *C4_RESTRICT em, csubstr s)
 {
     size_t pos = 0; // tracks the last character that was already written
     em->write_('"');
@@ -263,7 +263,7 @@ void emit_scalar_dquo_(Emitter *em, csubstr s)
 // SQUO
 
 template<class Emitter>
-size_t emit_scalar_squo_esc_squo_(Emitter *em, csubstr s, size_t pos, size_t i)
+size_t emit_scalar_squo_esc_squo_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i)
 {
     RYML_ASSERT_BASIC_(i < s.len);
     RYML_ASSERT_BASIC_(s[i] == '\'');
@@ -275,7 +275,7 @@ size_t emit_scalar_squo_esc_squo_(Emitter *em, csubstr s, size_t pos, size_t i)
 }
 
 template<class Emitter>
-size_t emit_scalar_squo_esc_newl_(Emitter *em, csubstr s, size_t pos, size_t *C4_RESTRICT i, typename Emitter::indent_type ilevel)
+size_t emit_scalar_squo_esc_newl_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t *C4_RESTRICT i, typename Emitter::indent_type ilevel)
 {
     RYML_ASSERT_BASIC_(*i < s.len);
     RYML_ASSERT_BASIC_(s[*i] == '\n');
@@ -290,7 +290,7 @@ size_t emit_scalar_squo_esc_newl_(Emitter *em, csubstr s, size_t pos, size_t *C4
 
 
 template<class Emitter>
-size_t emit_scalar_squo_esc_(Emitter *em, csubstr s, size_t pos, size_t *C4_RESTRICT i, typename Emitter::indent_type ilevel)
+size_t emit_scalar_squo_esc_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t *C4_RESTRICT i, typename Emitter::indent_type ilevel)
 {
     RYML_ASSERT_BASIC_(*i < s.len);
     RYML_ASSERT_BASIC_(s.str[*i] == '\n' || s.str[*i] == '\'');
@@ -304,7 +304,7 @@ size_t emit_scalar_squo_esc_(Emitter *em, csubstr s, size_t pos, size_t *C4_REST
 
 
 template<class Emitter>
-void emit_scalar_squo_nonewl_(Emitter *em, csubstr s)
+void emit_scalar_squo_nonewl_(Emitter *C4_RESTRICT em, csubstr s)
 {
     em->write_('\'');
     size_t pos = 0; // tracks the last character that was already written
@@ -333,7 +333,7 @@ void emit_scalar_squo_nonewl_(Emitter *em, csubstr s)
 
 
 template<class Emitter>
-void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+void emit_scalar_squo_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
     em->write_('\'');
     size_t pos = 0; // tracks the last character that was already written
@@ -452,7 +452,7 @@ void emit_scalar_literal_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::
 
 
 template<class Emitter>
-void emit_scalar_folded_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+void emit_scalar_folded_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
     RYML_ASSERT_BASIC_(s.find('\r') == csubstr::npos);
     csubstr trimmed = s.trimr('\n');
@@ -582,7 +582,7 @@ void emit_json_write_scalar_dquo_(Emitter *C4_RESTRICT em, csubstr s)
  * leading zero, and there must be digits before and after the point.
  * @pre s.is_number() must be true */
 template<class Emitter>
-void emit_json_write_number_(Emitter *em, csubstr s)
+void emit_json_write_number_(Emitter *C4_RESTRICT em, csubstr s)
 {
     RYML_ASSERT_BASIC_(s.is_number());
     const bool negative = s.str[0] == '-';
@@ -609,7 +609,7 @@ void emit_json_write_number_(Emitter *em, csubstr s)
 
 
 template<class Emitter>
-C4_NODISCARD bool emit_json_maybe_write_naninf_(Emitter *em, csubstr s)
+C4_NODISCARD bool emit_json_maybe_write_naninf_(Emitter *C4_RESTRICT em, csubstr s)
 {
     switch(s.len)
     {
