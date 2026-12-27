@@ -95,18 +95,16 @@ void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type il
         em->indent_(++ilevel); // indent the next line
     }
     size_t pos = 0; // tracks the last character that was already written
-    for(size_t i = 0; i < s.len; ++i)
+    void const *ptr;
+    while((ptr = memchr(s.str + pos, '\n', s.len - pos))) // NOLINT
     {
-        const char curr = s.str[i];
-        if(curr == '\n')
-        {
-            csubstr sub = s.range(pos, i);
-            em->write_(sub);  // write everything up to (including) this newline
-            i = detail::emit_escaped_newlines_(em, s, i);
-            pos = i+1;
-            if(pos < s.len)
-                em->indent_(ilevel + 1); // indent the next line
-        }
+        size_t i = static_cast<size_t>(static_cast<const char*>(ptr) - s.str);
+        RYML_ASSERT_BASIC_(i < s.len);
+        em->write_(s.range(pos, i));  // write everything up to this newline
+        i = detail::emit_escaped_newlines_(em, s, i);
+        pos = i+1;
+        RYML_ASSERT_BASIC_(pos <= s.len); // legal to loop again
+        em->indent_(ilevel + 1); // indent the next line
     }
     // write remaining characters at the end of the string
     if(pos < s.len)
