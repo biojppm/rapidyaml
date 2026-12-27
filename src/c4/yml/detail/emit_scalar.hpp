@@ -264,20 +264,44 @@ void emit_scalar_dquo_(Emitter *em, csubstr s)
 // SQUO
 
 template<class Emitter>
+size_t emit_scalar_squo_esc_squo_(Emitter *em, csubstr s, size_t pos, size_t i)
+{
+    RYML_ASSERT_BASIC_(i < s.len);
+    RYML_ASSERT_BASIC_(s[i] == '\'');
+    ++i;
+    RYML_ASSERT_BASIC_(pos <= i);
+    em->write_(s.range(pos, i)); // write everything up to (including) this squote
+    em->write_('\''); // write the squote again
+    pos = i;
+    return pos;
+}
+
+template<class Emitter>
+size_t emit_scalar_squo_esc_newl_(Emitter *em, csubstr s, size_t pos, size_t i, typename Emitter::indent_type ilevel)
+{
+    RYML_ASSERT_BASIC_(i < s.len);
+    RYML_ASSERT_BASIC_(s[i] == '\n');
+    RYML_ASSERT_BASIC_(pos <= i);
+    em->write_(s.range(pos, i));  // write everything up to (excluding) this newl
+    i = detail::emit_escaped_newlines_(em, s, i);
+    if(i < s.len)
+        em->indent_(ilevel + 1);
+    pos = i+1;
+    return pos;
+}
+
+
+template<class Emitter>
 void emit_scalar_squo_nonewl_(Emitter *em, csubstr s)
 {
     size_t pos = 0; // tracks the last character that was already written
     em->write_('\'');
-    for(size_t i = 0; i < s.len; ++i)
+    void const *ptr;
+    while((ptr = memchr(s.str + pos, '\'', s.len - pos))) // NOLINT
     {
-        if(s[i] == '\'')
-        {
-            csubstr sub = s.range(pos, i+1);
-            //_c4dbgpf("squote at {}. writing ~~~{}~~~", i, sub);
-            em->write_(sub); // write everything up to (including) this squote
-            em->write_('\''); // write the squote again
-            pos = i+1;
-        }
+        size_t i = static_cast<size_t>(static_cast<const char*>(ptr) - s.str);
+        RYML_ASSERT_BASIC_(i < s.len);
+        pos = detail::emit_scalar_squo_esc_squo_(em, s, pos, i);
     }
     // write remaining characters at the end of the string
     if(pos < s.len)
@@ -294,21 +318,12 @@ void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ile
     {
         if(s[i] == '\n')
         {
-            em->write_(s.range(pos, i));  // write everything up to (excluding) this char
-            //_c4dbgpf("newline at {}. writing ~~~{}~~~", i, s.range(pos, i));
-            i = detail::emit_escaped_newlines_(em, s, i);
-            //_c4dbgpf("newline --> {}", i);
-            if(i < s.len)
-                em->indent_(ilevel + 1);
-            pos = i+1;
+            pos = detail::emit_scalar_squo_esc_newl_(em, s, pos, i, ilevel);
+            i = pos - 1;
         }
         else if(s[i] == '\'')
         {
-            csubstr sub = s.range(pos, i+1);
-            //_c4dbgpf("squote at {}. writing ~~~{}~~~", i, sub);
-            em->write_(sub); // write everything up to (including) this squote
-            em->write_('\''); // write the squote again
-            pos = i+1;
+            pos = detail::emit_scalar_squo_esc_squo_(em, s, pos, i);
         }
     }
     // write remaining characters at the end of the string
