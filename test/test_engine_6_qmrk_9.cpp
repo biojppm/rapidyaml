@@ -991,6 +991,119 @@ ENGINE_TEST(QmrkRKCLpop2_nested, HAS_CONTAINER_KEYS,
     ___(ps.end_stream());
 }
 
+ENGINE_TEST(QmrkValStartsWithQmrk,
+            "? a\n"
+            ": ? b\n"
+            "  : c\n"
+            "  ? d\n"
+            "  : ? e\n"
+            "f: g\n"
+            ,
+            "a:\n"
+            "  b: c\n"
+            "  d:\n"
+            "    e: \n"
+            "f: g\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :a\n"
+            "+MAP\n"
+            "=VAL :b\n"
+            "=VAL :c\n"
+            "=VAL :d\n"
+            "+MAP\n"
+            "=VAL :e\n"
+            "=VAL :\n"
+            "-MAP\n"
+            "-MAP\n"
+            "=VAL :f\n"
+            "=VAL :g\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+      ___(ps.set_key_scalar_plain("a"));
+      ___(ps.begin_map_val_block());
+        ___(ps.set_key_scalar_plain("b"));
+        ___(ps.set_val_scalar_plain("c"));
+        ___(ps.add_sibling());
+        ___(ps.set_key_scalar_plain("d"));
+        ___(ps.begin_map_val_block());
+          ___(ps.set_key_scalar_plain("e"));
+          ___(ps.set_val_scalar_plain_empty());
+        ___(ps.end_map_block());
+      ___(ps.end_map_block());
+      ___(ps.add_sibling());
+      ___(ps.set_key_scalar_plain("f"));
+      ___(ps.set_val_scalar_plain("g"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(QmrkValStartsWithQmrk_containers, HAS_CONTAINER_KEYS,
+            "? a\n"
+            ": ? - b\n"
+            "  : c\n"
+            "  ? ? d\n"
+            "    : e\n"
+            "  : f\n"
+            ,
+            "a:\n"
+            "  ?\n"
+            "    - b\n"
+            "  : c\n"
+            "  ?\n"
+            "    d: e\n"
+            "  : f\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :a\n"
+            "+MAP\n"
+            "+SEQ\n"
+            "=VAL :b\n"
+            "-SEQ\n"
+            "=VAL :c\n"
+            "+MAP\n"
+            "=VAL :d\n"
+            "=VAL :e\n"
+            "-MAP\n"
+            "=VAL :f\n"
+            "-MAP\n"
+            "-MAP\n"
+            "-DOC\n"
+            "-STR\n"
+            "")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+      ___(ps.set_key_scalar_plain("a"));
+      ___(ps.begin_map_val_block());
+        ___(ps.begin_seq_key_block());
+          ___(ps.set_val_scalar_plain("b"));
+        ___(ps.end_seq_block());
+        ___(ps.set_val_scalar_plain("c"));
+        ___(ps.add_sibling());
+        ___(ps.begin_map_key_block());
+          ___(ps.set_key_scalar_plain("d"));
+          ___(ps.set_val_scalar_plain("e"));
+        ___(ps.end_map_block());
+        ___(ps.set_val_scalar_plain("f"));
+      ___(ps.end_map_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
 
 } // namespace yml
 } // namespace c4
