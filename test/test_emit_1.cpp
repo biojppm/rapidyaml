@@ -796,6 +796,7 @@ TEST(emit, leading_bom_is_quoted)
     Tree parsed = parse_in_arena(to_csubstr(yaml));
     EXPECT_EQ(parsed[0].key(), bom);
     EXPECT_EQ(parsed[0].val(), bom);
+    test_emit_yaml_same_ints_(t, yaml);
 }
 
 TEST(emit, empty_key_squo)

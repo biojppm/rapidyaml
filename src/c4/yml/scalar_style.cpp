@@ -165,12 +165,12 @@ bool scalar_style_query_plain_flow(csubstr scalar) noexcept
     case '{': case '}': case '[': case ']':
     case '#': case '`': case '%': case '@':
         return false;
-    case '\xef': // a leading BOM is read as an encoding mark
-        if(scalar.begins_with("\xef\xbb\xbf"))
-            return false;
-        break;
     case '-': case ':': case '?':
         if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
+            return false;
+        break;
+    case '\xef': C4_UNLIKELY20 // a leading BOM is read as an encoding mark
+        if(scalar.begins_with("\xef\xbb\xbf"))
             return false;
         break;
     }
@@ -250,12 +250,12 @@ bool scalar_style_query_plain_block(csubstr scalar) noexcept
     case '{': case '}': case '[': case ']':
     case '#': case '`': case '%': case '@':
         return false;
-    case '\xef': // a leading BOM is read as an encoding mark
-        if(scalar.begins_with("\xef\xbb\xbf"))
-            return false;
-        break;
     case '-': case ':': case '?':
         if(scalar.len == 1 || is_wsnl_(scalar.str[1]))
+            return false;
+        break;
+    case '\xef': C4_UNLIKELY20 // a leading BOM is read as an encoding mark
+        if(scalar.begins_with("\xef\xbb\xbf"))
             return false;
         break;
     }
