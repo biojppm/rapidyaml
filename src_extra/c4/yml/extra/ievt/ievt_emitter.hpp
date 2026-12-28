@@ -253,7 +253,7 @@ private:
 
     struct RrefHandler /// handler for @ref RREF elements
     {
-        evt_size refbeg; /// position at which the rref ends
+        evt_size refpos; /// position of the rref event
         evt_size refend; /// position at which the rref ends
         evt_size resume; /// position to resume after the rref ends
         evt_size rframe; /// handler to resume the rref ends.

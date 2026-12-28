@@ -869,16 +869,14 @@ IevtEmitter<Writer>::rref_start_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
     RYML_ASSERT_BASIC_(pos + 3 < m_evts_size);
-    // check cyclic reference
+    // check cyclic reference: it leads back to a reference being followed
     for(RrefHandler &C4_RESTRICT h : m_rref_stack)
     {
-        if C4_UNLIKELY ((m_evts[pos + 1] < pos && m_evts[pos + 2] > pos)
-                        ||
-                        (h.refbeg < m_evts[pos + 1] && h.refend > m_evts[pos + 1]))
+        if C4_UNLIKELY (m_evts[pos + 1] <= h.refpos && m_evts[pos + 2] > h.refpos)
             RYML_ERR_BASIC_("cyclic RREF element starting at pos={}", pos); // LCOV_EXCL_LINE
     }
     RrefHandler * C4_RESTRICT h = &m_rref_stack.emplace_top();
-    h->refbeg = m_evts[pos + 1];
+    h->refpos = pos;
     h->refend = m_evts[pos + 2];
     h->resume = pos + 3;
     h->rframe = 0;

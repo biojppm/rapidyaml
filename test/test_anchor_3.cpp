@@ -2556,6 +2556,56 @@ TEST(anchors, merge_chain_1_block)
                                "");
 }
 
+TEST(anchors, alias_to_sibling_0_block)
+{
+    test_resolve_with_options0(""
+                               "a: &a\n"
+                               "  k: &k [x]\n"
+                               "  l: *k\n"
+                               "r0: *a\n"
+                               "r1: [*a]\n"
+                               "r2: {<<: *a}\n"
+                               "r3:\n"
+                               "  <<: *a\n"
+                               ,
+                               "a:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "r0:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "r1: [{k: [x],l: [x]}]\n"
+                               "r2: {k: [x],l: [x]}\n"
+                               "r3:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "");
+}
+
+TEST(anchors, alias_to_sibling_0_flow)
+{
+    test_resolve_with_options0(""
+                               "a: &a {k: &k [x],l: *k}\n"
+                               "r0: {<<: *a}\n"
+                               "r1: [*a,*a]\n"
+                               ,
+                               "a: {k: [x],l: [x]}\n"
+                               "r0: {k: [x],l: [x]}\n"
+                               "r1: [{k: [x],l: [x]},{k: [x],l: [x]}]\n"
+                               "");
+}
+
+TEST(anchors, alias_to_sibling_1_nested)
+{
+    test_resolve_with_options0(""
+                               "a: &a [&k [&j [x],*j],*k]\n"
+                               "r: *a\n"
+                               ,
+                               "a: [[[x],[x]],[[x],[x]]]\n"
+                               "r: [[[x],[x]],[[x],[x]]]\n"
+                               "");
+}
+
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------

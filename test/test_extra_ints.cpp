@@ -2108,6 +2108,27 @@ TEST(ints, rref_seq_cyclic)
     }));
 }
 
+TEST(ints, rref_seq_cyclic_indirect)
+{
+    using namespace ievt;
+    std::string src = "- a\n- b\n- c\n";
+    evt_bits evts[] = {
+        BSTR,
+        BDOC,
+        VAL_|BSEQ,
+        VAL_|SCLR|PLAI, 2, 1,
+        RREF, 9, 15, // leads to the next one
+        VAL_|SCLR|PLAI, 6, 1,
+        RREF, 3, 9, // leads to the previous one
+        ESEQ,
+        EDOC,
+        ESTR,
+    };
+    RYML_EXPECT_ERROR(check_error_basic([&]{
+        (void)emit_evts(src, evts);
+    }));
+}
+
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
