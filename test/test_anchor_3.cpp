@@ -2403,6 +2403,60 @@ TEST(anchors, nested_rref0_1)
                                "");
 }
 
+TEST(anchors, size_limit_0)
+{
+    test_resolve_with_options0(""
+                               "a0: &a0 [x]\n"
+                               "b0: [*a0,*a0,*a0,*a0,*a0,*a0]\n"
+                               "a1: &a1 [x]\n"
+                               "b1: [*a1,*a1,*a1,*a1,*a1,*a1]\n"
+                               "a2: &a2 [x]\n"
+                               "b2: [*a2,*a2,*a2,*a2,*a2,*a2]\n"
+                               "a3: &a3 [x]\n"
+                               "b3: [*a3,*a3,*a3,*a3,*a3,*a3]\n"
+                               ,
+                               "a0: [x]\n"
+                               "b0: [[x],[x],[x],[x],[x],[x]]\n"
+                               "a1: [x]\n"
+                               "b1: [[x],[x],[x],[x],[x],[x]]\n"
+                               "a2: [x]\n"
+                               "b2: [[x],[x],[x],[x],[x],[x]]\n"
+                               "a3: [x]\n"
+                               "b3: [[x],[x],[x],[x],[x],[x]]\n"
+                               "");
+}
+
+TEST(anchors, size_limit_1)
+{
+    csubstr yaml = ""
+        "a: &a {k0: 0,k1: 1,k2: 2,k3: 3}\n"
+        "b: &b {<<: *a}\n"
+        "c: [*b,*b,*b,*b]\n"
+        "";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}.max_size_multiplier(2u));
+    test_resolve_with_options_(yaml, ResolveOptions{}.max_size_multiplier(3u),
+                               "a: {k0: 0,k1: 1,k2: 2,k3: 3}\n"
+                               "b: {k0: 0,k1: 1,k2: 2,k3: 3}\n"
+                               "c: [{k0: 0,k1: 1,k2: 2,k3: 3},{k0: 0,k1: 1,k2: 2,k3: 3},{k0: 0,k1: 1,k2: 2,k3: 3},{k0: 0,k1: 1,k2: 2,k3: 3}]\n"
+                               "");
+}
+
+TEST(anchors, size_limit_2)
+{
+    csubstr yaml = ""
+        "- &a {k0: 0,k1: 1}\n"
+        "- &b {y: &y {z: 1}}\n"
+        "- {<<: [*b,*a]}\n"
+        "- [*b,*b]\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false).max_size_multiplier(2u),
+                               "- &a {k0: 0,k1: 1}\n"
+                               "- &b {y: &y {z: 1}}\n"
+                               "- {y: {z: 1},k0: 0,k1: 1}\n"
+                               "- [{y: {z: 1}},{y: {z: 1}}]\n"
+                               "");
+}
+
 
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
