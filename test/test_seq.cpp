@@ -1,5 +1,6 @@
 #include "./test_lib/test_utils.hpp"
 #include "./test_lib/test_helpers_tree.hpp"
+#include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
 #include "c4/yml/emit.hpp"
 #include "c4/yml/parse.hpp"
@@ -332,6 +333,10 @@ TEST(seq_of_seq, indentless_parent_with_dash_ending_the_line)
             EXPECT_EQ(t["k"][2].val(), "");
             EXPECT_EQ(t["j"].val(), "c");
         });
+        TreeAndInts ti(yaml);
+        const char expected[] = "k:\n  - - a\n  - - b\n  - \nj: c\n";
+        test_emit_yaml_(ti, expected);
+        test_emit_yaml_same_ints_(ti.tree, expected);
     }
     {
         SCOPED_TRACE("previous seq ends in an empty val");
@@ -341,6 +346,10 @@ TEST(seq_of_seq, indentless_parent_with_dash_ending_the_line)
             EXPECT_EQ(t["k"][0][0].val(), "");
             EXPECT_EQ(t["k"][1].val(), "");
         });
+        TreeAndInts ti("k:\n- -\n-\n");
+        const char expected[] = "k:\n  - - \n  - \n";
+        test_emit_yaml_(ti, expected);
+        test_emit_yaml_same_ints_(ti.tree, expected);
     }
 }
 
