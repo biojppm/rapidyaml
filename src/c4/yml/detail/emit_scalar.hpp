@@ -11,13 +11,24 @@
 #include "c4/yml/detail/swar.hpp"
 #endif
 
+
 namespace c4 {
 namespace yml {
 namespace detail {
 
 C4_ALWAYS_INLINE C4_NODISCARD static bool scalar_is_multiline_(csubstr scalar) noexcept
 {
-    return memchr(scalar.str, '\n', scalar.len);
+    if(scalar.len < swar_min_len_)
+    {
+        for(size_t i = 0; i < scalar.len; ++i)
+            if(scalar.str[i] == '\n')
+                return true;
+        return false;
+    }
+    else
+    {
+        return memchr(scalar.str, '\n', scalar.len);
+    }
 }
 
 C4_ALWAYS_INLINE C4_NODISCARD bool emit_scalar_plain_is_docsimilar_(csubstr s) noexcept
