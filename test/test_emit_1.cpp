@@ -799,6 +799,23 @@ TEST(emit, leading_bom_is_quoted)
     test_emit_yaml_same_ints_(t, yaml);
 }
 
+TEST(emit, document_marker_key_at_root_is_not_indented)
+{
+    for(csubstr marker : {csubstr("---"), csubstr("..."), csubstr("---a")})
+    {
+        Tree t;
+        NodeRef r = t.rootref();
+        r.set_map(BLOCK);
+        r["a"].set_val("1");
+        r[marker].set_val("2");
+        r["b"].set_val("3");
+        std::string yaml = emitrs_yaml<std::string>(t);
+        std::string key(marker.str, marker.len);
+        EXPECT_EQ(yaml, "a: 1\n" + key + ": 2\nb: 3\n");
+        test_emit_yaml_same_ints_(t, yaml);
+    }
+}
+
 TEST(emit, empty_key_squo)
 {
     {

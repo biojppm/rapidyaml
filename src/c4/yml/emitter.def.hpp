@@ -579,7 +579,14 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     else
     {
         write_pws_and_pend_(PWS_NONE_);
+        // a document marker followed by ':' is a valid key at 0-indentation,
+        // and indenting it would break the map
+        const bool is_marker = m_ilevel == 0
+            && (key.begins_with("---") || key.begins_with("..."))
+            && (key.len == 3 || (key.str[3] != ' ' && key.str[3] != '\t' && key.str[3] != '\n'));
+        m_ilevel += is_marker;
         blck_write_scalar_(key, ty.m_bits & KEY_STYLE);
+        m_ilevel -= is_marker;
     }
     if(use_qmrk)
         pend_newl_();

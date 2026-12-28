@@ -74,6 +74,7 @@
 - [PR#754](https://github.com/biojppm/rapidyaml/pull/754): Tree: fix reuse of moved-from trees after move construction or assignment, by @eps82-pitt.
 - [PR#755](https://github.com/biojppm/rapidyaml/pull/755): parser: reject multiline quoted scalars as implicit block map keys (fixes [#472](https://github.com/biojppm/rapidyaml/issues/472)), by @eps82-pitt.
 - Emit fix: quote scalars starting with a byte order mark.
+- Emit fix: do not indent a `---` or `...` key in a root block map.
 
 
 ### Thanks
