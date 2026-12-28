@@ -270,7 +270,14 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
             if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_block_ievt(key);
             write_pws_and_pend_(PWS_NONE_);
+            // a document marker followed by ':' is a valid key at 0-indentation,
+            // and indenting it would break the map
+            const bool is_marker = m_ilevel == 0
+                && (key.begins_with("---") || key.begins_with("..."))
+                && (key.len == 3 || (key.str[3] != ' ' && key.str[3] != '\t' && key.str[3] != '\n'));
+            m_ilevel += is_marker;
             blck_write_scalar_(key, evt);
+            m_ilevel -= is_marker;
         }
         else
         {
@@ -758,7 +765,12 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
                 evt |= detail::scalar_style_choose_block_ievt(val);
                 RYML_ASSERT_BASIC_(!(evt & (ievt::LITL|ievt::FOLD))); // litl/fold scalars require qmark
             }
+            const bool is_marker = statekey && m_ilevel == 0
+                && (val.begins_with("---") || val.begins_with("..."))
+                && (val.len == 3 || (val.str[3] != ' ' && val.str[3] != '\t' && val.str[3] != '\n'));
+            m_ilevel += is_marker;
             blck_write_scalar_(val, evt);
+            m_ilevel -= is_marker;
             pos += 3;
             if((evt & (ievt::LITL|ievt::FOLD)) || (statekey && qmrk))
                 pend_newl_();
