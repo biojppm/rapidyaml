@@ -2404,6 +2404,34 @@ TEST(anchors, nested_rref0_1)
 }
 
 
+TEST(anchors, block_containers_resolved_into_flow)
+{
+    // scalars which can be plain only in block containers
+    test_resolve_with_options0("a: &k\n  - x, y\n  - ?x\n  - z\nb: [*k,*k]\nc: {d: *k}\n",
+                               "a:\n  - x, y\n  - ?x\n  - z\nb: [['x, y','?x',z],['x, y','?x',z]]\nc: {d: ['x, y','?x',z]}\n");
+    test_resolve_with_options0("a: &k\n  x, y: u, v\n  w:: z\n  s:\n    - t]\nb: [*k]\n",
+                               "a:\n  x, y: u, v\n  w:: z\n  s:\n    - t]\nb: [{'x, y': 'u, v',w:: z,s: ['t]']}]\n");
+    // merged
+    test_resolve_with_options0("a: &k\n  s:\n    - t]\nb: {<<: *k}\nc: {<<: *k}\n", "a:\n  s:\n    - t]\nb: {s: ['t]']}\nc: {s: ['t]']}\n");
+    // multiline
+    test_resolve_with_options0("a: &k\n  - x,\n\n    y\nb: [*k]\n", "a:\n  - x,\n\n    y\nb: [[\"x,\\ny\"]]\n");
+    // in multiline flow containers
+    test_resolve_with_options0("a: &k\n  - x, y\n  - \nb: [\n    *k\n  ]\nc: {\n    d: *k\n  }\n",
+                               "a:\n  - x, y\n  - \nb: [\n    ['x, y',null]\n  ]\nc: {\n    d: ['x, y',null]\n  }\n");
+}
+
+TEST(anchors, empty_items_resolved_into_flow)
+{
+    // these would vanish
+    test_resolve_with_options0("a: &k\nb: [*k]\nc: [\n    *k,\n    *k\n  ]\nd: {e: *k}\n",
+                               "a: \nb: [null]\nc: [\n    null,\n    null\n  ]\nd: {e: }\n");
+    test_resolve_with_options0("a: &k\n  - \nb: [*k]\nc: [\n    *k\n  ]\n", "a:\n  - \nb: [[null]]\nc: [\n    [null]\n  ]\n");
+    test_resolve_with_options0("a: &k !t\nb: [*k]\nc: [\n    *k\n  ]\n", "a: !t \nb: [!t ]\nc: [\n    !t \n  ]\n");
+    test_resolve_with_options0("a: &k\n  - !t x\n  - \nb: [*k]\n", "a:\n  - !t x\n  - \nb: [[!t x,null]]\n");
+    test_resolve_with_options0("a: &k\nb: [\n    !t x,\n    *k\n  ]\n", "a: \nb: [\n    !t x,\n    null\n  ]\n");
+}
+
+
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------

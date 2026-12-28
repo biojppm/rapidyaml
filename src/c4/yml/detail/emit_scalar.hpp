@@ -105,10 +105,44 @@ inline char plain_scalar_quote_(csubstr s, bool as_key, bool flow) noexcept
 }
 
 
+// Some parsers, such as libyaml, need the ':' to be at most 1024
+// characters after the start of a flow key without '?'. YAML 1.2.2 has
+// this limit only for block keys and for keys of single-pair flow maps.
+// These are characters, not bytes, and include the anchor, the tag, the
+// quotes and the escapes.
+enum : size_t { implicit_key_max_chars_ = 1024u }; // NOLINT
+
+inline size_t count_chars_(csubstr s) noexcept
+{
+    size_t count = 0;
+    for(size_t i = 0; i < s.len; ++i) // skip the UTF-8 continuation bytes
+        count += (static_cast<uint8_t>(s.str[i]) & 0xc0u) != 0x80u;
+    return count;
+}
+
+/** use this as the emitter in the functions below to count the
+ * characters that they write */
+struct CharCounter_
+{
+    using indent_type = size_t;
+    size_t count = 0;
+    void write_(char) noexcept { ++count; }
+    void write_(csubstr s) noexcept { count += count_chars_(s); }
+    void newl_() noexcept { ++count; }
+    void indent_(indent_type level) noexcept { count += 2u * level; }
+};
+
+
+/** whether a plain scalar is indented because it starts like a document marker */
+C4_ALWAYS_INLINE bool emit_scalar_plain_is_indented_(csubstr s, size_t ilevel) noexcept
+{
+    return ilevel == 0 && (s.begins_with("...") || s.begins_with("---"));
+}
+
 template<class Emitter>
 void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
-    if C4_UNLIKELY(ilevel == 0 && (s.begins_with("...") || s.begins_with("---")))
+    if C4_UNLIKELY(emit_scalar_plain_is_indented_(s, static_cast<size_t>(ilevel)))
     {
         em->indent_(ilevel + 1); // indent the next line
         ++ilevel;
@@ -117,7 +151,7 @@ void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type il
     for(size_t i = 0; i < s.len; ++i)
     {
         const char curr = s.str[i];
-        if(curr == '\n')
+        if C4_UNLIKELY(curr == '\n')
         {
             csubstr sub = s.range(pos, i);
             em->write_(sub);  // write everything up to (including) this newline
@@ -380,6 +414,69 @@ void emit_scalar_folded_(Emitter *em, csubstr s, typename Emitter::indent_type i
     }
     for(size_t i = !is_newline_only; i < numnewlines_at_end; ++i)
         em->newl_();
+}
+
+
+
+/** the number of characters written before a key with an anchor or a tag
+ * @param anchor the anchor of the key, or null
+ * @param tag the tag of the key, or null. It can be empty. */
+inline size_t count_key_props_chars_(csubstr const* anchor, csubstr const* tag) noexcept
+{
+    size_t count = 0;
+    if(anchor)
+        count += 2u + count_chars_(*anchor); // the '&' and the space
+    if(tag)
+        count += (tag->begins_with('!') ? 1u : 2u) + count_chars_(*tag); // the space, and maybe a '!'
+    return count;
+}
+
+/** whether a scalar key is too long for a flow map, and needs a '?'
+ * @param key the key
+ * @param props the number of characters of the anchor and the tag
+ * @param quote the quote with which the key is written, or 0
+ * @param ilevel the indentation level */
+C4_NODISCARD C4_NO_INLINE inline bool flow_key_requires_qmark_(csubstr key, size_t props, char quote, size_t ilevel)
+{
+    // the parsers with this limit read the '?' in {?key: val} as the
+    // indicator, and would reject {? ?key: val}
+    if(!quote && key.begins_with('?'))
+        return false;
+    if(key.len > 4u * implicit_key_max_chars_) // each character has at most 4 bytes
+        return true;
+    CharCounter_ em;
+    em.count = props;
+    if(quote == '"')
+    {
+        emit_scalar_dquo_(&em, key);
+    }
+    else if(!has_char_(key, '\n') && (quote ? !has_char_(key, '\'') : !emit_scalar_plain_is_indented_(key, ilevel)))
+    {
+        em.count += quote ? 2u : 0u;
+        if(em.count + key.len <= implicit_key_max_chars_)
+            return false;
+        em.write_(key);
+    }
+    else if(quote)
+    {
+        emit_scalar_squo_(&em, key, ilevel);
+    }
+    else
+    {
+        emit_scalar_plain_(&em, key, ilevel);
+    }
+    return em.count > implicit_key_max_chars_;
+}
+
+/** whether a scalar key may be too long for a flow map: a quick check
+ * to avoid calling @ref flow_key_requires_qmark_() for short keys */
+C4_NODISCARD C4_ALWAYS_INLINE bool flow_key_may_require_qmark_(csubstr key, size_t props, size_t ilevel) noexcept
+{
+    // Each byte takes at most 4 characters, eg "\x01", or more if it is
+    // a newline: it can be doubled, and the next line is indented. There
+    // are also two quotes.
+    const size_t max = implicit_key_max_chars_ - 2u;
+    return key.len > max / 4u || props + (key.len * (4u + (2u * ilevel))) > max;
 }
 
 

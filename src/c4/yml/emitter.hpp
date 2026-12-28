@@ -144,7 +144,7 @@ private:
     void blck_write_scalar_(csubstr str, type_bits type);
 
     void flow_seq_open_entry_(id_type id);
-    void flow_map_open_entry_(id_type id);
+    void flow_map_open_entry_(id_type id, bool from_block);
     void flow_close_entry_sl_(id_type id, id_type last_sibling, Pws_e pend_after);
     void flow_close_entry_ml_(id_type id, id_type last_sibling, Pws_e pend_after);
     void flow_write_scalar_(csubstr str, type_bits type);
