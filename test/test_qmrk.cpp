@@ -237,15 +237,16 @@ TEST(qmrk, missing_val_before_key_starting_with_token_character)
             EXPECT_EQ(map[1].key(), key);
             EXPECT_EQ(map[1].val(), "c");
         });
+        TreeAndInts ti(to_csubstr(nested));
+        const std::string expected = "- a: \n  " + k + ": c\n";
+        test_emit_yaml_(ti, expected);
+        test_emit_yaml_same_ints_(ti.tree, expected);
     }
     // these are not keys
     for(csubstr yaml : {csubstr("? a\n- b\n"), csubstr("? a\n-\n"), csubstr("? a\n:b\n"), csubstr("? 'a' -b: c\n")})
     {
         RYML_TRACE_FMT("yaml=[[[\n{}]]]", yaml);
-        Tree t;
-        ExpectError::check_error_parse(&t, [&t, yaml]{
-            t = parse_in_arena(yaml);
-        });
+        test_parse_err_yaml_(yaml);
     }
 }
 
