@@ -884,11 +884,10 @@ IevtEmitter<Writer>::rref_start_(evt_size pos)
     h->rframe = 0;
     if(m_rref_stack.m_size > 1)
     {
-        while(h->rframe + 1 < static_cast<evt_size>(m_rref_stack.m_size)
-             && h->resume == m_rref_stack.top(static_cast<id_type>(h->rframe) + 1).refend)
-        {
-            ++h->rframe; // LCOV_EXCL_LINE
-        }
+        // when the previous one ends here as well, also pop all those that end with it
+        RrefHandler const& C4_RESTRICT prev = m_rref_stack.top(1);
+        if(h->resume == prev.refend)
+            h->rframe = prev.rframe + 1;
     }
     if(!h->rframe)
     {
@@ -913,11 +912,11 @@ IevtEmitter<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
             pos = h->resume;
             m_rref_stack.pop();
             for(evt_size i = 0, numframes = h->rframe; i < numframes; ++i)
-            {   // LCOV_EXCL_START
+            {
                 h = &m_rref_stack.top();
                 pos = h->resume;
                 m_rref_stack.pop();
-            }   // LCOV_EXCL_STOP
+            }
             RYML_ASSERT_BASIC_(pos < m_evts_size);
         }
         if(m_evts[pos] & ~ievt::PEX2) // nonzero
