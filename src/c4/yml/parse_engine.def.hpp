@@ -7723,7 +7723,12 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
     }
     const char first = m_evt_handler->m_curr->line_contents.rem.str[0];
     _c4dbgpf("mapblck[RKCL]: '{}'", first);
-    if(first == ':')
+    // `:`, `?` and `-` are tokens only when followed by whitespace.
+    // Otherwise, they start a plain scalar, which is the next key.
+    const bool is_token = m_evt_handler->m_curr->line_contents.rem.len == 1
+        || m_evt_handler->m_curr->line_contents.rem.str[1] == ' '
+        || m_evt_handler->m_curr->line_contents.rem.str[1] == '\t';
+    if(first == ':' && is_token)
     {
         _c4dbgp("mapblck[RKCL]: found the colon");
         _line_progressed(1);
@@ -7753,7 +7758,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             return false; // finish mapblck
         }
     }
-    else if(first == '?')
+    else if(first == '?' && is_token)
     {
         _c4dbgp("mapblck[RKCL]: got '?'");
         if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token() || !_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
@@ -7776,47 +7781,28 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             return false;
         }
     }
-    else if(first == '-')
+    else if(first == '-' && _is_doc_begin(m_evt_handler->m_curr->line_contents.rem))
     {
-        _c4dbgp("mapblck[RKCL]: maybe start doc?");
-        if C4_LIKELY (m_evt_handler->m_curr->line_contents.indentation == 0
-                      && _is_doc_begin_token(m_evt_handler->m_curr->line_contents.rem)
-                      && m_evt_handler->m_curr->at_first_token())
-        {
-            _c4dbgp("mapblck[RKCL]: end+start doc");
-            _start_doc_suddenly();
-            _line_progressed(3);
-            _maybe_skip_whitespace_tokens();
-            return false; // finish mapblck
-        }
-        else
-        {
-            _c4err("parse error"); // LCOV_EXCL_LINE
-        }
+        _c4dbgp("mapblck[RKCL]: end+start doc");
+        _start_doc_suddenly();
+        _line_progressed(3);
+        _maybe_skip_whitespace_tokens();
+        return false; // finish mapblck
     }
-    else if(first == '.')
+    else if(first == '.' && _is_doc_end(m_evt_handler->m_curr->line_contents.rem))
     {
-        _c4dbgp("mapblck[RKCL]: maybe end doc?");
-        if C4_LIKELY (m_evt_handler->m_curr->line_contents.indentation == 0
-                      && _is_doc_end_token(m_evt_handler->m_curr->line_contents.rem)
-                      && m_evt_handler->m_curr->at_first_token())
-        {
-            _c4dbgp("mapblck[RKCL]: end+start doc");
-            _end_doc_suddenly();
-            _line_progressed(3);
-            _maybe_skipchars(" \t");
-            _check_doc_end_tokens();
-            return false; // finish mapblck
-        }
-        else
-        {
-            _c4err("parse error"); // LCOV_EXCL_LINE
-        }
+        _c4dbgp("mapblck[RKCL]: end doc");
+        _end_doc_suddenly();
+        _line_progressed(3);
+        _maybe_skipchars(" \t");
+        _check_doc_end_tokens();
+        return false; // finish mapblck
     }
     else/* if(m_was_inside_qmrk) */
     {
         _c4dbgp("mapblck[RKCL]: missing :");
         if C4_LIKELY (first != ' ' && first != '\t' &&
+                      !(first == '-' && is_token) &&
                       m_evt_handler->m_curr->indentation_eq()
                       && m_evt_handler->m_curr->at_first_token())
         {

@@ -256,11 +256,11 @@ ENGINE_TEST(QmrkIndentSeq5, HAS_CONTAINER_KEYS,
 
 ENGINE_TEST_ERRLOC(QmrkIndent00, Location(2, 2), "?\na")
 
-ENGINE_TEST_ERRLOC(QmrkIndent01_0, Location(2, 1), "?\n?a")
-ENGINE_TEST_ERRLOC(QmrkIndent01_1, Location(2, 1), "?\n-a")
+ENGINE_TEST_ERRLOC(QmrkIndent01_0, Location(2, 3), "?\n?a")
+ENGINE_TEST_ERRLOC(QmrkIndent01_1, Location(2, 3), "?\n-a")
 
-ENGINE_TEST_ERRLOC(QmrkIndent01_2_0, Location(2, 1), "?\n?a?")
-ENGINE_TEST_ERRLOC(QmrkIndent01_2_1, Location(2, 1), "?\n-a?")
+ENGINE_TEST_ERRLOC(QmrkIndent01_2_0, Location(2, 4), "?\n?a?")
+ENGINE_TEST_ERRLOC(QmrkIndent01_2_1, Location(2, 4), "?\n-a?")
 
 ENGINE_TEST(QmrkIndent01_3_0,
             "?\n?"

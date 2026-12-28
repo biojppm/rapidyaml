@@ -207,6 +207,48 @@ TEST(qmrk, emit_before_anchor_and_tag)
     }
 }
 
+TEST(qmrk, missing_val_before_key_starting_with_token_character)
+{
+    for(csubstr key : {csubstr(":b"), csubstr("?b"), csubstr("-b"), csubstr("-1"), csubstr("::"), csubstr(".b"), csubstr("--b")})
+    {
+        const std::string k(key.str, key.len);
+        for(const char *first : {"? a\n", "? 'a'\n", "? \"a\"\n", "? a # comment\n\n", "? &x !t a\n"})
+        {
+            const std::string yaml = first + k + ": c\n";
+            RYML_TRACE_FMT("yaml=[[[\n{}]]]", to_csubstr(yaml));
+            test_check_emit_check(to_csubstr(yaml), [&](Tree const& t){
+                ConstNodeRef root = t.rootref();
+                ASSERT_EQ(root.num_children(), 2u);
+                EXPECT_EQ(root[0].key(), "a");
+                ASSERT_TRUE(root[0].has_val());
+                EXPECT_EQ(root[0].val(), "");
+                EXPECT_EQ(root[1].key(), key);
+                EXPECT_EQ(root[1].val(), "c");
+            });
+        }
+        // also when nested
+        const std::string nested = "- ? a\n  " + k + ": c\n";
+        RYML_TRACE_FMT("yaml=[[[\n{}]]]", to_csubstr(nested));
+        test_check_emit_check(to_csubstr(nested), [&](Tree const& t){
+            ConstNodeRef map = t[0];
+            ASSERT_EQ(map.num_children(), 2u);
+            EXPECT_EQ(map[0].key(), "a");
+            EXPECT_EQ(map[0].val(), "");
+            EXPECT_EQ(map[1].key(), key);
+            EXPECT_EQ(map[1].val(), "c");
+        });
+    }
+    // these are not keys
+    for(csubstr yaml : {csubstr("? a\n- b\n"), csubstr("? a\n-\n"), csubstr("? a\n:b\n"), csubstr("? 'a' -b: c\n")})
+    {
+        RYML_TRACE_FMT("yaml=[[[\n{}]]]", yaml);
+        Tree t;
+        ExpectError::check_error_parse(&t, [&t, yaml]{
+            t = parse_in_arena(yaml);
+        });
+    }
+}
+
 TEST(qmrk, emit_multiline_plain_and_squo_keys)
 {
     // an implicit key must fit in one line
