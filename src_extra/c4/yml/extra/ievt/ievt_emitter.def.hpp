@@ -61,34 +61,14 @@ C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, 
 {
     return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap);
 }
-inline bool isempty_rref(evt_bits const* C4_RESTRICT evts, evt_size pos)
-{
-    RYML_ASSERT_BASIC_(evts[pos] & ievt::RREF);
-    evt_size end = evts[pos + 2];
-    pos = evts[pos + 1];
-    RYML_ASSERT_BASIC_(pos <= end);
-    pos = nextpos(evts, pos);
-    while(pos != end)
-    {
-        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA))
-            return false;
-        else if(evts[pos] & ievt::RREF)
-            return isempty_rref(evts, pos);
-        RYML_ASSERT_BASIC_(!(evts[pos] & ievt::END_));
-        pos = nextpos(evts, pos);
-    }
-    return true; // LCOV_EXCL_LINE
-}
 inline bool isempty(evt_bits const* C4_RESTRICT evts, evt_size pos)
 {
     RYML_ASSERT_BASIC_(detail::seqormap(evts[pos]));
     ++pos;
     while(true)
     {
-        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA))
+        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA|ievt::RREF)) // RREFs are never empty
             return false;
-        else if(evts[pos] & ievt::RREF)
-            return isempty_rref(evts, pos);
         else if(evts[pos] & ievt::END_)
             return true;
         pos = nextpos(evts, pos);

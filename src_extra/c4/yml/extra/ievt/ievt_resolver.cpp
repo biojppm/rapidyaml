@@ -724,7 +724,7 @@ void IevtResolver::send_anchor_container_bulk_(AnchorData_ const* anch)
             _c4dbgpf("ANCH[{}] bulk: duplicate, prev sent to {}:{}", anch->visit_count, anch->bulk.beg, anch->bulk.end);
             if( ! m_opts.ievt_use_rref())
                 copy_mem_(dst, anch->bulk.beg, anch->bulk.end);
-            else
+            else if(anch->bulk.end > anch->bulk.beg) // the emitter does not expect empty RREFs
                 write_rref_(anch->bulk.beg, anch->bulk.end);
         }
         else if(rng_is_set_(anch->dst)) // data was already sent, but it contained anchors
