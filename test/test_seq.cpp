@@ -315,6 +315,35 @@ TEST(seq_of_map, with_tags)
     }
 }
 
+TEST(seq_of_seq, indentless_parent_with_dash_ending_the_line)
+{
+    for(csubstr yaml : {csubstr("k:\n- - a\n-\n  - b\n-\nj: c\n"),
+                        csubstr("k:\r\n- - a\r\n-\r\n  - b\r\n-\r\nj: c\r\n"),
+                        csubstr("k:\n- - a\n- \n  - b\n- \nj: c\n"),
+                        csubstr("k:\n- - a\n- # comment\n  - b\n- # comment\nj: c\n")})
+    {
+        RYML_TRACE_FMT("yaml=[[[\n{}]]]", yaml);
+        test_check_emit_check(yaml, [](Tree const& t){
+            ASSERT_EQ(t["k"].num_children(), 3u);
+            ASSERT_EQ(t["k"][0].num_children(), 1u);
+            EXPECT_EQ(t["k"][0][0].val(), "a");
+            ASSERT_EQ(t["k"][1].num_children(), 1u);
+            EXPECT_EQ(t["k"][1][0].val(), "b");
+            EXPECT_EQ(t["k"][2].val(), "");
+            EXPECT_EQ(t["j"].val(), "c");
+        });
+    }
+    {
+        SCOPED_TRACE("previous seq ends in an empty val");
+        test_check_emit_check("k:\n- -\n-\n", [](Tree const& t){
+            ASSERT_EQ(t["k"].num_children(), 2u);
+            ASSERT_EQ(t["k"][0].num_children(), 1u);
+            EXPECT_EQ(t["k"][0][0].val(), "");
+            EXPECT_EQ(t["k"][1].val(), "");
+        });
+    }
+}
+
 TEST(seq_of_map, missing_scalars_v1)
 {
     Tree t = parse_in_arena(R"(a:
