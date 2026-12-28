@@ -164,6 +164,128 @@ kanchor: 6
 )");
 }
 
+TEST(anchors, resolved_plain_scalars_are_quoted_when_needed)
+{
+    // these cannot be plain in a flow container; some of them also not
+    // as the value of an explicit key
+    struct PlainCase { const char *scalar; bool quoted_in_block; };
+    const PlainCase cases[] = {
+        {"x, y", false}, {"x[0]", false}, {"x{0}", false}, {"x]", false}, {"x}", false},
+        {"?x", false}, {":x", false}, {"x:?y", false},
+        {"x:", true}, {"-", true}, {"?", true},
+    };
+    for(PlainCase const& c : cases)
+    {
+        RYML_TRACE_FMT("scalar={}", to_csubstr(c.scalar));
+        const std::string s = c.scalar, q = "'" + s + "'";
+        const std::string yaml = "&k " + s + ": v\nseq: [*k]\nmap: {a: *k}\n? |\n  b\n: *k\n";
+        const std::string resolved = s + ": v\nseq: [" + q + "]\nmap: {a: " + q + "}\n? |\n  b\n: " + (c.quoted_in_block ? q : s) + "\n";
+        test_resolve_with_options0(yaml, resolved);
+    }
+    // the anchor can be in a key or in a value, and likewise for the alias
+    test_resolve_with_options0("&k x, y: &v u, v\na: [*k,*v]\nb: {*k : *v,*v : *k}\n",
+                               "x, y: u, v\na: ['x, y','u, v']\nb: {'x, y': 'u, v','u, v': 'x, y'}\n");
+    // multiline
+    test_resolve_with_options0("a: &k x\n\n  y\nb: {*k : v}\n", "a: x\n\n  y\nb: {\"x\\ny\": v}\n");
+    test_resolve_with_options0("a: &k x,\n\n  y\nb: [*k]\n", "a: x,\n\n  y\nb: [\"x,\\ny\"]\n");
+}
+
+TEST(anchors, block_maps_merged_into_flow)
+{
+    const std::string m = "\n  x, y: u, v\n  w:: '1'\n  n: \n  s: t]\n", f = "'x, y': 'u, v',w:: '1',n: ,s: 't]'";
+    test_resolve_with_options0("m: &m" + m + "b: {<<: *m}\nc: {<<: *m}\n", "m:" + m + "b: {" + f + "}\nc: {" + f + "}\n");
+    // with other keys
+    test_resolve_with_options0("m: &m" + m + "b: {a: b,<<: *m,s: 1}\n", "m:" + m + "b: {a: b,'x, y': 'u, v',w:: '1',n: ,s: 1}\n");
+    test_resolve_with_options0("m: &m" + m + "l: &l\n  o: p]\nb: {<<: [*m,*l]}\n", "m:" + m + "l:\n  o: p]\nb: {" + f + ",o: 'p]'}\n");
+    // nested merges
+    test_resolve_with_options0("m: &m" + m + "l: &l\n  <<: *m\n  o: p]\nb: {<<: *l}\nc: *l\n", "m:" + m + "l:" + m + "  o: p]\nb: {" + f + ",o: 'p]'}\nc:" + m + "  o: p]\n");
+    test_resolve_with_options0("m: &m" + m + "k: &k\n  o: p]\nl: &l\n  <<: [*m,*k]\nb: {<<: *l}\n", "m:" + m + "k:\n  o: p]\nl:" + m + "  o: p]\nb: {" + f + ",o: 'p]'}\n");
+    // scalars from flow containers do not change
+    test_resolve_with_options0("m: &m\n  a: [x:?y]\nb: {<<: *m}\n", "m:\n  a: [x:?y]\nb: {a: [x:?y]}\n");
+    test_resolve_with_options0("m: &m\n  a: [x:?y]\n  s: t]\nb: {<<: *m}\n", "m:\n  a: [x:?y]\n  s: t]\nb: {a: [x:?y],s: 't]'}\n");
+    // aliases without anchor
+    test_resolve_with_options_("m: &m\n  a: *x\n  s: t]\nb: {<<: *m}\n", ResolveOptions{}.ignore_missing_anchors(true),
+                               "m:\n  a: *x\n  s: t]\nb: {a: *x,s: 't]'}\n");
+    // the quotes are only for the flow map
+    test_resolve_with_options0("m: &m" + m + "b: {<<: *m}\nc:\n  <<: *m\nd: *m\n", "m:" + m + "b: {" + f + "}\nc:" + m + "d:" + m);
+    test_resolve_with_options0("m: &m" + m + "b:\n  <<: *m\n  n: 1\n", "m:" + m + "b:\n  x, y: u, v\n  w:: '1'\n  n: 1\n  s: t]\n");
+    const ResolveOptions keep = ResolveOptions{}.keep_repeated_keys(true);
+    test_resolve_with_options_("m: &m" + m + "b: {<<: *m,s: 1}\nc: *m\n", keep, "m:" + m + "b: {" + f + ",s: 1}\nc:" + m);
+}
+
+TEST(anchors, block_maps_merged_into_flow_many_times)
+{
+    // each map must have the quotes it needs, also when a previous copy
+    // of the same map is reused
+    const std::string m = "\n  a: 1\n  b: 2\n", f = "a: 1,b: 2";
+    const std::string q = "\n  a: 1\n  b: x, y\n", g = "a: 1,b: 'x, y'";
+    for(bool keep : {false, true})
+    {
+        const ResolveOptions opts = ResolveOptions{}.keep_repeated_keys(keep);
+        // no quotes
+        test_resolve_with_options_("m: &m" + m + "s: [{<<: *m},{<<: *m,c: 3},{<<: *m}]\nt:\n  <<: *m\n", opts,
+                                   "m:" + m + "s: [{" + f + "},{" + f + ",c: 3},{" + f + "}]\nt:" + m);
+        // quotes, before and after merging into a block map
+        test_resolve_with_options_("m: &m" + q + "s: [{<<: *m},{<<: *m}]\nt:\n  <<: *m\nu: [{<<: *m},{<<: *m}]\n", opts,
+                                   "m:" + q + "s: [{" + g + "},{" + g + "}]\nt:" + q + "u: [{" + g + "},{" + g + "}]\n");
+        test_resolve_with_options_("m: &m" + q + "t:\n  <<: *m\nu: {<<: *m}\nv:\n  <<: *m\n", opts,
+                                   "m:" + q + "t:" + q + "u: {" + g + "}\nv:" + q);
+        // quotes needed only by a nested merge
+        test_resolve_with_options_("m: &m" + q + "l: &l\n  <<: *m\n  c: 3\nt: {<<: *l}\nu: {<<: [*l]}\nv:\n  <<: *l\n", opts,
+                                   "m:" + q + "l:" + q + "  c: 3\nt: {" + g + ",c: 3}\nu: {" + g + ",c: 3}\nv:" + q + "  c: 3\n");
+        // quotes needed only by an alias, in a value or in a key
+        test_resolve_with_options_("n: &n x, y\nm: &m\n  a: 1\n  b: *n\nt: {<<: *m}\nu: {<<: *m}\n", opts,
+                                   "n: x, y\nm:" + q + "t: {" + g + "}\nu: {" + g + "}\n");
+        test_resolve_with_options_("n: &n x, y\nm: &m\n  *n : 1\nt: {<<: *m}\nu: {<<: *m}\n", opts,
+                                   "n: x, y\nm:\n  x, y: 1\nt: {'x, y': 1}\nu: {'x, y': 1}\n");
+    }
+}
+
+TEST(anchors, resolved_plain_scalars_are_quoted_at_any_position)
+{
+    // several characters are examined at once
+    for(size_t len = 1; len <= 20; ++len)
+    {
+        for(size_t pos = 0; pos < len; ++pos)
+        {
+            for(char c : {',', '[', ']', '{', '}', '?', ':', '|', ';', '\\'})
+            {
+                std::string s(len, 'x');
+                s[pos] = c;
+                const bool indicator = c == '?' || c == ':';
+                const bool other = c == '|' || c == ';' || c == '\\';
+                if(pos == 0 && ((c != ';' && c != '\\' && !indicator) || len == 1))
+                    continue; // not plain in block
+                if(c == ':' && pos + 1 == len)
+                    continue; // this is a map
+                RYML_TRACE_FMT("scalar={}", to_csubstr(s));
+                const bool quote = indicator ? pos == 0 : !other;
+                const std::string q = quote ? "'" + s + "'" : s;
+                test_resolve_with_options0("a: &k " + s + "\nb: [*k]\n", "a: " + s + "\nb: [" + q + "]\n");
+            }
+        }
+    }
+}
+
+TEST(anchors, flow_maps_merged_into_flow)
+{
+    // some parsers read "?x" as an explicit key, so do not add quotes
+    test_resolve_with_options0("m: &m {?x: v,s: 1}\nb: {<<: *m}\nc: {<<: *m,s: 2}\n",
+                               "m: {?x: v,s: 1}\nb: {?x: v,s: 1}\nc: {?x: v,s: 2}\n");
+    // but they are needed when it comes from a block map
+    test_resolve_with_options0("m: &m {?x: v}\nn: &n\n  <<: *m\nb: {<<: *n}\n", "m: {?x: v}\nn:\n  ?x: v\nb: {'?x': v}\n");
+    test_resolve_with_options0("m: &m\n  ?x: v\n  s: 1\nb: {<<: *m}\nc: {<<: *m,s: 2}\n",
+                               "m:\n  ?x: v\n  s: 1\nb: {'?x': v,s: 1}\nc: {'?x': v,s: 2}\n");
+}
+
+TEST(anchors, resolved_plain_scalars_stay_plain_when_possible)
+{
+    test_resolve_with_options0("&k abc: &v d e\na: [*k,*v]\nb: *k\n*v : {*k : *v}\n",
+                               "abc: d e\na: [abc,d e]\nb: abc\nd e: {abc: d e}\n");
+    // block keys
+    test_resolve_with_options0("&k x, y:: v\nb:\n  *k : v\n", "x, y:: v\nb:\n  x, y:: v\n");
+}
+
 TEST(anchors, programatic_val_ref)
 {
     Tree t = parse_in_arena("{}");

@@ -37,6 +37,74 @@ C4_NODISCARD size_t emit_escaped_newlines_(Emitter *em, csubstr s, size_t i)
 }
 
 
+inline bool has_char_(csubstr s, char c) noexcept
+{
+    return s.len && std::memchr(s.str, c, s.len) != nullptr;
+}
+
+/** whether a plain scalar from a block container has something that is
+ * not plain in a flow container */
+inline bool plain_scalar_has_flow_delimiters_(csubstr s) noexcept
+{
+    for(size_t i = 0; i < s.len; ++i)
+    {
+        switch(s.str[i])
+        {
+        case ',': case '[': case ']': case '{': case '}':
+            return true;
+        case '?':
+            // Some flow readers also treat the leading '?' or ':' in "?x"
+            // or ":x" as an indicator even without a following space.
+            if(i == 0 || s.str[i - 1] == ':')
+                return true;
+            break;
+        default:
+            break;
+        }
+    }
+    return s.begins_with(':');
+}
+
+/** a fast check for scalars that can stay plain in a flow container:
+ * whether there are no line breaks, and none of the characters
+ * examined in the function above */
+inline bool plain_scalar_is_safe_in_flow_(csubstr s) noexcept
+{
+    const auto flags = [](const char *str) noexcept {
+        const swar_word w = swar_load_(str);
+        const swar_word b = w | (swar_ones_ * 0x20u); // changes [] to {}
+        return (swar_eq_ascii_flags_(w, ',') | swar_eq_ascii_flags_(w, '?') | swar_eq_ascii_flags_(w, '\n')
+                | swar_eq_ascii_flags_(b, '{') | swar_eq_ascii_flags_(b, '}')) & ~w & swar_high_;
+    };
+    if(s.len >= swar_size_)
+    {
+        if(s.str[0] == ':')
+            return false;
+        for(size_t i = 0; i + swar_size_ < s.len; i += swar_size_)
+            if(flags(s.str + i))
+                return false;
+        return !flags(s.str + s.len - swar_size_); // may overlap the previous word
+    }
+    return !plain_scalar_has_flow_delimiters_(s) && s.first_of('\n') == npos;
+}
+
+/** get the quote needed by a plain scalar when it is moved to another
+ * place, eg when it was copied by an alias. Return 0 if it can stay
+ * plain. Quotes are not added when they are not needed, because they
+ * can make an implicit key too long. */
+inline char plain_scalar_quote_(csubstr s, bool as_key, bool flow) noexcept
+{
+    // The ':' in "a:: v" is part of the key, but ": a:" starts a map.
+    const bool indicator = !as_key && s.len && (s.back() == ':' || s == '-' || s == '?');
+    if C4_LIKELY(!indicator && (!flow || plain_scalar_is_safe_in_flow_(s)))
+        return '\0';
+    const bool quote = indicator || plain_scalar_has_flow_delimiters_(s);
+    if((quote || as_key) && has_char_(s, '\n'))
+        return '"'; // do not fold whitespace around line breaks
+    return quote ? '\'' : '\0';
+}
+
+
 template<class Emitter>
 void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {

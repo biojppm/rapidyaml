@@ -75,6 +75,8 @@ public:
                               // (in the output events array)
         mutable Range_ bulk;  // range of anchor-less bulk data. may be a reissue
                               // (in the output events array)
+        enum : uint8_t { FLOW_QUOTES_UNKNOWN, FLOW_QUOTES_NO, FLOW_QUOTES_YES };
+        mutable uint8_t flow_quotes; // see needs_flow_quotes_()
     };
 
 private:
@@ -93,6 +95,9 @@ private:
     AnchorMap m_anchor_map;        // anchor lookup helper
     Keymaps   m_keymaps;           // stacked maps of known keys
     vec<evt_size> m_parents;       // parents in a call stack: needed to detect cyclic refs
+    evt_size m_flow_depth;         // number of flow containers in the parents. A block
+                                   // container can also be in one, when it is being
+                                   // sent because of an alias or of a merge.
     vec<evt_size> m_siblings;      // memoization of siblings
     vec<evt_size> m_rrefsz;        // memoization of cumulative RREF sizes
     ResolveParams m_params;
@@ -107,6 +112,9 @@ private: // copy utils (the workhorses)
     void copy_evt_(evt_size pos);
     void copy_evt_adapt_(evt_size pos, evt_size refpos);
     void copy_ex2_adapt_(evt_size pos, evt_size refpos);
+    C4_NODISCARD bool needs_flow_quotes_(AnchorData_ const* anch);
+    C4_NODISCARD bool needs_flow_quotes_(evt_size pos, evt_size end, bool merge);
+    void adapt_merged_(evt_size beg);
     void write_rref_(evt_size beg, evt_size end);
     void send_anchor_container_bulk_(AnchorData_ const* anch);
     void send_anchor_data_(AnchorData_ const* anch, evt_size pos, evt_size start);
@@ -158,6 +166,7 @@ private:
     bool is_any_merge_elm_alia_missing_(evt_size pos) const;
     evt_size send_merge_elm_repeat_(evt_size child);
     void send_merge_ref_repeat_(evt_size pos);
+    C4_NODISCARD key_status from_flow_(evt_size map) const noexcept { return (evts.ptr[map] & ievt::FLOW) ? KnownKeys::FROMFLOW : key_status{}; }
     void add_merge_elm_to_known_keys_(keymap_id keymap, evt_size beg, evt_size end, key_status status);
     void add_merge_elm_to_known_keys_(keymap_id keymap, evt_size alia, key_status status);
 

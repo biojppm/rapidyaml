@@ -28,6 +28,7 @@ struct KnownKeys
         ORIGINAL = 1u, ///< key is from member of the target map
         MERGEDIN = 2u, ///< key is from member of an alias (merged-in) map
         CONFLICT = 4u, ///< there are other similar named keys
+        FROMFLOW = 8u, ///< key is from a flow map (only used when merging events)
     } StatusBits_e;
 
     struct Entry
