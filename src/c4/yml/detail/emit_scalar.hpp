@@ -81,30 +81,48 @@ template<class Emitter>
 C4_ALWAYS_INLINE void emit_scalar_plain_nonewl_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
 {
     if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
-    {
-        em->indent_(++ilevel); // indent the next line
-    }
+        em->indent_(++ilevel); // indent the whole scalar
     em->write_(s);
 }
 
 template<class Emitter>
-void emit_scalar_plain_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+C4_ALWAYS_INLINE C4_NODISCARD size_t emit_scalar_plain_esc_newl_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i, typename Emitter::indent_type ilevel)
+{
+    RYML_ASSERT_BASIC_(pos <= i);
+    em->write_(s.range(pos, i));  // write everything up to this newline
+    i = detail::emit_escaped_newlines_(em, s, i);
+    pos = i+1;
+    em->indent_(ilevel + 1); // indent the next line
+    return pos;
+}
+
+template<class Emitter>
+void emit_scalar_plain_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
     if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
-    {
-        em->indent_(++ilevel); // indent the next line
-    }
+        em->indent_(++ilevel); // indent the whole scalar
     size_t pos = 0; // tracks the last character that was already written
-    void const *ptr;
-    while((ptr = memchr(s.str + pos, '\n', s.len - pos))) // NOLINT
+    if(s.len < swar_min_len_) // use naive loop on short scalars
     {
-        size_t i = static_cast<size_t>(static_cast<const char*>(ptr) - s.str);
-        RYML_ASSERT_BASIC_(i < s.len);
-        em->write_(s.range(pos, i));  // write everything up to this newline
-        i = detail::emit_escaped_newlines_(em, s, i);
-        pos = i+1;
-        RYML_ASSERT_BASIC_(pos <= s.len); // legal to loop again
-        em->indent_(ilevel + 1); // indent the next line
+        for(size_t i = 0; i < s.len; ++i)
+        {
+            if(s.str[i] == '\n')
+            {
+                pos = emit_scalar_plain_esc_newl_(em, s, pos, i, ilevel);
+                i = pos - 1;
+            }
+        }
+    }
+    else // use memchr() on long scalars
+    {
+        void const *ptr;
+        while((ptr = memchr(s.str + pos, '\n', s.len - pos))) // NOLINT
+        {
+            size_t i = static_cast<size_t>(static_cast<const char*>(ptr) - s.str);
+            RYML_ASSERT_BASIC_(i < s.len);
+            pos = emit_scalar_plain_esc_newl_(em, s, pos, i, ilevel);
+            RYML_ASSERT_BASIC_(pos <= s.len); // legal to loop again
+        }
     }
     // write remaining characters at the end of the string
     if(pos < s.len)
