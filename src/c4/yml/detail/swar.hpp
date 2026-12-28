@@ -133,7 +133,7 @@ C4_ALWAYS_INLINE swar_word swar_eq_flags_(swar_word w, uint8_t b) noexcept
 // lead bytes of the C1 controls and of U+FFFE and U+FFFF
 C4_ALWAYS_INLINE swar_word swar_nonprint_flags_(swar_word w) noexcept
 {
-    return ((w - (swar_ones_ * 0x20u)) & ~w)
+    return ((w - swar_0x20) & ~w)
         | swar_eq_flags_(w, UINT8_C(0x7f))
         | swar_eq_flags_(w, UINT8_C(0xc2))
         | swar_eq_flags_(w, UINT8_C(0xef));
