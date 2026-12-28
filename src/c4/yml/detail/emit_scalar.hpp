@@ -389,7 +389,20 @@ void emit_scalar_squo_(Emitter *em, csubstr s, typename Emitter::indent_type ile
 
 
 template<class Emitter>
-void emit_scalar_literal_(Emitter *em, csubstr s, typename Emitter::indent_type ilevel)
+C4_NODISCARD size_t emit_scalar_literal_esc_newl_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i, typename Emitter::indent_type ilevel)
+{
+    RYML_ASSERT_BASIC_(i < s.len);
+    RYML_ASSERT_BASIC_(pos <= i);
+    csubstr since_pos = s.range(pos, i+1); // include the newline
+    em->indent_(ilevel + 1);
+    em->write_(since_pos);
+    pos = i+1; // already written
+    return pos;
+}
+
+
+template<class Emitter>
+void emit_scalar_literal_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
     RYML_ASSERT_BASIC_(s.find('\r') == csubstr::npos);
     csubstr trimmed = s.trimr('\n');
@@ -410,15 +423,22 @@ void emit_scalar_literal_(Emitter *em, csubstr s, typename Emitter::indent_type 
     {
         em->newl_();
         size_t pos = 0; // tracks the last character that was already written
-        for(size_t i = 0; i < trimmed.len; ++i)
+        if(trimmed.len < swar_min_len_)
         {
-            if(trimmed[i] != '\n')
-                continue;
-            // write everything up to this point
-            csubstr since_pos = trimmed.range(pos, i+1); // include the newline
-            em->indent_(ilevel + 1);
-            em->write_(since_pos);
-            pos = i+1; // already written
+            for(size_t i = 0; i < trimmed.len; ++i)
+                if(trimmed[i] == '\n')
+                    pos = emit_scalar_literal_esc_newl_(em, trimmed, pos, i, ilevel);
+        }
+        else
+        {
+            void const *ptr;
+            while((ptr = memchr(trimmed.str + pos, '\n', trimmed.len - pos))) // NOLINT
+            {
+                size_t i = static_cast<size_t>(static_cast<const char*>(ptr) - trimmed.str);
+                RYML_ASSERT_BASIC_(i < trimmed.len);
+                pos = emit_scalar_literal_esc_newl_(em, trimmed, pos, i, ilevel);
+                RYML_ASSERT_BASIC_(pos <= trimmed.len);
+            }
         }
         if(pos < trimmed.len)
         {
