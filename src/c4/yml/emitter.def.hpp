@@ -54,7 +54,7 @@ struct keyspecs
         newl_some = 4,
     };
     uint32_t flags;
-    C4_ALWAYS_INLINE keyspecs(type_bits ty, csubstr scalar) RYML_NOEXCEPT
+    C4_ALWAYS_INLINE keyspecs(csubstr scalar, type_bits ty, size_t ilevel) RYML_NOEXCEPT
         : flags()
     {
         // SEE ALSO THE EQUIVALENT IEVT IMPL.
@@ -69,8 +69,12 @@ struct keyspecs
         else if(!(ty & KEY_DQUO)) // NOLINT
         {
             // as for the rest:
-            RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), ty & (KEY_SQUO|KEY_PLAIN), m_tree, node);
-            if C4_LIKELY( ! detail::scalar_is_multiline_(scalar))
+            const bool plain = !(ty & KEY_SQUO); // may not be set
+            if C4_UNLIKELY (plain && !ilevel && yml::detail::emit_scalar_plain_is_docsimilar_(scalar))
+            {
+                flags |= qmrk_use;
+            }
+            else if C4_LIKELY ( ! detail::scalar_is_multiline_(scalar))
             {
                 flags |= newl_none; // flag that no newl exists
             }
@@ -591,7 +595,7 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     write_pws_and_pend_(PWS_NONE_);
     if(!(ty.m_bits & KEYREF))
     {
-        const detail::keyspecs kspecs(ty.m_bits, key);
+        const detail::keyspecs kspecs(key, ty.m_bits, m_ilevel);
         // the '?' must come before the anchor and the tag of the key
         if(kspecs.flags & detail::keyspecs::qmrk_use)
             write_("? ");
@@ -1014,7 +1018,7 @@ void Emitter<Writer>::blck_write_scalar_key_(csubstr str, type_bits ty, detail::
     if(ty & detail::styles_plain_)
     {
         if(ks.flags & detail::keyspecs::newl_none)
-            detail::emit_scalar_plain_nonewl_(this, str, m_ilevel);
+            write_(str);
         else
             detail::emit_scalar_plain_(this, str, m_ilevel);
     }

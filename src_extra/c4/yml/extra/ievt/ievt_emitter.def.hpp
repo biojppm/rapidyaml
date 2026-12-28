@@ -75,8 +75,8 @@ struct keyspecs
     };
     type flags;
     C4_ALWAYS_INLINE keyspecs() RYML_NOEXCEPT : flags() {}
-    C4_ALWAYS_INLINE keyspecs(evt_bits ty, csubstr scalar) RYML_NOEXCEPT { reset(ty, scalar); }
-    C4_ALWAYS_INLINE void reset(evt_bits ty, csubstr scalar) RYML_NOEXCEPT
+    C4_ALWAYS_INLINE keyspecs(csubstr scalar, evt_bits ty, evt_size ilevel) RYML_NOEXCEPT { reset(scalar, ty, ilevel); }
+    C4_ALWAYS_INLINE void reset(csubstr scalar, evt_bits ty, evt_size ilevel) RYML_NOEXCEPT
     {
         flags = 0u;
         // folded and literal scalars require ? qmrk
@@ -90,8 +90,12 @@ struct keyspecs
         else if(!(ty & ievt::DQUO)) // NOLINT
         {
             // as for the rest:
-            RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), (ty & (ievt::SQUO|ievt::PLAI)) || (!(ty & detail::styles_ievt_sclr)), m_tree, node);
-            if C4_LIKELY( ! yml::detail::scalar_is_multiline_(scalar))
+            const bool plain = !(ty & ievt::SQUO); // may not be set
+            if C4_UNLIKELY (plain && !ilevel && yml::detail::emit_scalar_plain_is_docsimilar_(scalar))
+            {
+                flags |= keyspecs::qmrk_use;
+            }
+            else if C4_LIKELY ( ! yml::detail::scalar_is_multiline_(scalar))
             {
                 flags |= keyspecs::newl_none; // flag that no newl exists
             }
@@ -268,7 +272,7 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
         csubstr key = getstr_(keypos);
         if(!(evt & detail::styles_ievt_sclr))
             evt |= detail::scalar_style_choose_block_ievt(key);
-        detail::keyspecs kspecs(evt, key);
+        const detail::keyspecs kspecs(key, evt, m_ilevel);
         if(kspecs.flags & detail::keyspecs::qmrk_use)
         {
             write_('?');
@@ -276,12 +280,7 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
         }
         pos = write_tag_or_anchor(pos, keypos);
         write_pws_and_pend_(PWS_NONE_);
-        // a document marker followed by ':' is a valid key at 0-indentation,
-        // and indenting it would break the map
-        const bool bump_ind = m_ilevel == 0 && yml::detail::emit_scalar_plain_is_docsimilar_(key);
-        m_ilevel += bump_ind;
         blck_write_scalar_key_(key, evt, kspecs);
-        m_ilevel -= bump_ind;
         if(kspecs.flags & detail::keyspecs::qmrk_use)
             pend_newl_();
         write_pws_and_pend_(PWS_SPACE_);
@@ -718,7 +717,7 @@ C4_NODISCARD detail::keyspecs IevtEmitter<Writer>::key_requires_qmark_block_(evt
         // skip the anchor and the tag to get to the scalar position
         while(!(m_evts[pos] & ievt::SCLR))
             pos = ievt::nextpos(m_evts, pos);
-        ks.reset(m_evts[pos], getstr_(pos));
+        ks.reset(getstr_(pos), m_evts[pos], m_ilevel);
     }
     return ks;
 }
@@ -779,12 +778,7 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
             }
             if(statekey)
             {
-                // a document marker followed by ':' is a valid key at 0-indentation,
-                // and indenting it would break the map
-                const bool bump_ind = m_ilevel == 0 && yml::detail::emit_scalar_plain_is_docsimilar_(sclr);
-                m_ilevel += bump_ind;
                 blck_write_scalar_key_(sclr, evt, kspecs);
-                m_ilevel -= bump_ind;
             }
             else
             {
@@ -1418,7 +1412,7 @@ void IevtEmitter<Writer>::blck_write_scalar_key_(csubstr str, evt_bits evt, deta
     if(evt & ievt::PLAI)
     {
         if(ks.flags & detail::keyspecs::newl_none)
-            yml::detail::emit_scalar_plain_nonewl_(this, str, m_ilevel);
+            write_(str);
         else
             yml::detail::emit_scalar_plain_(this, str, m_ilevel);
     }

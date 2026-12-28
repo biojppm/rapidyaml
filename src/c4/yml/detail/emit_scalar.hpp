@@ -77,14 +77,6 @@ C4_NODISCARD size_t emit_escaped_newlines_(Emitter *C4_RESTRICT em, csubstr s, s
 // PLAIN
 
 template<class Emitter>
-C4_ALWAYS_INLINE void emit_scalar_plain_nonewl_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
-{
-    if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
-        em->indent_(++ilevel); // indent the whole scalar
-    em->write_(s);
-}
-
-template<class Emitter>
 C4_ALWAYS_INLINE C4_NODISCARD size_t emit_scalar_plain_esc_newl_(Emitter *C4_RESTRICT em, csubstr s, size_t pos, size_t i, typename Emitter::indent_type ilevel)
 {
     RYML_ASSERT_BASIC_(pos <= i);
@@ -98,8 +90,6 @@ C4_ALWAYS_INLINE C4_NODISCARD size_t emit_scalar_plain_esc_newl_(Emitter *C4_RES
 template<class Emitter>
 void emit_scalar_plain_(Emitter *C4_RESTRICT em, csubstr s, typename Emitter::indent_type ilevel)
 {
-    if C4_UNLIKELY(ilevel == 0 && emit_scalar_plain_is_docsimilar_(s))
-        em->indent_(++ilevel); // indent the whole scalar
     size_t pos = 0; // tracks the last character that was already written
     if(s.len < swar_min_len_) // use naive loop on short scalars
     {

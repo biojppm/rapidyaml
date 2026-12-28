@@ -700,12 +700,16 @@ ENGINE_TEST(DocGithub597_1_dashes,
             "test: \"--- t\"\n"
             "\"--- t\": \"--- t\"\n"
             "'--- t': '--- t'\n"
+            "? --- t\n"
+            ": --- t\n"
             ,
-            "test:   --- t\n"
+            "test: --- t\n"
             "test: '--- t\'\n"
             "test: \"--- t\"\n"
             "\"--- t\": \"--- t\"\n"
             "'--- t': '--- t'\n"
+            "? --- t\n"
+            ": --- t\n"
             ,
             "+STR\n"
             "+DOC\n"
@@ -720,6 +724,8 @@ ENGINE_TEST(DocGithub597_1_dashes,
             "=VAL \"--- t\n"
             "=VAL '--- t\n"
             "=VAL '--- t\n"
+            "=VAL :--- t\n"
+            "=VAL :--- t\n"
             "-MAP\n"
             "-DOC\n"
             "-STR\n")
@@ -741,6 +747,9 @@ ENGINE_TEST(DocGithub597_1_dashes,
     ___(ps.add_sibling());
     ___(ps.set_key_scalar_squoted("--- t"));
     ___(ps.set_val_scalar_squoted("--- t"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("--- t"));
+    ___(ps.set_val_scalar_plain("--- t"));
     ___(ps.end_map_block());
     ___(ps.end_doc());
     ___(ps.end_stream());
@@ -752,12 +761,16 @@ ENGINE_TEST(DocGithub597_2_ellipsis,
             "test: \"... t\"\n"
             "\"... t\": \"... t\"\n"
             "'... t': '... t'\n"
+            "? ... t\n"
+            ": ... t\n"
             ,
-            "test:   ... t\n"
+            "test: ... t\n"
             "test: '... t\'\n"
             "test: \"... t\"\n"
             "\"... t\": \"... t\"\n"
             "'... t': '... t'\n"
+            "? ... t\n"
+            ": ... t\n"
             ,
             "+STR\n"
             "+DOC\n"
@@ -772,6 +785,8 @@ ENGINE_TEST(DocGithub597_2_ellipsis,
             "=VAL \"... t\n"
             "=VAL '... t\n"
             "=VAL '... t\n"
+            "=VAL :... t\n"
+            "=VAL :... t\n"
             "-MAP\n"
             "-DOC\n"
             "-STR\n")
@@ -793,6 +808,9 @@ ENGINE_TEST(DocGithub597_2_ellipsis,
     ___(ps.add_sibling());
     ___(ps.set_key_scalar_squoted("... t"));
     ___(ps.set_val_scalar_squoted("... t"));
+    ___(ps.add_sibling());
+    ___(ps.set_key_scalar_plain("... t"));
+    ___(ps.set_val_scalar_plain("... t"));
     ___(ps.end_map_block());
     ___(ps.end_doc());
     ___(ps.end_stream());
