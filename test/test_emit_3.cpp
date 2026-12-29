@@ -170,6 +170,32 @@ TEST(emit, stream_map)
     }
 }
 
+TEST(emit, stream_empty_container)
+{
+    SCOPED_TRACE("stream_empty_container");
+    std::string yaml = "--- {}\n--- []\n--- a\n";
+    TreeAndInts ti(to_csubstr(yaml));
+    test_emit_yaml_(ti, yaml);
+    {
+        SCOPED_TRACE("block");
+        TMPSTY(blk, ti, ti.tree.docref(0), 2);
+        TMPSTY(blk, ti, ti.tree.docref(1), 6);
+        test_emits_(ti, "---\n{}\n---\n[]\n--- a\n", "[\n  {\n  },\n  [\n  ],\n  \"a\"\n]\n");
+    }
+    {
+        SCOPED_TRACE("cleared");
+        const std::string orig_yaml = "---\na: 1\n---\n- 2\n---\nb: 3\n";
+        TreeAndInts orig(to_csubstr(orig_yaml));
+        test_emit_yaml_(orig, orig_yaml);
+        orig.tree.docref(0).clear_children();
+        orig.tree.docref(1).clear_children();
+        const std::string expected = "---\n{}\n---\n[]\n---\nb: 3\n";
+        test_emit_yaml_tree_(orig.tree, expected);
+        TreeAndInts parsed(to_csubstr(expected));
+        test_emit_yaml_(parsed, "--- {}\n--- []\n---\nb: 3\n");
+    }
+}
+
 
 TEST(emit, nested_map_sl)
 {

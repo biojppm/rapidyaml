@@ -413,6 +413,8 @@ evt_size IevtEmitter<Writer>::visit_doc_(evt_size pos, bool begin_expl)
             }
             else
             {
+                // empty containers are always written in flow style
+                was_flow_container = detail::isempty(m_evts, pos);
                 if(begin_expl || anchor_or_tag)
                     pend_newl_();
                 pos = visit_blck_container_(pos);
