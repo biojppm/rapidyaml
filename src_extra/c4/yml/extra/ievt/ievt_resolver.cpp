@@ -548,7 +548,9 @@ C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtrref_(evt_size refbeg, evt_size ref
     if(m_sz_limit)
     {
         rymlassertb_(static_cast<id_type>(dst.len + 3) < m_rrefsz.m_size);
-        evt_size val = (m_rrefsz[dst.len] += m_rrefsz[refend] + refend - refbeg);
+        // m_rrefsz is cumulative, so count only the RREFs inside this range.
+        // Use -1 because m_rrefsz[pos] already includes an RREF starting at pos.
+        evt_size val = (m_rrefsz[dst.len] += m_rrefsz[refend - 1] - m_rrefsz[refbeg - 1] + refend - refbeg);
         rrefsz_check_(val);
         rrefsz_xtkeep_(3);
     }
