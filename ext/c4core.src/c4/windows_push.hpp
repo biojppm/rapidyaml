@@ -9,7 +9,7 @@
  * @see https://aras-p.info/blog/2018/01/12/Minimizing-windows.h/ */
 
 
-#if defined(_WIN64) || defined(_WIN32)
+#if defined(_WIN32)
 
 #if defined(_M_AMD64)
 #   ifndef _AMD64_
@@ -97,6 +97,6 @@
  *  NOMCX             - Modem Configuration Extensions
  */
 
-#endif /* defined(_WIN64) || defined(_WIN32) */
+#endif /* defined(_WIN32) */
 
 #endif /* C4_WINDOWS_PUSH_HPP_ */

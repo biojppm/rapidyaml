@@ -31,6 +31,7 @@
 
 #if defined(C4_EXCEPTIONS_ENABLED) && defined(C4_ERROR_THROWS_EXCEPTION)
 #   include <exception>
+#   include <stdexcept>
 #endif
 
 #ifdef __clang__
