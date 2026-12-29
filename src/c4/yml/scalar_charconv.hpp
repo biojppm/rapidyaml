@@ -40,16 +40,13 @@ inline bool scalar_is_null(csubstr s) noexcept
 /** JSON-sense query of plain number */
 inline bool scalar_is_plain_number_json(csubstr s) noexcept
 {
-    return s.is_number()
-        &&
-        (
-            // quote integral numbers if they have a leading 0
-            // https://github.com/biojppm/rapidyaml/issues/291
-            (!(s.len > 1 && s.begins_with('0')))
-            // do not quote reals with leading 0
-            // https://github.com/biojppm/rapidyaml/issues/313
-            || (s.find('.') != csubstr::npos)
-        );
+    if(!s.is_number())
+        return false;
+    if(s.begins_with('-'))
+        s = s.sub(1);
+    // A single zero may be followed by a fraction or exponent, but
+    // never by another digit in the integer part (#291, #313).
+    return s.len <= 1 || s[0] != '0' || s[1] == '.' || s[1] == 'e' || s[1] == 'E';
 }
 
 
