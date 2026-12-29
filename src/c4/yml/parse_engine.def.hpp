@@ -2100,7 +2100,9 @@ void ParseEngine<EventHandler>::_handle_indentation_pop_from_block_seq()
             }
             else
             {
-                csubstr line = m_evt_handler->m_curr->line_contents.full.sub(ind);
+                // use rem: full has the newline, and would hide a dash ending the line
+                RYML_ASSERT_PARSE_CB_(stack.m_callbacks, m_evt_handler->m_curr->at_line_beginning(), m_evt_handler->m_curr->pos);
+                csubstr line = m_evt_handler->m_curr->line_contents.rem.sub(ind);
                 _c4dbgpf("indentless!!! level={} node={} line={}", s->level, s->node_id, line.first(line.len >= 10 ? 10 : line.len));
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, s > stack.begin(), m_evt_handler->m_curr->pos);
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, s->level > 0, m_evt_handler->m_curr->pos);

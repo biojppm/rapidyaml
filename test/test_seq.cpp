@@ -1,5 +1,6 @@
 #include "./test_lib/test_utils.hpp"
 #include "./test_lib/test_helpers_tree.hpp"
+#include "./test_lib/tree_and_ints.hpp"
 #ifndef RYML_SINGLE_HEADER
 #include "c4/yml/emit.hpp"
 #include "c4/yml/parse.hpp"
@@ -312,6 +313,43 @@ TEST(seq_of_map, with_tags)
 )";
         Tree t = parse_in_arena(yaml);
         EXPECT_EQ(emitrs_yaml<std::string>(t), yaml);
+    }
+}
+
+TEST(seq_of_seq, indentless_parent_with_dash_ending_the_line)
+{
+    for(csubstr yaml : {csubstr("k:\n- - a\n-\n  - b\n-\nj: c\n"),
+                        csubstr("k:\r\n- - a\r\n-\r\n  - b\r\n-\r\nj: c\r\n"),
+                        csubstr("k:\n- - a\n- \n  - b\n- \nj: c\n"),
+                        csubstr("k:\n- - a\n- # comment\n  - b\n- # comment\nj: c\n")})
+    {
+        RYML_TRACE_FMT("yaml=[[[\n{}]]]", yaml);
+        test_check_emit_check(yaml, [](Tree const& t){
+            ASSERT_EQ(t["k"].num_children(), 3u);
+            ASSERT_EQ(t["k"][0].num_children(), 1u);
+            EXPECT_EQ(t["k"][0][0].val(), "a");
+            ASSERT_EQ(t["k"][1].num_children(), 1u);
+            EXPECT_EQ(t["k"][1][0].val(), "b");
+            EXPECT_EQ(t["k"][2].val(), "");
+            EXPECT_EQ(t["j"].val(), "c");
+        });
+        TreeAndInts ti(yaml);
+        const char expected[] = "k:\n  - - a\n  - - b\n  - \nj: c\n";
+        test_emit_yaml_(ti, expected);
+        test_emit_yaml_same_ints_(ti.tree, expected);
+    }
+    {
+        SCOPED_TRACE("previous seq ends in an empty val");
+        test_check_emit_check("k:\n- -\n-\n", [](Tree const& t){
+            ASSERT_EQ(t["k"].num_children(), 2u);
+            ASSERT_EQ(t["k"][0].num_children(), 1u);
+            EXPECT_EQ(t["k"][0][0].val(), "");
+            EXPECT_EQ(t["k"][1].val(), "");
+        });
+        TreeAndInts ti("k:\n- -\n-\n");
+        const char expected[] = "k:\n  - - \n  - \n";
+        test_emit_yaml_(ti, expected);
+        test_emit_yaml_same_ints_(ti.tree, expected);
     }
 }
 
