@@ -529,7 +529,7 @@ C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtkeep_(evt_size num)
 {
     if(m_sz_limit)
     {
-        evt_size extra = num;
+        evt_size extra = 0;
         if(m_opts.ievt_use_rref())
         {
             rymlassertb_(static_cast<id_type>(dst.len + num) < m_rrefsz.m_size);
@@ -537,7 +537,10 @@ C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtkeep_(evt_size num)
             for(evt_size beg = dst.len, end = dst.len + num; beg <= end; ++beg)
                 m_rrefsz[beg] = extra;
         }
-        rrefsz_check_(extra);
+        // check the physical size, and then the logical size. The physical
+        // size is larger when the RREFs are larger than their contents.
+        rrefsz_check_(num);
+        rrefsz_check_(num + extra);
     }
 }
 
@@ -547,11 +550,16 @@ C4_ALWAYS_INLINE void IevtResolver::rrefsz_xtrref_(evt_size refbeg, evt_size ref
     rymlassertb_(m_opts.ievt_use_rref());
     if(m_sz_limit)
     {
+        rymlassertb_(refend <= dst.len);
+        rymlassertb_(refbeg < refend);
         rymlassertb_(static_cast<id_type>(dst.len + 3) < m_rrefsz.m_size);
-        // m_rrefsz is cumulative, so count only the RREFs inside this range.
-        // Use -1 because m_rrefsz[pos] already includes an RREF starting at pos.
-        evt_size val = (m_rrefsz[dst.len] += m_rrefsz[refend - 1] - m_rrefsz[refbeg - 1] + refend - refbeg);
-        rrefsz_check_(val);
+        // we are going to add this many elements:
+        m_rrefsz[dst.len] += (refend - refbeg)
+            // and they bring this many more. Use -1 because
+            // m_rrefsz[pos] already includes an RREF starting at pos
+            + (m_rrefsz[refend - 1] - m_rrefsz[refbeg - 1])
+            // subtract the RREF from this reference
+            - 3;
         rrefsz_xtkeep_(3);
     }
 }
