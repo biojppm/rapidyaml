@@ -7743,8 +7743,9 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
         C4_DONT_OPTIMIZE(m_evt_handler->m_curr->line_contents.rem);
         #endif
         // sequences and maps with ? are valid after the RKCL ':'
-        csubstr rem = m_evt_handler->m_curr->line_contents.rem;
-        if(rem.len && rem.str[0] == '?' && _is_blck_token(rem))
+        if(m_evt_handler->m_curr->line_contents.rem.len
+           && m_evt_handler->m_curr->line_contents.rem.str[0] == '?'
+           && _is_blck_token(m_evt_handler->m_curr->line_contents.rem))
         {
             _c4dbgp("mapblck[RKCL]: start val mapblck, with ?");
             _c4addrem_flags(RNXT, RKCL);
@@ -7755,7 +7756,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
             _maybe_skipchars(' ');
             return true; // continue in mapblck
         }
-        else if(!_is_blck_seq_token_maybe(rem))
+        else if(!_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
         {
             _c4addrem_flags(RVAL, RKCL);
             return true; // continue in mapblck
