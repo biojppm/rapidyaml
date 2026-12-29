@@ -2325,6 +2325,293 @@ TEST(anchors, keep_repeated_2_anchor_tag)
 //-----------------------------------------------------------------------------
 
 
+TEST(anchors, single_item_seq_0)
+{
+    test_resolve_with_options0(""
+                               "a: &a\n"
+                               "  - x\n"
+                               "b: *a\n"
+                               "c: *a\n"
+                               ,
+                               "a:\n"
+                               "  - x\n"
+                               "b:\n"
+                               "  - x\n"
+                               "c:\n"
+                               "  - x\n"
+                               "");
+}
+
+TEST(anchors, single_item_seq_1)
+{
+    test_resolve_with_options0(""
+                               "a: &a\n"
+                               "  - x, y\n"
+                               "b:\n"
+                               "  - *a\n"
+                               "  - z\n"
+                               ,
+                               "a:\n"
+                               "  - x, y\n"
+                               "b:\n"
+                               "  - - x, y\n"
+                               "  - z\n"
+                               "");
+}
+
+TEST(anchors, single_item_seq_2)
+{
+    test_resolve_with_options0(""
+                               "a: &a\n"
+                               "  - []\n"
+                               "b: *a\n"
+                               ,
+                               "a:\n"
+                               "  - []\n"
+                               "b:\n"
+                               "  - []\n"
+                               "");
+}
+
+TEST(anchors, single_item_seq_3)
+{
+    test_resolve_with_options0(""
+                               "a: &a x\n"
+                               "b: &b\n"
+                               "  - *a\n"
+                               "c: *b\n"
+                               "d: y\n"
+                               ,
+                               "a: x\n"
+                               "b:\n"
+                               "  - x\n"
+                               "c:\n"
+                               "  - x\n"
+                               "d: y\n"
+                               "");
+}
+
+TEST(anchors, merge_empty_map_chain_0)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: {<<: *m1}\n"
+                               ,
+                               "m0: {}\n"
+                               "m1: {}\n"
+                               "m2: {}\n"
+                               "");
+}
+
+TEST(anchors, merge_empty_map_chain_1)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: &m2 {<<: *m1}\n"
+                               "r0: {<<: *m2}\n"
+                               "r1: {<<: *m2,a: 0}\n"
+                               "r2: [*m2,*m2]\n"
+                               ,
+                               "m0: {}\n"
+                               "m1: {}\n"
+                               "m2: {}\n"
+                               "r0: {}\n"
+                               "r1: {a: 0}\n"
+                               "r2: [{},{}]\n"
+                               "");
+}
+
+TEST(anchors, merge_empty_map_chain_2_flow)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: &m2 {<<: *m1}\n"
+                               "m3: &m3 {a: 0}\n"
+                               "r0: {<<: [*m2,*m3]}\n"
+                               "r1: {<<: [*m3,*m2]}\n"
+                               "r2: {<<: [*m1,*m3,*m0]}\n"
+                               ,
+                               "m0: {}\n"
+                               "m1: {}\n"
+                               "m2: {}\n"
+                               "m3: {a: 0}\n"
+                               "r0: {a: 0}\n"
+                               "r1: {a: 0}\n"
+                               "r2: {a: 0}\n"
+                               "");
+}
+
+TEST(anchors, merge_empty_map_chain_2_block)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: &m2 {<<: *m1}\n"
+                               "m3: &m3 {a: 0}\n"
+                               "r0:\n"
+                               "  <<: [*m2,*m3]\n"
+                               "r1:\n"
+                               "  <<: [*m3,*m2]\n"
+                               "r2:\n"
+                               "  <<: [*m1,*m3,*m0]\n"
+                               "r3:\n"
+                               "  - <<: [*m2,*m3]\n"
+                               "  - <<: [*m3,*m2]\n"
+                               "  - <<: [*m1,*m3,*m0]\n"
+                               ,
+                               "m0: {}\n"
+                               "m1: {}\n"
+                               "m2: {}\n"
+                               "m3: {a: 0}\n"
+                               "r0:\n"
+                               "  a: 0\n"
+                               "r1:\n"
+                               "  a: 0\n"
+                               "r2:\n"
+                               "  a: 0\n"
+                               "r3:\n"
+                               "  - a: 0\n"
+                               "  - a: 0\n"
+                               "  - a: 0\n"
+                               "");
+}
+
+TEST(anchors, merge_chain_0)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {a: 0}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: &m2 {<<: *m1}\n"
+                               "m3: {<<: *m2}\n"
+                               ,
+                               "m0: {a: 0}\n"
+                               "m1: {a: 0}\n"
+                               "m2: {a: 0}\n"
+                               "m3: {a: 0}\n"
+                               "");
+}
+
+TEST(anchors, merge_chain_1_flow)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0 {a: 0,b: {c: 1}}\n"
+                               "m1: &m1 {<<: *m0}\n"
+                               "m2: &m2 {<<: *m1}\n"
+                               "m3: &m3 {<<: *m2}\n"
+                               "m4: &m4 {<<: *m3}\n"
+                               "m5: &m5 {<<: *m4}\n"
+                               "r: [*m5,*m2]\n"
+                               ,
+                               "m0: {a: 0,b: {c: 1}}\n"
+                               "m1: {a: 0,b: {c: 1}}\n"
+                               "m2: {a: 0,b: {c: 1}}\n"
+                               "m3: {a: 0,b: {c: 1}}\n"
+                               "m4: {a: 0,b: {c: 1}}\n"
+                               "m5: {a: 0,b: {c: 1}}\n"
+                               "r: [{a: 0,b: {c: 1}},{a: 0,b: {c: 1}}]\n"
+                               "");
+}
+
+TEST(anchors, merge_chain_1_block)
+{
+    test_resolve_with_options0(""
+                               "m0: &m0\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "m1: &m1\n"
+                               "  <<: *m0\n"
+                               "m2: &m2\n"
+                               "  <<: *m1\n"
+                               "m3: &m3\n"
+                               "  <<: *m2\n"
+                               "m4: &m4\n"
+                               "  <<: *m3\n"
+                               "r: [*m4,*m2]\n"
+                               ,
+                               "m0:\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "m1:\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "m2:\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "m3:\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "m4:\n"
+                               "  a: 0\n"
+                               "  b:\n"
+                               "    c: 1\n"
+                               "r: [{a: 0,b: {c: 1}},{a: 0,b: {c: 1}}]\n"
+                               "");
+}
+
+TEST(anchors, alias_to_sibling_0_block)
+{
+    test_resolve_with_options0(""
+                               "a: &a\n"
+                               "  k: &k [x]\n"
+                               "  l: *k\n"
+                               "r0: *a\n"
+                               "r1: [*a]\n"
+                               "r2: {<<: *a}\n"
+                               "r3:\n"
+                               "  <<: *a\n"
+                               ,
+                               "a:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "r0:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "r1: [{k: [x],l: [x]}]\n"
+                               "r2: {k: [x],l: [x]}\n"
+                               "r3:\n"
+                               "  k: [x]\n"
+                               "  l: [x]\n"
+                               "");
+}
+
+TEST(anchors, alias_to_sibling_0_flow)
+{
+    test_resolve_with_options0(""
+                               "a: &a {k: &k [x],l: *k}\n"
+                               "r0: {<<: *a}\n"
+                               "r1: [*a,*a]\n"
+                               ,
+                               "a: {k: [x],l: [x]}\n"
+                               "r0: {k: [x],l: [x]}\n"
+                               "r1: [{k: [x],l: [x]},{k: [x],l: [x]}]\n"
+                               "");
+}
+
+TEST(anchors, alias_to_sibling_1_nested)
+{
+    test_resolve_with_options0(""
+                               "a: &a [&k [&j [x],*j],*k]\n"
+                               "r: *a\n"
+                               ,
+                               "a: [[[x],[x]],[[x],[x]]]\n"
+                               "r: [[[x],[x]],[[x],[x]]]\n"
+                               "");
+}
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
+
 TEST(anchors, nested_rref0_0)
 {
     std::string yaml = ""

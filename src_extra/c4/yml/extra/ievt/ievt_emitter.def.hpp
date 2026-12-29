@@ -61,34 +61,14 @@ C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, 
 {
     return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap);
 }
-inline bool isempty_rref(evt_bits const* C4_RESTRICT evts, evt_size pos)
-{
-    RYML_ASSERT_BASIC_(evts[pos] & ievt::RREF);
-    evt_size end = evts[pos + 2];
-    pos = evts[pos + 1];
-    RYML_ASSERT_BASIC_(pos <= end);
-    pos = nextpos(evts, pos);
-    while(pos != end)
-    {
-        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA))
-            return false;
-        else if(evts[pos] & ievt::RREF)
-            return isempty_rref(evts, pos);
-        RYML_ASSERT_BASIC_(!(evts[pos] & ievt::END_));
-        pos = nextpos(evts, pos);
-    }
-    return true; // LCOV_EXCL_LINE
-}
 inline bool isempty(evt_bits const* C4_RESTRICT evts, evt_size pos)
 {
     RYML_ASSERT_BASIC_(detail::seqormap(evts[pos]));
     ++pos;
     while(true)
     {
-        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA))
+        if(evts[pos] & (ievt::SCLR|ievt::BEG_|ievt::TAG_|ievt::ANCH|ievt::ALIA|ievt::RREF)) // RREFs are never empty
             return false;
-        else if(evts[pos] & ievt::RREF)
-            return isempty_rref(evts, pos);
         else if(evts[pos] & ievt::END_)
             return true;
         pos = nextpos(evts, pos);
@@ -889,26 +869,23 @@ IevtEmitter<Writer>::rref_start_(evt_size pos)
 {
     RYML_ASSERT_BASIC_(m_evts[pos] & ievt::RREF);
     RYML_ASSERT_BASIC_(pos + 3 < m_evts_size);
-    // check cyclic reference
+    // check cyclic reference: it leads back to a reference being followed
     for(RrefHandler &C4_RESTRICT h : m_rref_stack)
     {
-        if C4_UNLIKELY ((m_evts[pos + 1] < pos && m_evts[pos + 2] > pos)
-                        ||
-                        (h.refbeg < m_evts[pos + 1] && h.refend > m_evts[pos + 1]))
+        if C4_UNLIKELY (m_evts[pos + 1] <= h.refpos && m_evts[pos + 2] > h.refpos)
             RYML_ERR_BASIC_("cyclic RREF element starting at pos={}", pos); // LCOV_EXCL_LINE
     }
     RrefHandler * C4_RESTRICT h = &m_rref_stack.emplace_top();
-    h->refbeg = m_evts[pos + 1];
+    h->refpos = pos;
     h->refend = m_evts[pos + 2];
     h->resume = pos + 3;
     h->rframe = 0;
     if(m_rref_stack.m_size > 1)
     {
-        while(h->rframe + 1 < static_cast<evt_size>(m_rref_stack.m_size)
-             && h->resume == m_rref_stack.top(static_cast<id_type>(h->rframe) + 1).refend)
-        {
-            ++h->rframe; // LCOV_EXCL_LINE
-        }
+        // when the previous one ends here as well, also pop all those that end with it
+        RrefHandler const& C4_RESTRICT prev = m_rref_stack.top(1);
+        if(h->resume == prev.refend)
+            h->rframe = prev.rframe + 1;
     }
     if(!h->rframe)
     {
@@ -933,11 +910,11 @@ IevtEmitter<Writer>::rref_check_skip_zeroes_(evt_size pos) const RYML_NOEXCEPT
             pos = h->resume;
             m_rref_stack.pop();
             for(evt_size i = 0, numframes = h->rframe; i < numframes; ++i)
-            {   // LCOV_EXCL_START
+            {
                 h = &m_rref_stack.top();
                 pos = h->resume;
                 m_rref_stack.pop();
-            }   // LCOV_EXCL_STOP
+            }
             RYML_ASSERT_BASIC_(pos < m_evts_size);
         }
         if(m_evts[pos] & ~ievt::PEX2) // nonzero
