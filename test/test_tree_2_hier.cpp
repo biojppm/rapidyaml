@@ -1331,6 +1331,16 @@ TEST(Tree, lookup_path_or_modify)
         EXPECT_EQ(dst["a"]["b"]["d"][2].val(), "z");
     }
     {
+        // the source branch has no key
+        Tree dst = parse_in_arena("{}");
+        Tree const src = parse_in_arena("[x, y, z]");
+        const id_type id = dst.lookup_path_or_modify(&src, src.root_id(), "a.b");
+        ASSERT_TRUE(dst.has_key(id));
+        EXPECT_EQ(dst.key(id), "b");
+        EXPECT_EQ(dst.lookup_path("a.b").target, id);
+        EXPECT_EQ(dst["a"]["b"][2].val(), "z");
+    }
+    {
         Tree t;
         t.rootref().set_map();
         ExpectError::check_assert_visit(&t, [&]{

@@ -1140,11 +1140,16 @@ void Tree::merge_with(Tree const *src, id_type src_node, id_type dst_node)
         {
             if(has_children(dst_node))
                 remove_children(dst_node);
-            _clear_type(dst_node);
             if(src->has_key(src_node))
-                set_key(dst_node, src->key(src_node));
-            set_seq(dst_node);
-            _p(dst_node)->m_type = src->_p(src_node)->m_type;
+            {
+                RYML_ASSERT_VISIT_CB_(m_callbacks, parent_is_map(dst_node), this, dst_node);
+                _copy_props(dst_node, src, src_node);
+            }
+            else
+            {
+                // the source has no key: keep the existing key
+                _copy_props_wo_key(dst_node, src, src_node);
+            }
         }
         for(id_type sch = src->first_child(src_node); sch != NONE; sch = src->next_sibling(sch))
         {
@@ -1160,11 +1165,16 @@ void Tree::merge_with(Tree const *src, id_type src_node, id_type dst_node)
         {
             if(has_children(dst_node))
                 remove_children(dst_node);
-            _clear_type(dst_node);
             if(src->has_key(src_node))
-                set_key(dst_node, src->key(src_node));
-            set_map(dst_node);
-            _p(dst_node)->m_type = src->_p(src_node)->m_type;
+            {
+                RYML_ASSERT_VISIT_CB_(m_callbacks, parent_is_map(dst_node), this, dst_node);
+                _copy_props(dst_node, src, src_node);
+            }
+            else
+            {
+                // the source has no key: keep the existing key
+                _copy_props_wo_key(dst_node, src, src_node);
+            }
         }
         for(id_type sch = src->first_child(src_node); sch != NONE; sch = src->next_sibling(sch))
         {

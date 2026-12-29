@@ -332,6 +332,41 @@ TEST(merge, seq_nested_in_map_override_with_keyval)
     );
 }
 
+TEST(merge, keyless_container_keeps_dst_key)
+{
+    auto check = [](csubstr dst_yaml, csubstr src_yaml, csubstr expected, csubstr expected_json){
+        SCOPED_TRACE(dst_yaml);
+        SCOPED_TRACE(src_yaml);
+        const Tree src = parse_in_arena(src_yaml);
+        Tree dst = parse_in_arena(dst_yaml);
+        const id_type node = dst["key"].id();
+        dst.merge_with(&src, src.root_id(), node);
+        test_invariants(dst);
+        ASSERT_TRUE(dst.has_key(node));
+        EXPECT_EQ(dst.key(node), "key");
+        EXPECT_EQ(emitrs_yaml<std::string>(dst), expected);
+        EXPECT_EQ(emitrs_json<std::string>(dst), expected_json);
+    };
+    // the destination is not a seq
+    check("{key: val}", "[0,1]", "{key: [0,1]}", "{\"key\": [0,1]}");
+    check("{key: {a: b}}", "[0,1]", "{key: [0,1]}", "{\"key\": [0,1]}");
+    check("{'key': val}", "[0,1]", "{'key': [0,1]}", "{\"key\": [0,1]}");
+    // the destination is not a map
+    check("{key: val}", "{a: b}", "{key: {a: b}}", "{\"key\": {\"a\": \"b\"}}");
+    check("{key: [0,1]}", "{a: b}", "{key: {a: b}}", "{\"key\": {\"a\": \"b\"}}");
+}
+
+TEST(merge, container_override_copies_tag_and_anchor)
+{
+    test_merge(
+        {
+            "{a: 0, b: 1}",
+            "{a: &x !foo [c, d], &y !bar b: &z !baz {e: f}}"
+        },
+        "{a: &x !foo [c, d], &y !bar b: &z !baz {e: f}}"
+    );
+}
+
 TEST(merge, merge_seqs)
 {
     const Tree src = parse_in_arena(R"([0, 1])");
