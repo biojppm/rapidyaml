@@ -931,7 +931,7 @@ TEST(number, github_312_535)
   ".nan": [".nan",".nan",".nan",".nan"],
   "dot": [0.1,1.0,0.2e2,10.0,-0.2,-2.0],
   "zero": [10,"01"],
-  "normal": [0.1,0.2e3,4.e5]
+  "normal": [0.1,0.2e3,4.0e5]
 }
 )";
     enum : int { is_yaml, is_json };
@@ -976,7 +976,7 @@ TEST(number, github_312_535)
         // normal
         EXPECT_EQ(t["normal"][0].val(), "0.1");
         EXPECT_EQ(t["normal"][1].val(), "0.2e3");
-        EXPECT_EQ(t["normal"][2].val(), "4.e5");
+        EXPECT_EQ(t["normal"][2].val(), type == is_yaml ? "4.e5" : "4.0e5"); // add zero in json
         C4_SUPPRESS_WARNING_GCC_POP
     };
     C4_SUPPRESS_WARNING_GCC_POP

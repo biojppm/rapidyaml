@@ -433,48 +433,32 @@ void emit_json_write_scalar_dquo_(Emitter *em, csubstr s)
 }
 
 
+/** write a number in JSON syntax, which is stricter than the syntax
+ * accepted by csubstr::is_number(): there is no leading '+' and no
+ * leading zero, and there must be digits before and after the point. */
 template<class Emitter>
 void emit_json_write_number_(Emitter *em, csubstr s)
 {
-    if(s.is_integer())
+    const bool negative = s.begins_with('-');
+    csubstr num = (negative || s.begins_with('+')) ? s.sub(1) : s;
+    // quote 01 or 0x1F when they come with a sign, as without it
+    if(num.len > 1 && num.str[0] == '0' && num.str[1] != '.' && num.str[1] != 'e' && num.str[1] != 'E')
     {
-        em->write_(s);
+        emit_json_write_scalar_dquo_(em, s);
+        return;
     }
-    else
+    if(negative)
+        em->write_('-');
+    if(num.begins_with('.'))
+        em->write_('0');
+    const size_t frac = num.find('.') + 1; // 0 when there is no point
+    if(frac && (frac == num.len || num.str[frac] == 'e' || num.str[frac] == 'E'))
     {
-        if(s.begins_with('-') && s.len > 1)
-        {
-            csubstr rest = s.sub(1);
-            if(rest.begins_with('.'))
-            {
-                em->write_("-0");
-                em->write_(rest);
-            }
-            else if(rest.ends_with('.'))
-            {
-                em->write_(s);
-                em->write_('0');
-            }
-            else
-            {
-                em->write_(s);
-            }
-        }
-        else if(s.begins_with('.'))
-        {
-            em->write_('0');
-            em->write_(s);
-        }
-        else if(s.ends_with('.'))
-        {
-            em->write_(s);
-            em->write_('0');
-        }
-        else
-        {
-            em->write_(s);
-        }
+        em->write_(num.first(frac));
+        em->write_('0');
+        num = num.sub(frac);
     }
+    em->write_(num);
 }
 
 
