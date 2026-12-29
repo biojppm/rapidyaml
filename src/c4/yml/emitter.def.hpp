@@ -207,8 +207,9 @@ void Emitter<Writer>::visit_stream_(id_type id)
             if(ty.m_bits & VALNIL)
                 pend_newl_();
         }
-        else if(ty.is_container() && ty.is_flow())
+        else if(ty.is_container() && (ty.is_flow() || m_tree->empty(child)))
         {
+            // empty containers are always written in flow style
             pend_newl_();
         }
         if(m_tree->next_sibling(child) != NONE)
