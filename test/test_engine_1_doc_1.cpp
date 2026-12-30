@@ -217,6 +217,103 @@ ENGINE_TEST(DocTerm_MapBlck_ok,
     ___(ps.end_stream());
 }
 
+ENGINE_TEST(DocTerm_MapBlckIndented_ok0,
+            " foo: bar\n"
+            "...\n"
+            ,
+            "foo: bar\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :foo\n"
+            "=VAL :bar\n"
+            "-MAP\n"
+            "-DOC ...\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("foo"));
+    ___(ps.set_val_scalar_plain("bar"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc_expl());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(DocTerm_MapBlckIndented_ok1,
+            "  foo:\n"
+            "    bar: baz\n"
+            "...\n"
+            ,
+            "foo:\n"
+            "  bar: baz\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :foo\n"
+            "+MAP\n"
+            "=VAL :bar\n"
+            "=VAL :baz\n"
+            "-MAP\n"
+            "-MAP\n"
+            "-DOC ...\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("foo"));
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("bar"));
+    ___(ps.set_val_scalar_plain("baz"));
+    ___(ps.end_map_block());
+    ___(ps.end_map_block());
+    ___(ps.end_doc_expl());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST(DocTerm_MapBlckIndented_ok2,
+            " foo: bar\n"
+            "--- baz\n"
+            ,
+            "---\n"
+            "foo: bar\n"
+            "--- baz\n"
+            ,
+            "+STR\n"
+            "+DOC\n"
+            "+MAP\n"
+            "=VAL :foo\n"
+            "=VAL :bar\n"
+            "-MAP\n"
+            "-DOC\n"
+            "+DOC ---\n"
+            "=VAL :baz\n"
+            "-DOC\n"
+            "-STR\n")
+{
+    ___(ps.begin_stream());
+    ___(ps.begin_doc());
+    ___(ps.begin_map_val_block());
+    ___(ps.set_key_scalar_plain("foo"));
+    ___(ps.set_val_scalar_plain("bar"));
+    ___(ps.end_map_block());
+    ___(ps.end_doc());
+    ___(ps.begin_doc_expl());
+    ___(ps.set_val_scalar_plain("baz"));
+    ___(ps.end_doc());
+    ___(ps.end_stream());
+}
+
+ENGINE_TEST_ERRLOC(DocTerm_MapBlckIndented_err0,
+                   Location(2, 1),
+                   " foo: bar\n"
+                   "baz: bat\n"
+                   )
+
 
 ENGINE_TEST_ERRLOC(DocTerm_MapBlck_err0_0,
                    Location(2, 5),

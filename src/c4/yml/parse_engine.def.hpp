@@ -2168,6 +2168,11 @@ void ParseEngine<EventHandler>::_handle_indentation_pop_from_block_map()
             }
         }
     }
+    if(!popto && ind == 0 && _is_doc_token(m_evt_handler->m_curr->line_contents.rem))
+    {
+        _c4dbgp("doc token after indented root map: pop to the root");
+        popto = stack.begin();
+    }
     if(!popto || popto >= m_evt_handler->m_curr || popto->level >= m_evt_handler->m_curr->level)
     {
         _c4err("parse error: incorrect indentation?");
