@@ -42,7 +42,7 @@ inline bool scalar_is_plain_number_json(csubstr s) noexcept
 {
     if(!s.is_number())
         return false;
-    if(s.begins_with('-'))
+    if(s.str[0] == '-' || s.str[0] == '+')
         s = s.sub(1);
     // A single zero may be followed by a fraction or exponent, but
     // never by another digit in the integer part (#291, #313).
