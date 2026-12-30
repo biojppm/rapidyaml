@@ -229,6 +229,10 @@ TEST(emit_json, issue291)
     test_emit_json_same_ints_(t, "{\"james\": \"-00.5\"}");
     t["james"].set_val("+00.5");
     test_emit_json_same_ints_(t, "{\"james\": \"+00.5\"}");
+    t["james"].set_val("+0.5");
+    test_emit_json_same_ints_(t, "{\"james\": \"+0.5\"}");
+    t["james"].set_val("+1");
+    test_emit_json_same_ints_(t, "{\"james\": \"+1\"}");
 }
 
 TEST(json, ZeroWithExponent)

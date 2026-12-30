@@ -469,9 +469,9 @@ TEST(NodeType, scalar_style_choose_json)
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("null"), SCALAR_PLAIN);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("0.1"), SCALAR_PLAIN);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("-0.1"), SCALAR_PLAIN);
-    RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("+0.1"), SCALAR_PLAIN);
+    RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("+0.1"), SCALAR_DQUO);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json(".1"), SCALAR_PLAIN);
-    RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("+.1"), SCALAR_PLAIN);
+    RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("+.1"), SCALAR_DQUO);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("-.1"), SCALAR_PLAIN);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("01"), SCALAR_DQUO);
     RYML_COMPARE_NODE_TYPE_EQ(scalar_style_choose_json("foo"), SCALAR_DQUO);
