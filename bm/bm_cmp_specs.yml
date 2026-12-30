@@ -1,0 +1,50 @@
+NOTE:
+  run command with: >
+    ( set -xe ; cd ~/proj/rapidyaml/ ; export C4_EXTERN_DIR=`pwd`/build/extern ; export CMAKE_BUILD_PARALLEL_LEVEL=`nproc` ; export CTEST_PARALLEL_LEVEL=`nproc` ; for cxx in c++ ; do ( cd bm ; python bm_plot_rapidyaml.py compare bm_cmp_specs.yml emit $cxx ) ; done )
+
+steps:
+  - git checkout {commit}
+  - git stash apply
+  - git status
+  - >-
+    cmany b ryml-bm-build -t Release -v {id}
+        -c {compiler}
+        -V CMAKE_CXX_STANDARD=17
+        -V RYML_USE_ASSERT=OFF
+        -V RYML_BUILD_BENCHMARKS=ON
+        -V RYML_CUSTOM_BM_FILTER_YAML={filter}
+        -V RYML_CUSTOM_BM_FILTER_JSON={filter}
+  - cmany b ryml-bm-{action} -t Release -v {id}
+  - cmany b ryml-bm-{action}-all -t Release -v {id} -j1
+  - cmany b ryml-bm-{action}-plot -t Release -v {id}
+  - git status
+  - git checkout bm/ proj/
+  - git status
+  - git restore --staged bm/ proj/
+  - git status
+  - git clean -df bm/ proj/
+  - git status
+  - git restore bm/ proj/
+  - git status
+commits:
+  - {id: 00_before_pr758       , commit: 41f1fe24, desc: baseline}
+  ##- {id: 1_current            , commit: HEAD  , desc: current branch}
+  - {id: 01_after_pr758        , commit: 3e4dcb2f, desc: 'fix roundtrip of multiline keys'}
+  - {id: 02_pre_this_pr        , commit: 92bd19aa, desc: 'master Merge pull request #763 from manualmapped/marker-key'}
+  - {id: 03_ml_no_rescan       , commit: ff9fd560, desc: 'emit scalar: block keys: save a newline rescan on singleline keys'}
+  - {id: 04_ml_memchr_scan     , commit: 45c1db33, desc: 'emit scalar: block keys: use memchr to scan the newline'}
+  - {id: 05_ml_longshort       , commit: 3bfdab8f, desc: 'emit scalar: block keys: long(memchr)/short(naive loop) paths in scan'}
+  - {id: 06_plain_memchr       , commit: fd6e48ef, desc: 'emit scalar: plain: use memchr instead of a naive loop'}
+  - {id: 07_plain_longshort    , commit: 8019aa5a, desc: 'emit scalar: plain: emit with long(memchr)/short(naive loop)'}
+  - {id: 08_squo_nonewl_memchr , commit: 90bb73c1, desc: 'emit scalar: squo: part 1: use memchr to emit with no newl'}
+  - {id: 09_squo_swar_longshort, commit: 841bed0b, desc: 'emit scalar: squo: part 2: use long(SWAR)/short(naive) on full version'}
+  - {id: 11_litl_swar_longshort, commit: f4138823, desc: 'emit scalar: literal: long(swar)/short(naive loop)'}
+  - {id: 12_json_swar_longshort, commit: a075cbbc, desc: 'emit scalar: json dquo: swar + long(swar)/short(naive loop)'}
+  - {id: 13_emitter_restrict   , commit: f629b3ce, desc: 'emit scalar: restrict the emitter pointer'}
+  - {id: 14_qmrk_docsimilar    , commit: 7d85d25b, desc: 'emit: use ? for doc-similar plain keys at zero indent'}
+
+
+
+
+
+
