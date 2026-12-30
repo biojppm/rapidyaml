@@ -435,12 +435,14 @@ void emit_json_write_scalar_dquo_(Emitter *em, csubstr s)
 
 /** write a number in JSON syntax, which is stricter than the syntax
  * accepted by csubstr::is_number(): there is no leading '+' and no
- * leading zero, and there must be digits before and after the point. */
+ * leading zero, and there must be digits before and after the point.
+ * @pre s.is_number() must be true */
 template<class Emitter>
 void emit_json_write_number_(Emitter *em, csubstr s)
 {
-    const bool negative = s.begins_with('-');
-    csubstr num = (negative || s.begins_with('+')) ? s.sub(1) : s;
+    RYML_ASSERT_BASIC_(s.is_number());
+    const bool negative = s.str[0] == '-';
+    csubstr num = (negative || s.str[0] == '+') ? s.sub(1) : s;
     // quote 01 or 0x1F when they come with a sign, as without it
     if(num.len > 1 && num.str[0] == '0' && num.str[1] != '.' && num.str[1] != 'e' && num.str[1] != 'E')
     {
@@ -449,7 +451,7 @@ void emit_json_write_number_(Emitter *em, csubstr s)
     }
     if(negative)
         em->write_('-');
-    if(num.begins_with('.'))
+    if(num.str[0] == '.')
         em->write_('0');
     const size_t frac = num.find('.') + 1; // 0 when there is no point
     if(frac && (frac == num.len || num.str[frac] == 'e' || num.str[frac] == 'E'))
