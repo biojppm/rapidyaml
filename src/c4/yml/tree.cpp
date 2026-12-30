@@ -1502,7 +1502,7 @@ size_t _transform_tag(Tree *t, id_type node_id, id_type doc_id, TagCache &cache,
     }
     return reqsize;
 }
-size_t _resolve_tags(Tree *t, id_type node, id_type doc_id, TagCache &cache, bool all=true)
+size_t _resolve_tags(Tree *t, id_type node, id_type doc_id, TagCache &cache, bool all)
 {
     NodeData *C4_RESTRICT d = t->_p(node);
     size_t extra_size = 0;
@@ -1511,7 +1511,7 @@ size_t _resolve_tags(Tree *t, id_type node, id_type doc_id, TagCache &cache, boo
     if((d->m_type & VALTAG) && (all || is_custom_tag(d->m_val.tag)))
         extra_size += _transform_tag(t, node, doc_id, cache, d->m_val.tag, &d->m_val.tag);
     for(id_type child = t->first_child(node); child != NONE; child = t->next_sibling(child))
-        extra_size += _resolve_tags(t, child, doc_id, cache);
+        extra_size += _resolve_tags(t, child, doc_id, cache, all);
     return extra_size;
 }
 size_t _resolve_tags(Tree *t, TagCache &cache, bool all)

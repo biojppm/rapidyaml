@@ -1221,8 +1221,8 @@ TEST(tags, tree_resolve_tags_1)
             "- !<foo> 0\n"
             "- !!str s\n"
             "- !!int 0\n"
-            "- !<tag:yaml.org,2002:foo> 0\n"
-            "- !<!foo> 0\n"
+            "- !!foo 0\n"
+            "- !foo 0\n"
             "- !<foo> 0\n"
             "- !<!foo> 0\n"
             ""
@@ -1278,15 +1278,36 @@ TEST(tags, tree_resolve_tags_3)
                       "%TAG !c! custom-\n"
                       "---\n"
                       "- !!str s\n"
-                      "- !<tag:yaml.org,2002:foo> s\n"
-                      "- !<tag:yaml.org,2002:string> s\n"
-                      "- !<xmark-foo> s\n"
+                      "- !!foo s\n"
+                      "- !!string s\n"
+                      "- !foo s\n"
                       "- !<foo> s\n"
                       "- !<!foo> s\n"
                       "- !<custom-foo> s\n"
                       "- !<custom-bar> s\n"
                       "",
                       false);
+}
+
+TEST(tags, tree_resolve_tags_only_custom_same_as_parser)
+{
+    csubstr yaml =
+        "%TAG !c! custom-\n"
+        "--- !foo\n"
+        "!foo a: !foo b\n"
+        "!c!foo c: !c!foo\n"
+        "  !!foo d: !!foo [!foo e,!c!foo f]\n";
+    const std::string expected =
+        "%TAG !c! custom-\n"
+        "--- !foo\n"
+        "!foo a: !foo b\n"
+        "!<custom-foo> c: !<custom-foo>\n"
+        "  !!foo d: !!foo [!foo e,!<custom-foo> f]\n";
+    // resolve only the custom tags while parsing
+    const Tree parsed = parse_in_arena(yaml, ParseOptions{}.resolve_tags(true));
+    EXPECT_EQ(emitrs_yaml<std::string>(parsed), expected);
+    // resolve only the custom tags after parsing
+    test_tree_resolve(std::string(yaml.str, yaml.len), expected, false);
 }
 
 
