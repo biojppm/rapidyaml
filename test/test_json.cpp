@@ -223,6 +223,23 @@ TEST(emit_json, issue291)
     Tree t = parse_json_in_arena("{}");
     t["james"].set_val("045");
     test_emit_json_same_ints_(t, "{\"james\": \"045\"}");
+    t["james"].set_val("00.5");
+    test_emit_json_same_ints_(t, "{\"james\": \"00.5\"}");
+    t["james"].set_val("-00.5");
+    test_emit_json_same_ints_(t, "{\"james\": \"-00.5\"}");
+    t["james"].set_val("+00.5");
+    test_emit_json_same_ints_(t, "{\"james\": \"+00.5\"}");
+    t["james"].set_val("+0.5");
+    test_emit_json_same_ints_(t, "{\"james\": \"+0.5\"}");
+    t["james"].set_val("+1");
+    test_emit_json_same_ints_(t, "{\"james\": \"+1\"}");
+}
+
+TEST(json, ZeroWithExponent)
+{
+    const std::string json = R"([0e0,0E+3,0e-2,0.0e1,-0,-0E2,"0e0"])";
+    const Tree t = parse_json_in_arena(to_csubstr(json));
+    test_emit_json_same_ints_(t, json);
 }
 
 TEST(emit_json, issue292)
