@@ -283,6 +283,24 @@ comment: |
     test_emit_json_same_ints_(t, "{\n  \"comment\": \"abc\\ndef\\n\"\n}\n");
 }
 
+TEST(emit_json, number_syntax)
+{
+    // YAML numbers which are not valid JSON as they are
+    auto check = [](const char *yaml, const char *json) {
+        SCOPED_TRACE(yaml);
+        test_emit_json_same_ints_(parse_in_arena(to_csubstr(yaml)), json);
+    };
+    check("[+1, -1, +0, +12.5, +1e3]", "[1,-1,0,12.5,1e3]");
+    check("[.5, +.5, -.5, .5e3]", "[0.5,0.5,-0.5,0.5e3]");
+    check("[1., +1., -1., 0.]", "[1.0,1.0,-1.0,0.0]");
+    check("[1.e5, +1.E5, -1.e-5]", "[1.0e5,1.0E5,-1.0e-5]");
+    // these are quoted without a sign, and also with it
+    check("[0x1F, +0x1F, -0x1F]", "[\"0x1F\",\"+0x1F\",\"-0x1F\"]");
+    check("[01, +01, -01]", "[\"01\",\"+01\",\"-01\"]");
+    // these need no change
+    check("[0, -0, 0.5, -0.5, 1e-5, 1.5E+3, 100]", "[0,-0,0.5,-0.5,1e-5,1.5E+3,100]");
+}
+
 TEST(emit_json, issue297_escaped_chars)
 {
     Tree t = parse_json_in_arena("{}");
