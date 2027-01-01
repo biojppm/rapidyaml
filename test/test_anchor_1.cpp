@@ -703,6 +703,7 @@ csubstr billion_laughs = R"(
 l0: &l0 [x,x]     # 3
 l1: &l1 [*l0,*l0] # 7
 l2: &l2 [*l1,*l1] # 15
+l3: &l3 [*l2,*l2] # 31
 )";
 TEST(anchors, billion_laughs_small_limit)
 {

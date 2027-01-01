@@ -2734,13 +2734,65 @@ TEST(anchors, size_limit_2)
         "- &a {k0: 0,k1: 1}\n"
         "- &b {y: &y {z: 1}}\n"
         "- {<<: [*b,*a]}\n"
-        "- [*b,*b]\n"
+        "- [*b,*b,*b]\n"
         "";
     test_resolve_with_options_(yaml, ResolveOptions{}.clear_anchors(false).max_size_multiplier(2u),
                                "- &a {k0: 0,k1: 1}\n"
                                "- &b {y: &y {z: 1}}\n"
                                "- {y: {z: 1},k0: 0,k1: 1}\n"
-                               "- [{y: {z: 1}},{y: {z: 1}}]\n"
+                               "- [{y: {z: 1}},{y: {z: 1}},{y: {z: 1}}]\n"
+                               "");
+}
+
+TEST(anchors, size_limit_3)
+{
+    csubstr yaml = ""
+        "- &a {k: v}\n"
+        "- [*a,*a,*a,*a,*a]\n"
+        "";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}.max_size_multiplier(1u));
+    test_resolve_with_options_(yaml, ResolveOptions{}.max_size_multiplier(2u),
+                               "- {k: v}\n"
+                               "- [{k: v},{k: v},{k: v},{k: v},{k: v}]\n"
+                               "");
+}
+
+TEST(anchors, size_limit_4)
+{
+    csubstr yaml = ""
+        "a: &a {x: [[],z]}\n"
+        "b: {<<: *a}\n"
+        "";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}.max_size_multiplier(1u));
+    // the same with nested RREFs
+    yaml = "[&a [[]],&b [*a],*b,*b]\n";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}.max_size_multiplier(1u));
+}
+
+TEST(anchors, size_limit_5)
+{
+    // here the RREFs need more space than their contents
+    csubstr yaml = ""
+        "- &a [[]]\n"
+        "- [*a,*a]\n"
+        "";
+    test_resolve_err_with_options_(yaml, ResolveOptions{}.max_size_multiplier(1u));
+    test_resolve_with_options_(yaml, ResolveOptions{}.max_size_multiplier(2u),
+                               "- [[]]\n"
+                               "- [[[]],[[]]]\n"
+                               "");
+}
+
+TEST(anchors, size_limit_6)
+{
+    // the second alias writes an RREF immediately after its target
+    csubstr yaml = ""
+        "- {<<: [*a,*a]}\n"
+        "- &a {k: v}\n"
+        "";
+    test_resolve_with_options_(yaml, ResolveOptions{}.whole_scope(true).keep_repeated_keys(true),
+                               "- {k: v,k: v}\n"
+                               "- {k: v}\n"
                                "");
 }
 
