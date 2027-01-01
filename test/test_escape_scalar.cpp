@@ -3,6 +3,9 @@
 #endif
 
 #include "./test_lib/test_utils.hpp"
+#if defined(__FTLC__)
+C4_SUPPRESS_WARNING_GCC("-Wpadding")
+#endif
 
 RYML_DEFINE_TEST_MAIN()
 

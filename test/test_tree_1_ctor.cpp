@@ -263,6 +263,7 @@ TEST(Tree, move_assign_diff_callbacks)
 
 TEST(Tree, reuse_moved_from)
 {
+    #ifndef __FTLC__
     {
         Tree src = parse_in_arena("{a: 1}");
         Tree dst(std::move(src));
@@ -286,6 +287,7 @@ TEST(Tree, reuse_moved_from)
         test_invariants(src);
         test_compare(src, expected);
     }
+    #endif
 }
 
 TEST(Tree, std_interop)

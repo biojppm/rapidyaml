@@ -1,0 +1,98 @@
+# DO NOT EDIT - GENERATED FROM ftlc.ys
+
+name: ftlc
+defaults:
+  run:
+    shell: bash -e -x {0}
+'on':
+  workflow_dispatch: null
+  push:
+    branches:
+    - master
+  pull_request:
+    branches:
+    - '**'
+env:
+  PROJ_PKG_NAME: rapidyaml-
+  PROJ_PFX_TARGET: ryml-
+  PROJ_PFX_CMAKE: RYML_
+  CMAKE_FLAGS: -DRYML_TEST_SUITE=ON
+  NUM_JOBS_BUILD: null
+jobs:
+  ftlc:
+    if: always()
+    continue-on-error: false
+    name: ftlc/${{matrix.ver}}/c++${{matrix.std}}/vg${{matrix.valgrind}}
+    runs-on: ubuntu-24.04
+    env:
+      VER: 0.6.2
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+        - std: 11
+          bt: Release
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 11
+          bt: Debug
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 17
+          bt: Release
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 17
+          bt: Debug
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 20
+          bt: Release
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 20
+          bt: Debug
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 23
+          bt: Release
+          valgrind: 'ON'
+          gh: x64-linux
+        - std: 23
+          bt: Debug
+          valgrind: 'ON'
+          gh: x64-linux
+    steps:
+    - name: checkout (action)
+      uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+        submodules: false
+        set-safe-directory: true
+    - name: install ftlc ${{matrix.ver}}
+      run: |
+        url=https://github.com/rysana-os/ftlc/releases/download/$VER/ftlc-${{matrix.gh}}
+        wget -O ftlc -c $url
+        chmod +x ftlc
+        ./ftlc --version
+    - name: install valgrind
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y valgrind
+    - name: configure
+      run: |
+        cmake -S . -B build \
+            -DCMAKE_CXX_COMPILER=`pwd`/ftlc \
+            -DCMAKE_C_COMPILER=`pwd`/ftlc \
+            -DCMAKE_CXX_STANDARD=${{matrix.std}} \
+            -DRYML_DEV=ON \
+            -DRYML_BUILD_BENCHMARKS=OFF \
+            -DRYML_VALGRIND=${{matrix.valgrind}}
+    - name: build
+      run: |
+        export CMAKE_BUILD_PARALLEL_LEVEL=`nproc`
+        cmake --build build --config Release --parallel `nproc` --target ryml-test-build
+    - name: run
+      run: |
+        export CTEST_PARALLEL_LEVEL=`nproc`
+        cmake --build build --config Release --target ryml-test-run

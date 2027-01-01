@@ -14,6 +14,9 @@
 #if defined(__clang__) && (__clang_major__ >= 13)
 C4_SUPPRESS_WARNING_CLANG("-Wreserved-identifier")
 #endif
+#if defined(__FTLC__)
+C4_SUPPRESS_WARNING_GCC("-Wpadding")
+#endif
 
 namespace c4 {
 namespace yml {

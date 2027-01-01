@@ -1,6 +1,15 @@
+#ifndef C4_YML_TAG_HPP_
 #include "c4/yml/tag.hpp"
+#endif
+#ifndef C4_YML_ERROR_HPP_
 #include "c4/yml/error.hpp"
+#endif
+#ifndef C4_YML_DETAIL_DBGPRINT_HPP_
 #include "c4/yml/detail/dbgprint.hpp"
+#endif
+#ifndef C4_CHARCONV_HPP_
+#include "c4/charconv.hpp"
+#endif
 
 
 namespace c4 {

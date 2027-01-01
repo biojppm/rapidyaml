@@ -112,15 +112,15 @@ static_assert(std::is_standard_layout<LineContents>::value, "LineContents not st
 
 struct ParserState
 {
+    ParserFlag_t flags;
+    bool         more_indented;
+    bool         has_children;
     LineContents line_contents;
     Location     pos;
-    ParserFlag_t flags;
     size_t       indref;  ///< the reference indentation in the current block scope
     id_type      level;
     id_type      node_id; ///< don't hold a pointer to the node as it will be relocated during tree resizes
     size_t       scalar_col; // the column where the scalar (or its quotes) begin
-    bool         more_indented;
-    bool         has_children;
 
     ParserState() = default;
 

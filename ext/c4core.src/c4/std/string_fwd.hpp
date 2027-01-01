@@ -14,7 +14,7 @@
 #include <cstddef>
 
 // forward declarations for std::string
-#if defined(__GLIBCXX__) || defined(__GLIBCPP__)
+#if defined(__GLIBCXX__) || defined(__GLIBCPP__) || defined(__FTLC__)
 #include <bits/stringfwd.h>  // use the fwd header in glibcxx
 #elif defined(_LIBCPP_VERSION) || defined(__APPLE_CC__)
 #include <iosfwd>  // use the fwd header in stdlibc++

@@ -36,14 +36,14 @@ namespace ievt {
 // specifying events in tests
 struct IntEventWithScalar
 {
-    evt_bits flags, str_start, str_len;
     csubstr scalar;
+    evt_bits flags, str_start, str_len;
     bool needs_filter;
     IntEventWithScalar(evt_bits t, evt_bits start=0, evt_bits len=0, csubstr sclr={}, bool needs_filter_=false)
-        : flags(t)
+        : scalar(sclr)
+        , flags(t)
         , str_start(start)
         , str_len(len)
-        , scalar(sclr)
         , needs_filter(needs_filter_)
     {
     }
@@ -469,7 +469,7 @@ void parse_ints_noresize(csubstr src, substr srcbuf, TestBuffers *ints, ParseOpt
 //-----------------------------------------------------------------------------
 
 // helpers to create TestBuffers from static evt data
-inline void mkevts(TestBuffers * ints,
+inline void mkevtsp(TestBuffers * ints,
                    TestBuffers const& actual,
                    evt_bits const* evts, evt_size sz)
 {
@@ -481,14 +481,14 @@ inline void mkevts(TestBuffers * ints,
     ints->evts.len = sz;
     ints->owned = false;
 }
-inline void mkevts(TestBuffers * ints, TestBuffers const& actual, cspan<evt_size> evts)
+inline void mkevtsp(TestBuffers * ints, TestBuffers const& actual, cspan<evt_size> evts)
 {
-    mkevts(ints, actual, evts.data(), (evt_size)evts.size());
+    mkevtsp(ints, actual, evts.data(), (evt_size)evts.size());
 }
 inline TestBuffers mkevts(TestBuffers const& actual, cspan<evt_size> evts)
 {
     TestBuffers ints;
-    mkevts(&ints, actual, evts.data(), (evt_size)evts.size());
+    mkevtsp(&ints, actual, evts.data(), (evt_size)evts.size());
     return ints;
 }
 
