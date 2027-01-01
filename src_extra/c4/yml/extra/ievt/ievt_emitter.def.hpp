@@ -57,9 +57,12 @@ inline bool scalar_key_requires_qmark_block(evt_bits evt, csubstr key) noexcept
         return false;
     return (evt & styles_ievt_sclr) || !(scalar_style_choose_block_ievt(key) & ievt::DQUO);
 }
-C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
+/** adapt a plain scalar from a block container which is written as
+ * flow because it is inside another flow container */
+inline evt_bits scalar_style_block_to_flow(evt_bits evt, csubstr scalar) noexcept
 {
-    return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap);
+    const char quote = yml::detail::plain_scalar_quote_(scalar, (evt & ievt::KEY_) != 0, /*flow*/true);
+    return !quote ? evt : ((evt & ~ievt::PLAI) | (quote == '"' ? ievt::DQUO : ievt::SQUO));
 }
 inline bool isempty(evt_bits const* C4_RESTRICT evts, evt_size pos)
 {
@@ -992,6 +995,8 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_seq_(evt_size pos)
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BSEQ));
     RYML_ASSERT_BASIC_(pos + 1 < m_evts_size);
     const flow_pws pws = setup_flow_pws_sl_(pos);
+    const bool from_block = !(m_evts[pos] & ievt::FLOW);
+    bool annotated = false; // whether the item has an anchor or a tag
     ++pos;
     write_('[');
     while(pos < m_evts_size)
@@ -1008,7 +1013,12 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_seq_(evt_size pos)
             const csubstr val = getstr_(pos);
             if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_flow_ievt(val);
-            flow_write_scalar_(val, evt);
+            else if(from_block && (evt & ievt::PLAI))
+                evt = detail::scalar_style_block_to_flow(evt, val);
+            if C4_UNLIKELY(!val.len && (evt & ievt::PLAI) && !annotated)
+                write_("null"); // an empty item would vanish
+            else
+                flow_write_scalar_(val, evt);
             pos += 3;
             goto nextval; // NOLINT
         }
@@ -1032,12 +1042,14 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_seq_(evt_size pos)
             write_('&');
             write_(getstr_(pos));
             pos += 3;
+            annotated = true;
         }
         else if(evt & ievt::TAG_)
         {
             write_pws_and_pend_(PWS_SPACE_);
             write_tag_(getstr_(pos));
             pos += 3;
+            annotated = true;
         }
         else if(evt & ievt::RREF)
         {
@@ -1049,6 +1061,7 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_seq_(evt_size pos)
         }
         continue;
     nextval:
+        annotated = false;
         if(rref_active_())
             pos = rref_check_skip_zeroes_(pos);
         else
@@ -1071,6 +1084,7 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
     write_('[');
     pend_newl_();
     const bool stop_at_end = maybe_start_flow_pws_ml_(pos);
+    bool annotated = false; // whether the item has an anchor or a tag
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1086,7 +1100,10 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
             const csubstr val = getstr_(pos);
             if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_flow_ievt(val);
-            flow_write_scalar_(val, evt);
+            if C4_UNLIKELY(!val.len && (evt & ievt::PLAI) && !annotated)
+                write_("null"); // an empty item would vanish
+            else
+                flow_write_scalar_(val, evt);
             pos += 3;
             goto nextval; // NOLINT
         }
@@ -1111,12 +1128,14 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
             write_('&');
             write_(getstr_(pos));
             pos += 3;
+            annotated = true;
         }
         else if(evt & ievt::TAG_)
         {
             write_pws_and_pend_(PWS_SPACE_);
             write_tag_(getstr_(pos));
             pos += 3;
+            annotated = true;
         }
         else if(evt & ievt::RREF)
         {
@@ -1128,6 +1147,7 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
         }
         continue;
     nextval:
+        annotated = false;
         if(rref_active_())
             pos = rref_check_skip_zeroes_(pos);
         else
@@ -1145,6 +1165,47 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_seq_(evt_size pos)
 
 //-----------------------------------------------------------------------------
 
+// whether the key starting at pos (with its anchor or tag, if any) must
+// be written with '?'. If it is a scalar, also get its event with the
+// style that must be used.
+template<class Writer>
+C4_NODISCARD C4_ALWAYS_INLINE bool IevtEmitter<Writer>::key_requires_qmark_flow_(evt_size pos, bool from_block, evt_bits *key_evt)
+{
+    size_t props = 0; // the number of characters of the anchor and the tag
+    evt_bits evt = {};
+    for( ; pos < m_evts_size; pos = ievt::nextpos(m_evts, pos))
+    {
+        evt = m_evts[pos];
+        if C4_LIKELY(detail::isentry(evt)) // otherwise, skip padding zeroes
+            break;
+        if(evt & (ievt::ANCH|ievt::TAG_))
+        {
+            const csubstr str = getstr_(pos);
+            props += (evt & ievt::ANCH) ? yml::detail::count_key_props_chars_(&str, nullptr)
+                                        : yml::detail::count_key_props_chars_(nullptr, &str);
+        }
+    }
+    RYML_ASSERT_BASIC_(pos < m_evts_size);
+    if(evt & detail::mask_seqmap)
+        return true;
+    if(!(evt & ievt::SCLR))
+        return false;
+    const csubstr key = getstr_(pos);
+    if C4_UNLIKELY(!(evt & detail::styles_ievt_sclr))
+        evt |= detail::scalar_style_choose_flow_ievt(key);
+    else if C4_UNLIKELY(from_block && (evt & ievt::PLAI))
+        evt = detail::scalar_style_block_to_flow(evt, key);
+    *key_evt = evt;
+    const size_t ilevel = static_cast<size_t>(m_ilevel);
+    if C4_LIKELY(!yml::detail::flow_key_may_require_qmark_(key, props, ilevel))
+        return false;
+    const char quote = (evt & ievt::PLAI) ? '\0' : (evt & ievt::SQUO) ? '\'' : '"';
+    return yml::detail::flow_key_requires_qmark_(key, props, quote, ilevel);
+}
+
+
+//-----------------------------------------------------------------------------
+
 template<class Writer>
 evt_size IevtEmitter<Writer>::visit_flow_sl_map_(evt_size pos)
 {
@@ -1153,6 +1214,8 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_map_(evt_size pos)
     const flow_pws pws = setup_flow_pws_sl_(pos);
     bool statenew = true;
     bool statekey = true;
+    evt_bits key_evt = {};
+    const bool from_block = !(m_evts[pos] & ievt::FLOW);
     ++pos;
     write_('{');
     while(pos < m_evts_size)
@@ -1172,8 +1235,11 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_map_(evt_size pos)
         {
             if(statekey)
             {
-                if(detail::key_requires_qmark_flow(m_evts, m_evts_size, pos))
+                if(key_requires_qmark_flow_(pos, from_block, &key_evt))
+                {
+                    write_pws_and_pend_(PWS_NONE_);
                     write_("? ");
+                }
             }
             else
             {
@@ -1186,8 +1252,12 @@ evt_size IevtEmitter<Writer>::visit_flow_sl_map_(evt_size pos)
         {
             write_pws_and_pend_(PWS_NONE_);
             const csubstr val = getstr_(pos);
-            if(!(evt & detail::styles_ievt_sclr))
+            if(statekey)
+                evt = key_evt;
+            else if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_flow_ievt(val);
+            else if(from_block && (evt & ievt::PLAI))
+                evt = detail::scalar_style_block_to_flow(evt, val);
             flow_write_scalar_(val, evt);
             pos += 3;
             goto statenext; // NOLINT
@@ -1257,6 +1327,7 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_map_(evt_size pos)
     const bool stop_at_end = maybe_start_flow_pws_ml_(pos);
     bool statenew = true;
     bool statekey = true;
+    evt_bits key_evt = {};
     ++pos;
     while(pos < m_evts_size)
     {
@@ -1275,7 +1346,7 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_map_(evt_size pos)
         {
             if(statekey)
             {
-                if(detail::key_requires_qmark_flow(m_evts, m_evts_size, pos))
+                if(key_requires_qmark_flow_(pos, /*from_block*/false, &key_evt))
                 {
                     write_pws_and_pend_(PWS_NONE_);
                     write_("? ");
@@ -1292,7 +1363,9 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_map_(evt_size pos)
         {
             write_pws_and_pend_(PWS_NONE_);
             const csubstr val = getstr_(pos);
-            if(!(evt & detail::styles_ievt_sclr))
+            if(statekey)
+                evt = key_evt;
+            else if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_flow_ievt(val);
             flow_write_scalar_(val, evt);
             pos += 3;

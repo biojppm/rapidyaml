@@ -874,6 +874,132 @@ TEST(scalar, block_folded__key_val)
 
 //-----------------------------------------------------------------------------
 
+TEST(scalar, block_styles_in_flow)
+{
+    // these are quoted, so "null" does not become a null
+    for(type_bits style : {SCALAR_LITERAL, SCALAR_FOLDED})
+    {
+        for(const char *yaml : {"[\"null\",\"a\"]", "{\"null\": \"null\",\"a\": \"1\"}",
+                                "[\n  \"null\",\n  \"a\"\n]\n", "{\n  \"null\": \"null\",\n  \"a\": \"1\"\n}\n"})
+        {
+            RYML_TRACE_FMT("style={} yaml={}", style, to_csubstr(yaml));
+            Tree tree = parse_in_arena(to_csubstr(yaml));
+            for(NodeRef child : tree.rootref().children())
+            {
+                child.set_val_style(style & VAL_STYLE);
+                if(child.has_key())
+                    child.set_key_style(style & KEY_STYLE);
+            }
+            EXPECT_EQ(emitrs_yaml<std::string>(tree), yaml);
+        }
+    }
+    // eg, with aliases
+    test_resolve_with_options0("a: &k |-\n  null\nb: [*k]\nc: {*k : *k}\n",
+                               "a: |-\n  null\nb: [\"null\"]\nc: {\"null\": \"null\"}\n");
+    test_resolve_with_options0("a: &k |-\n  " + std::string(1100, '1') + "\nb: {*k : *k}\n",
+                               "a: |-\n  " + std::string(1100, '1') + "\nb: {? \"" + std::string(1100, '1') + "\": \"" + std::string(1100, '1') + "\"}\n");
+}
+
+TEST(scalar, flow_scalars_without_style)
+{
+    for(csubstr yaml : {csubstr("{a: b,'c, d': 'e, f'}"), csubstr("{\n  a: b,\n  'c, d': 'e, f'\n}\n")})
+    {
+        RYML_TRACE_FMT("yaml={}", yaml);
+        TreeAndInts ti(yaml);
+        for(NodeRef child : ti.tree.rootref().children())
+            child.clear_style();
+        for(xievt::evt_size pos = 0; pos < ti.ints.evts.len; pos = xievt::nextpos(ti.ints.evts.ptr, pos))
+            if(ti.ints.evts.ptr[pos] & xievt::SCLR)
+                ti.ints.evts.ptr[pos] &= ~all_styles_scalar;
+        test_emit_yaml_(ti, std::string(yaml.str, yaml.len));
+    }
+}
+
+TEST(scalar, long_flow_keys)
+{
+    // some parsers need the ':' at most 1024 characters after the start
+    // of a key without '?'
+    auto rep = [](size_t num, csubstr str){
+        std::string s;
+        for(size_t i = 0; i < num; ++i)
+            s.append(str.str, str.len);
+        return s;
+    };
+    struct KeyCase { std::string unit, before, after; size_t max; };
+    const KeyCase cases[] = {
+        {"x", "", "", 1024},
+        {"x", "\"", "\"", 1022},
+        {"x", "'", "'", 1022},
+        {"\\\\", "\"", "\"", 511}, // escapes
+        {"\\x01", "\"a", "\"", 255},
+        {"''", "'", "'", 511},
+        {"x", "&a ", "", 1021},
+        {"x", "!t ", "", 1021},
+        {"x", "&a !t '", "'", 1016},
+        {"\xc3\xa9", "", "", 1024}, // these are characters, not bytes
+        {"\xc3\xa9", "\"", "\"", 1022},
+    };
+    for(KeyCase const& c : cases)
+    {
+        for(size_t extra : {0u, 1u, 4000u})
+        {
+            const std::string key = c.before + rep(c.max + extra, to_csubstr(c.unit)) + c.after;
+            RYML_TRACE_FMT("unit={} before={} extra={}", to_csubstr(c.unit), to_csubstr(c.before), extra);
+            for(const char *fmt : {"{%: v}", "{a: b,%: v}", "{\n  %: v,\n  b: c\n}\n"})
+            {
+                std::string implicit = fmt, expected = fmt;
+                implicit.replace(implicit.find('%'), 1, key);
+                expected.replace(expected.find('%'), 1, (extra ? "? " : "") + key);
+                TreeAndInts ti(to_csubstr(implicit));
+                test_emit_yaml_(ti, expected);
+                // the '?' must stay when emitting again
+                TreeAndInts again(to_csubstr(expected));
+                test_emit_yaml_(again, expected);
+            }
+        }
+    }
+    // some parsers read "?x" as an explicit key, so do not add another '?'
+    const std::string qmrk = "{?" + rep(1100, "x") + ": v}";
+    TreeAndInts tiqmrk(to_csubstr(qmrk));
+    test_emit_yaml_(tiqmrk, qmrk);
+    const std::string quoted = "{? '?" + rep(1100, "x") + "': v}";
+    TreeAndInts tiquoted(to_csubstr(quoted));
+    test_emit_yaml_(tiquoted, quoted);
+    // the indentation of the next lines is also counted
+    const std::string multiline = "[\n  {\n    ? '" + rep(114, "a\n\n      ") + "a': v\n  }\n]\n";
+    TreeAndInts timultiline(to_csubstr(multiline));
+    test_emit_yaml_(timultiline, multiline);
+    const std::string plain = "[\n  {\n    ? " + rep(114, "a\n\n      ") + "a: v\n  }\n]\n";
+    TreeAndInts tiplain(to_csubstr(plain));
+    test_emit_yaml_(tiplain, plain);
+    // also the spaces before keys that start like a document marker
+    for(size_t num : {1016u, 1017u})
+    {
+        const std::string key = "---" + rep(num, "x");
+        TreeAndInts timarker(to_csubstr("{&a " + key + ": v}"));
+        test_emit_yaml_(timarker, (num == 1017 ? "{? &a   " : "{&a   ") + key + ": v}");
+    }
+    // the tag can be empty
+    for(size_t num : {1022u, 1023u})
+    {
+        const std::string key = rep(num, "x");
+        Tree tree = parse_in_arena(to_csubstr("{" + key + ": v}"));
+        tree.rootref().first_child().set_key_tag("");
+        EXPECT_EQ(emitrs_yaml<std::string>(tree), (num == 1023 ? "{? ! " : "{! ") + key + ": v}");
+    }
+    // with spaces after the commas
+    const std::string spaced = "{a: b, ? " + rep(1025, "x") + ": v}";
+    TreeAndInts tispaced(to_csubstr(spaced));
+    test_emit_yaml_(tispaced, spaced, EmitOptions{}.force_flow_spc(true));
+    // the quotes and escapes can be added when resolving
+    for(size_t num : {508u, 509u})
+        test_resolve_with_options0("a: &k !t |-\n  " + rep(num + 1, "\\") + "\nb: {*k : v}\n",
+                                   "a: !t |-\n  " + rep(num + 1, "\\") + "\nb: {" + (num == 509 ? "? " : "") + "!t \"" + rep(num + 1, "\\\\") + "\": v}\n");
+    for(size_t num : {1019u, 1020u})
+        test_resolve_with_options0("a: &k\n  x, " + rep(num, "y") + ": v\nb: [*k]\n",
+                                   "a:\n  x, " + rep(num, "y") + ": v\nb: [{" + (num == 1020 ? "? " : "") + "'x, " + rep(num, "y") + "': v}]\n");
+}
+
 TEST(scalar, squo__key)
 {
     TreeAndInts ti(scalar_yaml);

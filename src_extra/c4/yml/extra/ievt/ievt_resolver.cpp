@@ -8,6 +8,9 @@
 #ifndef C4_YML_DETAIL_LOOKUP_ANCHOR_HPP_
 #include "c4/yml/detail/lookup_anchor.hpp"
 #endif
+#ifndef C4_YML_DETAIL_EMIT_SCALAR_HPP_
+#include "c4/yml/detail/emit_scalar.hpp"
+#endif
 #ifndef C4_YML_DETAIL_DBGPRINT_HPP_
 #include "c4/yml/detail/dbgprint.hpp"
 #endif
@@ -97,6 +100,12 @@ C4_ALWAYS_INLINE bool overlaps_(void const *mema_, I lena, void const *memb_, I 
     const char* memb = reinterpret_cast<const char*>(memb_);//NOLINT
     return (mema+lena) > memb && mema < (memb+lenb);
 }
+evt_bits quote_plain_(evt_bits evt, csubstr scalar, bool as_key, bool flow) noexcept
+{
+    const char quote = yml::detail::plain_scalar_quote_(scalar, as_key, flow);
+    return !quote ? evt : ((evt & ~ievt::PLAI) | (quote == '"' ? ievt::DQUO : ievt::SQUO));
+}
+
 C4_ALWAYS_INLINE IevtResolver::Range_ rng_none_() noexcept
 {
     return {nosibling, nosibling};
@@ -122,6 +131,7 @@ IevtResolver::IevtResolver(Callbacks const& cb) noexcept
     , m_anchor_map(cb)
     , m_keymaps()
     , m_parents(cb)
+    , m_flow_depth()
     , m_siblings(cb)
     , m_rrefsz()
     , m_params()
@@ -150,6 +160,7 @@ void IevtResolver::reset_(cievtbufs const& evts_, ievtbuf evts_out_,
     m_sz_limit = opts_.max_size(evts.len);
     m_anchor_map.m_small_limit = static_cast<id_type>(params.anchor_map_linear_threshold);
     m_parents.clear();
+    m_flow_depth = 0;
     m_siblings.resize(static_cast<id_type>(evts.cap));
     reset_siblings_range_(0, evts.len);
     if(rrefsz_resize_(dst.cap > evts.cap ? dst.cap : evts.cap))
@@ -339,6 +350,7 @@ void IevtResolver::add_anchor_(evt_size pos)
     anch.withtag = extend_left_to_anchtag_(rng.beg, ievt::TAG_);
     anch.dst = rng_none_();
     anch.bulk = rng_none_();
+    anch.flow_quotes = AnchorData_::FLOW_QUOTES_UNKNOWN;
 }
 
 
@@ -614,6 +626,72 @@ void IevtResolver::copy_evt_adapt_(evt_size pos, evt_size refpos)
     ++dst.len;
 }
 
+// whether a map from a block container has plain scalars that need
+// quotes when it is merged into a flow map. Look also at the maps merged
+// into it, but not at nested containers: these are handled when emitting.
+C4_NODISCARD bool IevtResolver::needs_flow_quotes_(AnchorData_ const* anch)
+{
+    if(anch->flow_quotes == AnchorData_::FLOW_QUOTES_UNKNOWN)
+    {
+        anch->flow_quotes = AnchorData_::FLOW_QUOTES_NO; // also ends any cycles
+        if(detail::hasall(evts.ptr[anch->rng.beg], ievt::BMAP)
+           && needs_flow_quotes_(anch->rng.beg + 1, anch->rng.end - 1, /*merge*/false))
+            anch->flow_quotes = AnchorData_::FLOW_QUOTES_YES;
+    }
+    return anch->flow_quotes == AnchorData_::FLOW_QUOTES_YES;
+}
+
+C4_NODISCARD bool IevtResolver::needs_flow_quotes_(evt_size pos, evt_size end, bool merge)
+{
+    for( ; pos < end; pos = next_sibling_memoized_(pos))
+    {
+        const evt_bits evt = evts.ptr[pos];
+        const bool as_key = (evt & ievt::KEY_) != 0;
+        if(as_key)
+            merge = is_merge_elm_(pos);
+        evt_size scalar = pos;
+        if(evt & ievt::ALIA)
+        {
+            AnchorData_ const* ref = lookup_anchor_(pos);
+            if(!ref)
+                continue;
+            if(merge && needs_flow_quotes_(ref))
+                return true;
+            scalar = ref->rng.beg;
+        }
+        else if(merge && detail::hasall(evt, ievt::BSEQ))
+        {
+            if(needs_flow_quotes_(pos + 1, matching_close_memoized_(pos), merge))
+                return true;
+        }
+        const evt_bits bits = evts.ptr[scalar];
+        if(detail::hasall(bits, ievt::SCLR|ievt::PLAI) && quote_plain_(bits, getstr(scalar), as_key, /*flow*/true) != bits)
+            return true;
+    }
+    return false;
+}
+
+// quote the plain scalars in entries merged into a flow map, when
+// needed. Nested containers are handled when emitting.
+void IevtResolver::adapt_merged_(evt_size beg)
+{
+    if(dst.len >= dst.cap) // not written; will retry with more memory
+        return;
+    cievtbufs merged = *this;
+    merged.evts = dst;
+    evt_size depth = 0;
+    for(evt_size pos = beg; pos < dst.len; pos = nextpos(dst.ptr, pos))
+    {
+        const evt_bits evt = dst.ptr[pos];
+        if(evt & ievt::BEG_)
+            ++depth;
+        else if(evt & ievt::END_)
+            --depth;
+        else if(!depth && detail::hasall(evt, ievt::SCLR|ievt::PLAI))
+            dst.ptr[pos] = quote_plain_(evt, merged.getstr(pos), (evt & ievt::KEY_) != 0, /*flow*/true);
+    }
+}
+
 void IevtResolver::copy_ex2_adapt_(evt_size pos, evt_size refpos)
 {
     _c4dbgpf("write_ex2! [{}->{}] {}+{}:{}", pos, dst.len, c4::fmt::hex(evts.ptr[pos]), evts.ptr[pos+1], evts.ptr[pos+2]);
@@ -623,7 +701,10 @@ void IevtResolver::copy_ex2_adapt_(evt_size pos, evt_size refpos)
         rymlassertb_((dst.ptr[dst.len] & ~ievt::PEX2) == 0);
         // to keep the current sentinel, use |= on the event
         dst.ptr[dst.len    ] |= evts.ptr[refpos] & kv_mask;
-        dst.ptr[dst.len    ] |= evts.ptr[pos] & ~retain_mask;
+        evt_bits bits = evts.ptr[pos] & ~retain_mask;
+        if(detail::hasall(bits, ievt::SCLR|ievt::PLAI))
+            bits = quote_plain_(bits, getstr(pos), (evts.ptr[refpos] & ievt::KEY_) != 0, m_flow_depth > 0);
+        dst.ptr[dst.len    ] |= bits;
         dst.ptr[dst.len + 1]  = evts.ptr[pos + 1];
         dst.ptr[dst.len + 2]  = evts.ptr[pos + 2];
         dst.ptr[dst.len + 3]  = ievt::PEX2; // add sentinel
@@ -846,10 +927,25 @@ void IevtResolver::send_merge_ref_repeat_(evt_size pos)
     _c4dbgpf("[{}->{}]: mergeref repeat '{}'", pos, dst.len, prs_(getstr(pos)));
     rymlassertb_(evts.ptr[pos] & ievt::ALIA);
     AnchorData_ const* anch = lookup_anchor_(pos);
-    if C4_LIKELY (anch != nullptr)
-        send_anchor_container_bulk_(anch); // copy the bulk or RREF to it if possible
-    else
+    if C4_UNLIKELY (anch == nullptr)
+    {
         copy_range_(pos, pos + 3); // not found; copy the ALIA unresolved // LCOV_EXCL_LINE
+    }
+    else if(m_flow_depth && !(evts.ptr[anch->rng.beg] & evts.ptr[m_parents.top()] & ievt::FLOW)
+            && needs_flow_quotes_(anch))
+    {
+        // send a copy only for this. Maps merged into it are also copied.
+        const Range_ bulk = anch->bulk;
+        const evt_size beg = dst.len;
+        anch->bulk = rng_none_();
+        send_anchor_container_bulk_(anch);
+        anch->bulk = bulk;
+        adapt_merged_(beg);
+    }
+    else
+    {
+        send_anchor_container_bulk_(anch); // copy the bulk or RREF to it if possible
+    }
 }
 
 
@@ -1022,6 +1118,8 @@ C4_NODISCARD evt_size IevtResolver::descend_(evt_size pos, evt_bits mask, bool s
     _c4dbgpf("descend[{}]: push_parent[{}]={}", pos, m_parents.m_size, pos);
     rymlassertb_(m_parents.empty() || m_parents.top() != pos);
     m_parents.emplace_top() = pos;
+    const evt_size in_flow = (evts.ptr[pos] & ievt::FLOW) ? 1 : 0;
+    m_flow_depth += in_flow;
     if(detail::hasall(evts.ptr[pos], ievt::BSEQ))
     {
         pos = send_range_(pos + 1, evts.len, ievt::ESEQ, mask, send_shell);
@@ -1031,6 +1129,7 @@ C4_NODISCARD evt_size IevtResolver::descend_(evt_size pos, evt_bits mask, bool s
         pos = send_map_(pos, mask, send_shell);
     }
     m_parents.pop();
+    m_flow_depth -= in_flow;
     _c4dbgpf("descend[{}]: pop_parent[{}]={}", pos, m_parents.m_size, pos);
     _c4dbgpf("descend[{}]: exit -> {}. mask={} shell={}", cont, pos, !!mask, send_shell);
     return pos;
@@ -1253,7 +1352,7 @@ void IevtResolver::add_merge_elm_to_known_keys_(keymap_id keymap, evt_size alia,
     {
         _c4dbgpf("add_knownkeys: alia={} targetrng={}:{}", alia, anch->rng.beg, anch->rng.end);
         if C4_LIKELY (detail::hasall(evts.ptr[anch->rng.beg], ievt::BMAP))
-            add_merge_elm_to_known_keys_(keymap, anch->rng.beg + 1, anch->rng.end - 1, status);
+            add_merge_elm_to_known_keys_(keymap, anch->rng.beg + 1, anch->rng.end - 1, status | from_flow_(anch->rng.beg));
         else
             RYML_ERR_BASIC_CB_(m_anchor_map.m_arr.m_callbacks, "merge element alias is not a map: '{}' at pos={}", getstr(alia), alia);
     }
@@ -1384,7 +1483,11 @@ C4_NODISCARD evt_size IevtResolver::send_map_merge_(evt_size parent, const keyma
                 else
                 {
                     _c4dbgpf("resolve[{}]: key id={} ... selected, mergedin", parent, id);
+                    const evt_size beg = dst.len;
+                    const bool from_flow = (kv(r).val.status & KnownKeys::FROMFLOW) != 0;
                     send_keyval_(id, mask & ~ievt::ANCH); // this can cause a relocation of known_keys
+                    if((evts.ptr[parent] & ievt::FLOW) && !from_flow)
+                        adapt_merged_(beg);
                 }
             }
             rymlwithdbg_(else { // not selected!

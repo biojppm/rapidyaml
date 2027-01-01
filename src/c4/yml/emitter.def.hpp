@@ -45,6 +45,28 @@ enum : type_bits { // NOLINT
     styles_literal_   = KEY_LITERAL|VAL_LITERAL,
     styles_folded_    = KEY_FOLDED|VAL_FOLDED,
 };
+/** choose the style for a scalar in a flow container.
+ * @param scalar the scalar
+ * @param style the style of the scalar, or 0 if it was not set
+ * @param as_key whether the scalar is a key
+ * @param from_block whether the container has block style, and is only
+ *        written as flow because it is inside another flow container */
+inline type_bits choose_flow_style_(csubstr scalar, type_bits style, bool as_key, bool from_block) noexcept
+{
+    if C4_UNLIKELY(!(style & styles_flow_))
+    {
+        const type_bits chosen = scalar_style_choose_flow(scalar).m_bits;
+        // literal and folded scalars cannot be plain here; otherwise, eg
+        // "null" would no longer be a string
+        return ((style & styles_block_) && (chosen & styles_plain_)) ? SCALAR_DQUO : chosen;
+    }
+    else if C4_UNLIKELY(from_block && (style & styles_plain_))
+    {
+        const char quote = plain_scalar_quote_(scalar, as_key, /*flow*/true);
+        return !quote ? style : (quote == '"' ? SCALAR_DQUO : SCALAR_SQUO);
+    }
+    return style;
+}
 } // namespace detail
 
 
@@ -386,11 +408,28 @@ void Emitter<Writer>::flow_seq_open_entry_(id_type node)
 //-----------------------------------------------------------------------------
 
 template<class Writer>
-void Emitter<Writer>::flow_map_open_entry_(id_type node)
+void Emitter<Writer>::flow_map_open_entry_(id_type node, bool from_block)
 {
     NodeType ty = m_tree->type(node);
     write_pws_and_pend_(PWS_NONE_);
     RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), ty.has_key(), m_tree, node);
+    const csubstr key = m_tree->key(node);
+    type_bits style = {};
+    if(!(ty.m_bits & KEYREF))
+    {
+        style = detail::choose_flow_style_(key, ty.m_bits & KEY_STYLE, /*as_key*/true, from_block);
+        size_t props = 0;
+        if C4_UNLIKELY(ty.m_bits & (KEYANCH|KEYTAG))
+            props = detail::count_key_props_chars_((ty.m_bits & KEYANCH) ? &m_tree->key_anchor(node) : nullptr,
+                                                   (ty.m_bits & KEYTAG) ? &m_tree->key_tag(node) : nullptr);
+        const size_t ilevel = static_cast<size_t>(m_ilevel);
+        if C4_UNLIKELY(detail::flow_key_may_require_qmark_(key, props, ilevel))
+        {
+            const char quote = (style & detail::styles_dquo_) ? '"' : (style & detail::styles_squo_) ? '\'' : '\0';
+            if(detail::flow_key_requires_qmark_(key, props, quote, ilevel))
+                write_("? "); // must come before the anchor and the tag
+        }
+    }
     if(ty.m_bits & KEYANCH)
     {
         write_pws_and_pend_(PWS_SPACE_);
@@ -405,15 +444,12 @@ void Emitter<Writer>::flow_map_open_entry_(id_type node)
     if(ty.m_bits & KEYREF)
     {
         write_pws_and_pend_(PWS_SPACE_);
-        write_ref_(m_tree->key(node));
+        write_ref_(key);
     }
     else
     {
         write_pws_and_pend_(PWS_NONE_);
-        csubstr key = m_tree->key(node);
-        if(!(ty.m_bits & detail::styles_flow_key_))
-            ty.m_bits |= scalar_style_choose_flow(key) & detail::styles_flow_key_;
-        flow_write_scalar_(key, ty.m_bits & detail::styles_flow_key_);
+        flow_write_scalar_(key, style);
     }
     write_pws_and_pend_(PWS_SPACE_);
     write_(':');
@@ -722,6 +758,7 @@ template<class Writer>
 void Emitter<Writer>::visit_flow_sl_seq_(id_type node)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), m_tree->is_seq(node), m_tree, node);
+    const bool from_block = !(m_tree->type(node).m_bits & CONTAINER_STYLE_FLOW);
     const flow_pws pws = setup_flow_pws_sl_(node);
     write_('[');
     for(id_type child = m_tree->first_child(node), last = m_tree->last_child(node); child != NONE; child = m_tree->next_sibling(child))
@@ -735,9 +772,11 @@ void Emitter<Writer>::visit_flow_sl_seq_(id_type node)
             csubstr val = m_tree->val(child);
             if(!ty.is_val_ref())
             {
-                if(!(ty.m_bits & detail::styles_flow_val_))
-                    ty.m_bits |= (scalar_style_choose_flow(val).m_bits & detail::styles_flow_val_);
-                flow_write_scalar_(val, ty.m_bits & detail::styles_flow_val_);
+                const type_bits style = detail::choose_flow_style_(val, ty.m_bits & VAL_STYLE, /*as_key*/false, from_block);
+                if C4_UNLIKELY(!val.len && (style & detail::styles_plain_) && !(ty.m_bits & (VALANCH|VALTAG)))
+                    write_("null"); // an empty item would vanish
+                else
+                    flow_write_scalar_(val, style);
             }
             else
             {
@@ -777,9 +816,11 @@ void Emitter<Writer>::visit_flow_ml_seq_(id_type node)
             csubstr val = m_tree->val(child);
             if(!ty.is_val_ref())
             {
-                if(!(ty.m_bits & detail::styles_flow_val_))
-                    ty.m_bits |= (scalar_style_choose_flow(val).m_bits & detail::styles_flow_val_);
-                flow_write_scalar_(val, ty.m_bits & detail::styles_flow_val_);
+                const type_bits style = detail::choose_flow_style_(val, ty.m_bits & VAL_STYLE, /*as_key*/false, /*from_block*/false);
+                if C4_UNLIKELY(!val.len && (style & detail::styles_plain_) && !(ty.m_bits & (VALANCH|VALTAG)))
+                    write_("null"); // an empty item would vanish
+                else
+                    flow_write_scalar_(val, style);
             }
             else
             {
@@ -808,22 +849,21 @@ template<class Writer>
 void Emitter<Writer>::visit_flow_sl_map_(id_type node)
 {
     RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), m_tree->is_map(node), m_tree, node);
+    const bool from_block = !(m_tree->type(node).m_bits & CONTAINER_STYLE_FLOW);
     flow_pws pws = setup_flow_pws_sl_(node);
     write_('{');
     for(id_type child = m_tree->first_child(node), last = m_tree->last_child(node); child != NONE; child = m_tree->next_sibling(child))
     {
         NodeType ty = m_tree->type(child);
         RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), ty.has_key() && (ty.has_val() || ty.is_container() || ty == NOTYPE), m_tree, node);
-        flow_map_open_entry_(child);
+        flow_map_open_entry_(child, from_block);
         if(ty.has_val())
         {
             write_pws_and_pend_(PWS_NONE_);
             csubstr val = m_tree->val(child);
             if(!ty.is_val_ref())
             {
-                if(!(ty.m_bits & detail::styles_flow_val_))
-                    ty.m_bits |= (scalar_style_choose_flow(val).m_bits & detail::styles_flow_val_);
-                flow_write_scalar_(val, ty.m_bits & detail::styles_flow_val_);
+                flow_write_scalar_(val, detail::choose_flow_style_(val, ty.m_bits & VAL_STYLE, /*as_key*/false, from_block));
             }
             else
             {
@@ -857,16 +897,14 @@ void Emitter<Writer>::visit_flow_ml_map_(id_type node)
     {
         NodeType ty = m_tree->type(child);
         RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), ty.has_key() && (ty.has_val() || ty.is_container() || ty == NOTYPE), m_tree, node);
-        flow_map_open_entry_(child);
+        flow_map_open_entry_(child, /*from_block*/false);
         if(ty.has_val())
         {
             write_pws_and_pend_(PWS_NONE_);
             csubstr val = m_tree->val(child);
             if(!ty.is_val_ref())
             {
-                if(!(ty.m_bits & detail::styles_flow_val_))
-                    ty.m_bits |= (scalar_style_choose_flow(val).m_bits & detail::styles_flow_val_);
-                flow_write_scalar_(val, ty.m_bits & detail::styles_flow_val_);
+                flow_write_scalar_(val, detail::choose_flow_style_(val, ty.m_bits & VAL_STYLE, /*as_key*/false, /*from_block*/false));
             }
             else
             {

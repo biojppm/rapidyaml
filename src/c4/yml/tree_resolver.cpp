@@ -7,6 +7,9 @@
 #ifndef C4_YML_DETAIL_LOOKUP_ANCHOR_HPP_
 #include "c4/yml/detail/lookup_anchor.hpp"
 #endif
+#ifndef C4_YML_DETAIL_EMIT_SCALAR_HPP_
+#include "c4/yml/detail/emit_scalar.hpp"
+#endif
 #ifndef C4_YML_DETAIL_DBGPRINT_HPP_
 #include "c4/yml/detail/dbgprint.hpp"
 #endif
@@ -119,6 +122,35 @@ bool TreeResolver::is_merge_elm_(id_type child) const
     return false;
 }
 
+namespace {
+
+bool parent_is_flow(Tree const* tree, id_type node)
+{
+    return tree->has_parent(node) && tree->is_flow(tree->parent(node));
+}
+
+void adapt_plain(Tree *tree, id_type node, bool as_key, bool flow)
+{
+    const char quote = detail::plain_scalar_quote_(as_key ? tree->key(node) : tree->val(node), as_key, flow);
+    if(quote && as_key)
+        tree->set_key_style(node, quote == '"' ? KEY_DQUO : KEY_SQUO);
+    else if(quote)
+        tree->set_val_style(node, quote == '"' ? VAL_DQUO : VAL_SQUO);
+}
+
+// quote the plain scalars of a node merged from another map, when needed
+void adapt_plain_merged(Tree *tree, id_type node, id_type src)
+{
+    // scalars from another flow map can stay as they are
+    const bool flow = parent_is_flow(tree, node) && !parent_is_flow(tree, src);
+    if(tree->is_key_plain(node))
+        adapt_plain(tree, node, /*as_key*/true, flow);
+    if(tree->is_val_plain(node))
+        adapt_plain(tree, node, /*as_key*/false, flow);
+}
+
+} // namespace
+
 id_type TreeResolver::insert_merge_node_(id_type dst_map, id_type ref_node, id_type after, id_type visit_count)
 {
     C4_SUPPRESS_WARNING_PUSH
@@ -135,6 +167,7 @@ id_type TreeResolver::insert_merge_node_(id_type dst_map, id_type ref_node, id_t
     for(id_type ch = m_tree->first_child(anchor->node); ch != NONE; ch = m_tree->next_sibling(ch))
     {
         after = m_tree->duplicate(ch, dst_map, after);
+        adapt_plain_merged(m_tree, after, ch);
         remove_anchors_tree_only_(after);
     }
     grow_branch_size_mem_();
@@ -351,6 +384,7 @@ void TreeResolver::maybe_merge_keys_(id_type node, id_type visit_count)
             RYML_ASSERT_VISIT_CB_(m_tree->m_callbacks, (kv(selected_entry).val.status & KNK::MERGEDIN), m_tree, node);
             check_size_limit_(sid);
             after = m_tree->duplicate(sid, node, after);
+            adapt_plain_merged(m_tree, after, sid);
             grow_branch_size_mem_();
             _c4dbgpf("merge[{}]: unqkey[{}/{}] selected={} created_dup={}", node, i, m_known_keys.m_unique_keys.m_size, sid, after);
             // don't duplicate anchors!
@@ -558,6 +592,8 @@ void TreeResolver::handle_val_ref_(id_type ref_node, AnchorData const& anchor)
             m_tree->set_val_tag(ref_node, m_tree->key_tag(anchor.node));
     }
     m_tree->_rem_flags(ref_node, VALREF);
+    if(m_tree->is_val_plain(ref_node))
+        adapt_plain(m_tree, ref_node, /*as_key*/false, parent_is_flow(m_tree, ref_node));
     for(id_type ch = m_tree->first_child(ref_node); ch != NONE; ch = m_tree->next_sibling(ch))
         remove_anchors_tree_only_(ch);
 }
@@ -591,6 +627,8 @@ void TreeResolver::handle_key_ref_(id_type ref_node, AnchorData const& anchor) /
                 m_tree->set_key_tag(ref_node, m_tree->key_tag(anchor.node));
         }
         m_tree->_rem_flags(ref_node, KEYREF);
+        if(m_tree->is_key_plain(ref_node))
+            adapt_plain(m_tree, ref_node, /*as_key*/true, parent_is_flow(m_tree, ref_node));
     }
     else
     {

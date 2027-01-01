@@ -114,6 +114,14 @@ C4_ALWAYS_INLINE swar_word swar_eq_flags_(swar_word w, uint8_t b) noexcept
     return (x - swar_ones_) & ~x;
 }
 
+// like swar_eq_flags_(), for b less than 0x80, but flags also some bytes
+// of w above 0x7f. Clear these with & ~w. This can be done only once
+// when testing several b, so it is faster.
+C4_ALWAYS_INLINE swar_word swar_eq_ascii_flags_(swar_word w, uint8_t b) noexcept
+{
+    return (w ^ (swar_ones_ * b)) - swar_ones_;
+}
+
 // flags the bytes of w which are less than 0x20, or equal to 0x7F,
 // 0xC2 or 0xEF: the C0 controls (TAB and LF included), DEL, and the
 // lead bytes of the C1 controls and of U+FFFE and U+FFFF
