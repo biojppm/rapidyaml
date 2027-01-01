@@ -370,6 +370,12 @@ dquoted_case test_cases_filter[] = {
     dqc("\r\r\r\\N\r\\N\r\\N\r\r\r\r\r\0", dqesc_N3),
     dqc("\r\r\r\\L\r\\L\r\\L\r\r\r\r\r\0", dqesc_L3),
     dqc("\r\r\r\\P\r\\P\r\\P\r\r\r\r\r\0", dqesc_P3),
+    dqc("a\\\n\nb", "a\nb"),
+    // 105
+    dqc("a\\\n  \n\n  b", "a\n\nb"),
+    dqc("a \\\n \n b", "a \nb"),
+    dqc("a\\\r\n\r\nb", "a\nb"),
+    dqc("a\\\n\n", "a\n"),
     #undef dqc
 };
 C4_SUPPRESS_WARNING_MSVC_POP
@@ -726,6 +732,26 @@ to a line feed, or 	\
     test_check_emit_check(yaml, [](Tree const &t){
         ASSERT_TRUE(t.rootref().is_val());
         EXPECT_EQ(t.rootref().val(), csubstr("folded to a space,\nto a line feed, or \t \tnon-content"));
+    });
+}
+
+TEST(double_quoted, escaped_newline_followed_by_empty_lines)
+{
+    csubstr yaml = R"(
+a: "a\
+
+  b\
+
+
+  c"
+b: "d \
+ 
+ e"
+)";
+    test_check_emit_check(yaml, [](Tree const &t){
+        ASSERT_TRUE(t.rootref().is_map());
+        EXPECT_EQ(t["a"].val(), csubstr("a\nb\n\nc"));
+        EXPECT_EQ(t["b"].val(), csubstr("d \ne"));
     });
 }
 
