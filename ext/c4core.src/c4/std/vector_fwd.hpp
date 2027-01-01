@@ -17,6 +17,13 @@ template<typename> class allocator; // NOLINT
 template<typename T, typename Alloc> class vector; // NOLINT
 } // namespace _LIBCPP_ABI_NAMESPACE
 } // namespace std
+#elif defined(_LIBCPP_VERSION)
+namespace std {
+inline namespace __1 {
+template<typename> class allocator; // NOLINT
+template<typename T, typename Alloc> class vector; // NOLINT
+} // namespace __1
+} // namespace std
 #elif defined(__GLIBCXX__) || defined(__GLIBCPP__) || defined(_MSC_VER)
 #if defined(_MSC_VER)
 __pragma(warning(push))

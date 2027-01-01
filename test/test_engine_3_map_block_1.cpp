@@ -842,7 +842,7 @@ ENGINE_TEST(BlockValDash4,
             "a:\n"
             " ---\n"
             ,
-            "a:   ---\n"
+            "a: ---\n"
             ,
             ""
             "+STR\n"

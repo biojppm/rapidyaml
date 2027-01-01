@@ -126,7 +126,7 @@ void test_filter_inplace(csubstr input, csubstr expected, size_t indentation)
 
 
 // declare test cases
-plain_scalar_case test_cases_filter[] = {
+const plain_scalar_case test_cases_filter[] = {
 #define psc(indentation, input, expected) plain_scalar_case{indentation, csubstr(input), csubstr(expected)}
     // 0
     psc(0, "A", "A"),

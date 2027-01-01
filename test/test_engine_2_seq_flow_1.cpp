@@ -539,7 +539,7 @@ ENGINE_TEST(DashScalar1_1,
 ENGINE_TEST(DashScalar2_0,
             "[---]"
             ,
-            "[  ---]"
+            "[---]"
             ,
             "+STR\n"
             "+DOC\n"
@@ -560,7 +560,7 @@ ENGINE_TEST(DashScalar2_0,
 ENGINE_TEST(DashScalar2_1,
             "[---,---]"
             ,
-            "[  ---,  ---]"
+            "[---,---]"
             ,
             "+STR\n"
             "+DOC\n"

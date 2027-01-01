@@ -214,6 +214,7 @@ const scalar_style_spec scalars[] = {
     __i(S, S, S, D, "  "),
     __i(S, S, S, D, "   "),
     __i(S, S, S, D, "    "),
+    __i(S, S, S, D, "'foo'"), // scalar contains the single quotes
     __i(S, P, P, D, "foo"),
     __i(S, P, P, D, "quoted string"),
     __i(S, P, P, D, "quoted\nstring"),
@@ -259,6 +260,14 @@ const scalar_style_spec scalars[] = {
     __i(S, S, S, D,  "  ...  "),
     __i(S, S, S, D,  " --- "),
     __i(S, S, S, D,  " ... "),
+    __i(S, S, S, D,  "0123456789012345678901234567890123456789\n"
+                     "large scalar (to use SWAR): now quote' and newl\n"
+                     "and multiple''\n\n\n''aa\n\naa\n\naa\n\ninterleaved\n"
+                     "and also at the end\n\n\n\n''''\n"),
+    __i(S, S, S, D,  "0123456789012345678901234567890123456789\n"
+                     "large scalar (to use SWAR): now quote' and newl\n"
+                     "and multiple''\n\n\n''aa\n\naa\n\naa\n\ninterleaved\n"
+                     "and also at the end''''\n\n\n"),
     //
     // fixed dquoted:
     __i(D, P, P, D, "1 leading \ttab"),

@@ -12,5 +12,6 @@ numpy
 bokeh<3.0
 selenium
 matplotlib
-prettytable
+prettytable>=3.19
 filelock
+pandas

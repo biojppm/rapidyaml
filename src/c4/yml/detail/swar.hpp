@@ -60,6 +60,10 @@ enum : size_t { // NOLINT
 enum : swar_word { // NOLINT
     /** 0x01 in each byte */
     swar_ones_ = ~static_cast<swar_word>(0) / static_cast<swar_word>(0xff),
+    /** 0b1000'0000 */
+    swar_flagged_byte_ = 0x80u,
+    /** 0b1111'1111 */
+    swar_full_byte_ = 0xffu,
     /** 0x80 in each byte: only the highest bit (0b1000'0000) */
     swar_high_ = swar_ones_ * 0x80u,
     /** 0x7f in each byte: all the bits but the highest (0b0111'1111) */
@@ -68,9 +72,19 @@ enum : swar_word { // NOLINT
     swar_lanes_ = ~static_cast<swar_word>(0) / static_cast<swar_word>(0xffff),
     /** 0x00ff in each 16-bit lane: the low byte of the lane */
     swar_lo8_ = swar_lanes_ * 0xffu,
+    // constants used below
+    swar_0x02 = swar_ones_ * 0x02u,
+    swar_0x0a = swar_ones_ * 0x0au,
+    swar_0x20 = swar_ones_ * 0x20u,
+    swar_0x22 = swar_ones_ * 0x22u,
+    swar_0x27 = swar_ones_ * 0x27u,
+    swar_0x5c = swar_ones_ * 0x5cu,
+    swar_0x5f = swar_ones_ * 0x5fu,
+    swar_0x60 = swar_ones_ * 0x60u,
+    swar_0xff = swar_ones_ * 0xffu,
 };
 
-C4_ALWAYS_INLINE swar_word swar_load_(const char *s) noexcept
+C4_HOT C4_ALWAYS_INLINE swar_word swar_load_(const char *C4_RESTRICT s) noexcept
 {
     swar_word w;
     std::memcpy(&w, s, sizeof(w));
@@ -119,7 +133,7 @@ C4_ALWAYS_INLINE swar_word swar_eq_flags_(swar_word w, uint8_t b) noexcept
 // lead bytes of the C1 controls and of U+FFFE and U+FFFF
 C4_ALWAYS_INLINE swar_word swar_nonprint_flags_(swar_word w) noexcept
 {
-    return ((w - (swar_ones_ * 0x20u)) & ~w)
+    return ((w - swar_0x20) & ~w)
         | swar_eq_flags_(w, UINT8_C(0x7f))
         | swar_eq_flags_(w, UINT8_C(0xc2))
         | swar_eq_flags_(w, UINT8_C(0xef));
@@ -127,28 +141,64 @@ C4_ALWAYS_INLINE swar_word swar_nonprint_flags_(swar_word w) noexcept
 
 // flags, among the bytes of the word starting at s, those which need
 // a closer look in scalar_style_query_squo()
-C4_ALWAYS_INLINE swar_word swar_squo_mask_(const char *s) noexcept
+C4_ALWAYS_INLINE swar_word swar_squo_mask_(const char *C4_RESTRICT s) noexcept
 {
     return swar_nonprint_flags_(swar_load_(s)) & swar_high_;
+}
+// flags, among the bytes of the word starting at s, those which need
+// a closer look in emit_scalar_squo_()
+C4_ALWAYS_INLINE swar_word swar_squo_mask_emitter_(const char *C4_RESTRICT s) noexcept
+{
+    const swar_word w = swar_load_(s);
+    const swar_word low7 = w & swar_lo7_; // clear the high-bit
+    // When a byte equals 0x0a (\n), low7 ^ 0x0a is 0x00, and
+    // 0x00 + 0x7f = 0x7f leaves bit 7 = 0. Any other 7-bit byte
+    // produces 0x01..0x7f, which overflows into bit 7
+    // (0x80..0xfe) when 0x7f is added. So this does not
+    // overflow to the high-bit:
+    const swar_word eq_newl = (low7 ^ swar_0x0a) + swar_lo7_; // 0x0a is \n
+    const swar_word eq_squo = (low7 ^ swar_0x27) + swar_lo7_; // 0x27 is single quote
+    // OR-ing with w ensures bytes >= 0x80 (such as 0x8a or 0xa7) have
+    // bit 7 forced to 1 so they invert to 0x00 rather than falsely
+    // matching.
+    return ~((eq_newl & eq_squo) | w) & swar_high_;
 }
 
 // flags, among the bytes of the word starting at s, those which may
 // need an escape in a double-quoted scalar
-C4_ALWAYS_INLINE swar_word swar_dquo_mask_(const char *s) noexcept
+C4_ALWAYS_INLINE swar_word swar_dquo_mask_(const char *C4_RESTRICT s) noexcept
 {
     const swar_word w = swar_load_(s);
     return (swar_nonprint_flags_(w) | swar_eq_flags_(w, '"') | swar_eq_flags_(w, '\\')) & swar_high_;
+}
+// flags bytes for json emitter: less than 0x20, ==0x22 (") or ==0x5c (\)
+C4_ALWAYS_INLINE swar_word swar_json_mask_(const char *C4_RESTRICT s) noexcept
+{
+    // this formula works. can it be improved?
+    //
+    // but watchout for lane overflows!
+    //
+    const swar_word w = swar_load_(s);
+    // clear the high bit so that in the next steps, carries can
+    // safely enter it without overflowing:
+    const swar_word low7       = w & swar_lo7_;
+    // detect < 0x20 and == 0x22 together. trick taken from,
+    // and kudos to, Falk Hüffner and Daniel Lemire in
+    // https://lemire.me/blog/2025/04/13/detect-control-characters :
+    const swar_word lt20_or_22 = (low7 ^ swar_0x02) + swar_0x5f;
+    const swar_word eq5c       = (low7 ^ swar_0x5c) + swar_lo7_;
+    return ~((lt20_or_22 & eq5c) | w) & swar_high_;
 }
 
 // the index, in memory order, of the first nonzero byte of w
 C4_ALWAYS_INLINE size_t swar_first_nzbyte_(swar_word w) noexcept
 {
     RYML_ASSERT_BASIC_(w);
-#if RYML_SWAR_LITTLE_ENDIAN_
+    #if RYML_SWAR_LITTLE_ENDIAN_
     return lsb(w) >> 3u;
-#else
+    #else
     return swar_size_ - 1u - (msb(w) >> 3u);
-#endif
+    #endif
 }
 
 // whether w has a single bit set
@@ -160,17 +210,28 @@ C4_ALWAYS_INLINE bool swar_single_bit_(swar_word w) noexcept
 
 // clears the first nonzero byte of a mask, and returns its index in
 // memory order. That byte is 0x80, so clearing one bit is enough.
-C4_ALWAYS_INLINE size_t swar_pop_first_(swar_word &mask) noexcept
+C4_ALWAYS_INLINE size_t swar_pop_first_(swar_word &C4_RESTRICT mask) noexcept
 {
     RYML_ASSERT_BASIC_(mask);
     RYML_ASSERT_BASIC_(!(mask & ~swar_high_));
     const size_t i = swar_first_nzbyte_(mask);
-#if RYML_SWAR_LITTLE_ENDIAN_
+    #if RYML_SWAR_LITTLE_ENDIAN_
     mask &= mask - 1u;
-#else
+    #else
     mask &= ~(static_cast<swar_word>(1) << msb(mask));
-#endif
+    #endif
     return i;
+}
+
+// clears all bits up until a byte index.
+C4_ALWAYS_INLINE swar_word swar_clear_bytes_(swar_word mask, size_t byteindex) noexcept
+{
+    RYML_ASSERT_BASIC_(byteindex < C4_WORDSIZE);
+    #if RYML_SWAR_LITTLE_ENDIAN_
+    return mask & (swar_0xff << (byteindex << 3u));
+    #else // big-endian
+    return mask & (swar_0xff >> (byteindex << 3u));
+    #endif
 }
 
 } // namespace detail

@@ -73,9 +73,19 @@
 - [PR#727](https://github.com/biojppm/rapidyaml/pull/727): docs: clarify parse_in_place buffer mutation - #727#727, by @NginxL (fixes [#346](https://github.com/biojppm/rapidyaml/issues/346)).
 - [PR#754](https://github.com/biojppm/rapidyaml/pull/754): Tree: fix reuse of moved-from trees after move construction or assignment, by @eps82-pitt.
 - [PR#755](https://github.com/biojppm/rapidyaml/pull/755): parser: reject multiline quoted scalars as implicit block map keys (fixes [#472](https://github.com/biojppm/rapidyaml/issues/472)), by @eps82-pitt.
-- Emit fix: quote scalars starting with a byte order mark.
-- Emit fix: do not indent a `---` or `...` key in a root block map.
-- Parser fix: accept a `---` or `...` document marker after an indented root block map (was an indentation error).
+- [PR#762](https://github.com/biojppm/rapidyaml/pull/762): emit fix: quote scalars starting with a byte order mark, by @manualmapped
+- [PR#763](https://github.com/biojppm/rapidyaml/pull/763): emit fix: do not indent a `---` or `...` key in a root block map, by @manualmapped.
+- [PR#764](https://github.com/biojppm/rapidyaml/pull/764): ievt resolve: fix several errors with references after resolve, by @czrocklee.
+- [PR#766](https://github.com/biojppm/rapidyaml/pull/766): parser: fix indentless seq item with nothing after the dash, by @ScriptKittenss.
+- [PR#767](https://github.com/biojppm/rapidyaml/pull/767): parser: fix key starting with a token character after ? a without a value, by @ScriptKittenss.
+- [PR#769](https://github.com/biojppm/rapidyaml/pull/769): emit: large performance improvements, mostly 10-60%, and up to 400%-500% in long scalars.
+- [PR#771](https://github.com/biojppm/rapidyaml/pull/771): emit json: keep 0e0 numeric and quote redundant leading zeros in JSON, by @FilipNowakowicz.
+- [PR#772](https://github.com/biojppm/rapidyaml/pull/772): emit: fix missing newline after an empty block container in a stream, by @ScriptKittenss.
+- [PR#774](https://github.com/biojppm/rapidyaml/pull/774): tree: merge_with(): keep the destination key when the source has no key, by @fakstos.
+- [PR#775](https://github.com/biojppm/rapidyaml/pull/775): tree: resolve_tags(): respect all=false below the top-level node, by @fakstos.
+- [PR#776](https://github.com/biojppm/rapidyaml/pull/776): emit json: fix numbers with a plus sign and other invalid JSON numbers, by @ScriptKittenss.
+- [PR#777](https://github.com/biojppm/rapidyaml/pull/777): parser: accept a `---` or `...` document marker after an indented root block map (was an indentation error), by @ScriptKittenss.
+- [PR#778](https://github.com/biojppm/rapidyaml/pull/778): test: expect quotes around JSON numbers with a plus sign, by @ScriptKittenss.
 
 
 ### Thanks
@@ -94,3 +104,7 @@
 - @0xcindersec
 - @sevenv1
 - @eps82-pitt
+- @manualmapped
+- @ScriptKittenss
+- @FilipNowakowicz
+- @fakstos

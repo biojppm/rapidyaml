@@ -15,8 +15,14 @@ sys.path.insert(0, moddir)
 import bm_plot as bm
 from bm_util import first
 
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
 from dataclasses import dataclass
 import prettytable
+import subprocess
+import shlex
+import glob
 
 
 rymlbmname = {
@@ -40,6 +46,11 @@ aka = {
     "ryml_yaml_ievt_str_reserve": "ryml.ievt",
     "ryml_yaml_ievt_resize_inplace_reuse": "ryml.ievt_resize",
     "ryml_yaml_ievt_noresize_inplace_reuse": "ryml.ievt_noresize",
+}
+compiler_names = {
+    'c++': 'gxx',
+    'g++': 'gxx',
+    'clang++': 'clangxx',
 }
 
 
@@ -134,6 +145,8 @@ class ParseMeta:
 
 EmitMeta = ParseMeta
 
+
+# -----------------------------------------------------------------------------
 
 def add_cols(table, propdata, vals, vals_rel=None, vals_pc=None):
     hns = propdata.human_name_short
@@ -280,44 +293,47 @@ def plot_emit(dir_: str, filename, json_files):
                  f"{dir_}/ryml-bm-{fcase}")
 
 
-def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
-    datafile = f"{dir_}/ryml-bm-{cmd}-scatter-_specs.yml"
+
+# -----------------------------------------------------------------------------
+
+def plot_scatter_action(dir_: str, action: str, variant: str):
+    datafile = f"{dir_}/ryml-bm-{action}-scatter-_specs.yml"
     with open(datafile) as filein:
         data = yaml.load(filein, Loader=Loader)
     values = {}
     getref = lambda bmrun: get_function_benchmark_("yamlcpp", run=bmrun)
-    values[cmd] = {}
+    values[action] = {}
     if variant not in rymlbmname.keys():
         raise Exception(f"invalid variant: {variant}")
-    if cmd not in rymlbmname[variant]:
-        raise Exception(f"invalid cmd: {cmd}")
-    if cmd == "emit":
+    if action not in rymlbmname[variant]:
+        raise Exception(f"invalid action: {action}")
+    if action == "emit":
         meta = EmitMeta
         title = "Emit comparison"
         names = {
-            f'ryml.{variant}': rymlbmname[variant][cmd],
+            f'ryml.{variant}': rymlbmname[variant][action],
             'yamlcpp': 'yamlcpp'
         }
         if os.name != 'nt':
             names['fyaml'] = 'fyaml_str_reserve'
-    elif cmd == "parse":
+    elif action == "parse":
         meta = ParseMeta
         title = "Parse comparison"
         names = {
-            f'ryml.{variant}': rymlbmname[variant][cmd],
+            f'ryml.{variant}': rymlbmname[variant][action],
             'yamlcpp': 'yamlcpp_arena',
             'libyaml': 'libyaml_arena_reuse',
         }
         if os.name != 'nt':
             names['fyaml'] = 'libfyaml_arena'
     else:
-        raise Exception("unknown command")
+        raise Exception("unknown action")
     for r in data:
         assert len(r['json']) == 1
     json_files = [r['json'][0] for r in data]
     panel = bm.BenchmarkPanel(json_files, meta)
     run_names = sorted(panel.all_entry_names)
-    dbg(cmd, "\n  ".join(run_names))
+    dbg(action, "\n  ".join(run_names))
     assert len(run_names) == len(set(run_names)), run_names
     for index, (specs, panel_run) in enumerate(zip(data, panel.runs)):
         for propname, propvals in (('mega_bytes_per_second', list(panel_run.mega_bytes_per_second)),
@@ -332,24 +348,24 @@ def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
                         break
                 if pos is None:
                     continue
-                if values[cmd].get(propname) is None:
-                    values[cmd][propname] = {}
-                if values[cmd][propname].get(runname) is None:
-                    values[cmd][propname][runname] = {
+                if values[action].get(propname) is None:
+                    values[action][propname] = {}
+                if values[action][propname].get(runname) is None:
+                    values[action][propname][runname] = {
                         'files': [], 'sizes': [], 'libs': [],
                         'vals': [], 'pc': [], 'rel': []
                     }
-                if specs['name'] in values[cmd][propname][runname]['files']:
+                if specs['name'] in values[action][propname][runname]['files']:
                     raise Exception("repeated file?")
-                values[cmd][propname][runname]['files'].append(specs['name'])
-                values[cmd][propname][runname]['sizes'].append(specs['size'])
+                values[action][propname][runname]['files'].append(specs['name'])
+                values[action][propname][runname]['sizes'].append(specs['size'])
                 #values[cmd][propname][runname]['libs'].append(panel_run.benchmarks[]meta.library)
-                values[cmd][propname][runname]['vals'].append(propvals[i])
-                values[cmd][propname][runname]['pc'].append(100.0 * (propvals[i] - ref) / ref)
-                values[cmd][propname][runname]['rel'].append(propvals[i] / ref)
-    for propname, propresults in values[cmd].items():
-        with open(f"{dir_}/ryml-bm-{cmd}-scatter-{propname}-data.yml", "w") as fileout:
-            yaml.dump(values[cmd][propname], fileout, Dumper=Dumper)
+                values[action][propname][runname]['vals'].append(propvals[i])
+                values[action][propname][runname]['pc'].append(100.0 * (propvals[i] - ref) / ref)
+                values[action][propname][runname]['rel'].append(propvals[i] / ref)
+    for propname, propresults in values[action].items():
+        with open(f"{dir_}/ryml-bm-{action}-scatter-{propname}-data.yml", "w") as fileout:
+            yaml.dump(values[action][propname], fileout, Dumper=Dumper)
     #import pprint
     #pprint.pp(values[cmd])
     varspecs = {
@@ -366,15 +382,16 @@ def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
             'cpu_time_ms': {'ylabel': '× yamlcpp', 'title': 'CPU time\nCPU time as multiple of yamlcpp (less is better)'},
         },
     }
-    import matplotlib.pyplot as plt
     filterout_names = [
         "mid-config", # fyaml has crazy outlier results, 26828695.22x yamlcpp!
     ]
-    for propname, propresults in values[cmd].items():
-        table = prettytable.PrettyTable(title=f"{cmd} {varspecs['vals'][propname]['title']}: all files")
+    for propname, propresults in values[action].items():
+        table = prettytable.PrettyTable(title=f"{action} {varspecs['vals'][propname]['title']}: all files")
+        if ("bm_" + runname) not in values[action][propname]:
+            continue
         runname = names[f'ryml.{variant}']
-        reffiles = values[cmd][propname]["bm_" + runname]['files']
-        refsizes = values[cmd][propname]["bm_" + runname]['sizes']
+        reffiles = values[action][propname]["bm_" + runname]['files']
+        refsizes = values[action][propname]["bm_" + runname]['sizes']
         filterout_indices = [reffiles.index(fname) for fname in filterout_names if fname in reffiles]
         filterout_indices = sorted(filterout_indices, reverse=True)
         filterout_ = lambda li: filterout(li, filterout_indices)
@@ -384,7 +401,7 @@ def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
         table.add_column("size (KB)", [f"{sz / 1000:.1f}" for sz in refsizes], align="r")
         for var in ('vals', 'rel'):
             for libname, runname in names.items():
-                result = values[cmd][propname]["bm_" + runname]
+                result = values[action][propname]["bm_" + runname]
                 files = filterout_(result['files'])
                 sizes = filterout_(result['sizes'])
                 if files != reffiles or sizes != refsizes:
@@ -393,7 +410,7 @@ def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
                 propdata.human_name_short = f"{libname}(x)" if var == 'rel' else libname
                 rvar = filterout_(result[var])
                 add_cols(table, propdata, rvar)
-        tablename = f"{dir_}/ryml-bm-{cmd}.{variant}-scatter-{propname}.txt"
+        tablename = f"{dir_}/ryml-bm-{action}.{variant}-scatter-{propname}.txt"
         with open(tablename, "w") as tablefile:
             print(tablename)
             print(table)
@@ -416,22 +433,26 @@ def plot_scatter_cmd(dir_: str, cmd: str, variant: str):
             ax.grid(True)
             if _dbg:
                 plt.show()
-            plotname = f"{dir_}/ryml-bm-{cmd}.{variant}-scatter-{propname}-{var}.png"
+            plotname = f"{dir_}/ryml-bm-{action}.{variant}-scatter-{propname}-{var}.png"
             print(plotname)
             plt.savefig(plotname, bbox_inches='tight', dpi=100)
             plt.clf()
 
 
-def plot_scatter(dir_: str):
-    plot_scatter_cmd(dir_, "emit", "tree")
-    plot_scatter_cmd(dir_, "emit", "ievt")
-    plot_scatter_cmd(dir_, "parse", "tree")
-    plot_scatter_cmd(dir_, "parse", "ievt.resize")
-    plot_scatter_cmd(dir_, "parse", "ievt.noresize")
+def plot_scatter(dir_: str, name_: str):
+    if name_ == "emit":
+        plot_scatter_action(dir_, "emit", "tree")
+        plot_scatter_action(dir_, "emit", "ievt")
+    elif name_ == "parse":
+        plot_scatter_action(dir_, "parse", "tree")
+        plot_scatter_action(dir_, "parse", "ievt.resize")
+        plot_scatter_action(dir_, "parse", "ievt.noresize")
+    else:
+        raise Exception(f"unknown name: {name}")
 
 
-def add_to_scatter(dir_: str, cmd: str, filename: str, filepath: str, json_files):
-    datafile = f"{dir_}/ryml-bm-{cmd}-scatter-_specs.yml"
+def add_to_scatter(dir_: str, action: str, filename: str, filepath: str, json_files):
+    datafile = f"{dir_}/ryml-bm-{action}-scatter-_specs.yml"
     data = []
     if os.path.exists(datafile):
         with FileLock(f"{datafile}.lock") as lock:
@@ -457,6 +478,346 @@ def add_to_scatter(dir_: str, cmd: str, filename: str, filepath: str, json_files
             yaml.dump(data, fileout, Dumper=Dumper)
 
 
+# -----------------------------------------------------------------------------
+
+def _compare_commits__find_build_dir(cwd: str, compiler: str, variant: str):
+    scatter_file = None
+    builddir = None
+    name = f'{cwd}/build/*-{compiler_names[compiler]}*-{variant}'
+    builddirs = glob.glob(name)
+    if len(builddirs) == 0:
+        print(f"no build dir found: {name}")
+        return None
+    print(f"existing build dirs: {builddirs}")
+    if len(builddirs) > 1:
+        raise Exception(f"too many build dirs: {builddirs}")
+    builddir = builddirs[0]
+    print(f"found build dir: {builddir}")
+    return builddir
+
+
+def _compare_commits__find_scatter_file(action: str, cwd: str, compiler: str, variant: str):
+    scatter_file = None
+    builddir = _compare_commits__find_build_dir(cwd, compiler, variant)
+    if builddir is None:
+        return None
+    globpat = f'{builddir}/bm/bm-results/ryml-bm-{action}-scatter-mega_bytes*-data.yml'
+    results = glob.glob(globpat)
+    print(f"{os.path.basename(builddir)}: glob={globpat}")
+    print(f"{os.path.basename(builddir)}: existing results: {results}")
+    if len(results) > 0:
+        if len(results) > 1:
+            raise Exception(f"too many build result files: {results}")
+        scatter_file = results[0]
+        print(f"{os.path.basename(builddir)}: found scatter results: {scatter_file}")
+    else:
+        print(f"{os.path.basename(builddir)}: no scatter results found!")
+    return scatter_file
+
+
+def _compare_commits__run_one_maybe_(action: str, commit: dict, compiler: str, steps: list, bmfilter: str):
+    cwd = os.path.dirname(os.path.dirname(__file__))
+    variant = 'bmcmp_' + commit['id']
+    scatter_file = _compare_commits__find_scatter_file(
+        action=action,
+        cwd=cwd,
+        compiler=compiler,
+        variant=variant)
+    if scatter_file is not None:
+        print(f"{commit['id']}: found scatter file={scatter_file}")
+    else:
+        print(f"{commit['id']}: scatter file not found! running now.")
+        for step in steps:
+            print("--" * 40)
+            cmd_ = step.format(id=variant,
+                              commit=commit['commit'],
+                              compiler=compiler,
+                              action=action,
+                              filter=bmfilter)
+            print(cmd_)
+            scmd = shlex.split(cmd_)
+            print(scmd)
+            subprocess.run(scmd, cwd=cwd).check_returncode()
+        scatter_file = _compare_commits__find_scatter_file(
+            action=action,
+            cwd=cwd,
+            compiler=compiler,
+            variant=variant)
+        print(f"{commit['id']}: found scatter file={scatter_file}")
+        assert scatter_file is not None
+    return scatter_file
+
+
+def _compare_commits__run_all_maybe_(action: str, commits: list, compiler: str, steps: list, bmfilter: str):
+    commit_scatter_files = []
+    for commit in commits:
+        print(f"running:\n    commit: {commit}\n    bms={bmfilter}")
+        filename = _compare_commits__run_one_maybe_(
+            action=action,
+            commit=commit,
+            compiler=compiler,
+            steps=steps,
+            bmfilter=bmfilter)
+        commit_scatter_files.append(filename)
+    return commit_scatter_files
+
+
+def _compare_commits__gather_filelist_(commit_scatter_files):
+    all_files = {}
+    for filename in commit_scatter_files:
+        with open(filename) as filein:
+            data = yaml.load(filein, Loader=Loader)
+        for bm, bm_results in data.items():
+            assert len(bm_results['files']) == len(bm_results['sizes'])
+            for f, sz in zip(bm_results['files'], bm_results['sizes']):
+                if f in all_files.keys():
+                    assert all_files[f] == sz
+                else:
+                    all_files[f] = sz
+    all_files = pd.DataFrame({
+        "files": all_files.keys(),
+        "sizes": all_files.values(),
+    })
+    all_files.set_index("files", inplace=True)
+    print(all_files)
+    return all_files
+
+
+def _compare_commits__gather_incremental_results(commit_scatter_files: list,
+                                                 commits: list,
+                                                 benchmarks: list,
+                                                 all_files: pd.DataFrame):
+    commit_results = []
+    for commit_scatter_file, commit in zip(commit_scatter_files, commits):
+        with open(commit_scatter_file) as filein:
+            commit_scatter_data = yaml.load(filein, Loader=Loader)
+        selected = {}
+        for bm in benchmarks:
+            bm_results = commit_scatter_data.get(bm, None)
+            if bm_results is None:
+                print(f"commit {commit['id']}: bm not found: {bm}")
+                print(f"    scatterfile={commit_scatter_file}")
+                print(f"    names={commit_scatter_data.keys()}")
+                continue
+                #raise Exception(f"commit {commit['id']}: bm {bm} not found in scatter file: {commit_scatter_file}")
+            print("commit:", commit['id'], " add bm:", bm)
+            df = pd.DataFrame({
+                'files': np.array(bm_results['files']),
+                'vals': np.array(bm_results['vals']),
+            })
+            # https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.join.html
+            selected[bm] = all_files.join(df.set_index("files"))
+            #print(f"selected:\n{selected[bm]}")
+        commit_results.append(selected)
+    assert len(commit_results) > 0
+    # compute the incremental and cumulative changes
+    def pc_improv(base: np.array, now: np.array):
+        return 100.0 * (now / base - 1.0)
+    for i, curr in enumerate(commit_results):
+        if i == 0:
+            first = curr
+            prev = curr
+        else:
+            for bm, bm_results in curr.items():
+                bm_results['from_base'] = pc_improv(first[bm]['vals'], bm_results['vals'])
+                if len(commit_results) > 2:
+                    bm_results['from_prev'] = pc_improv(prev[bm]['vals'], bm_results['vals'])
+            #print(i, specs['commits'][i], bm, bm_results)
+            #print("keys", bm_results.keys())
+        prev = curr
+    return commit_results
+
+
+def _compare_commits__mk_table_incremental(table_style, commits, commit_results, bm, filenames):
+    table = prettytable.PrettyTable()
+    table.title = f"{bm}\nchanges in throughput, MB/s"
+    table.add_column("file", filenames, align="l")
+    #table.add_column("KB", [f"{sz / 1000.0:.1f}" for sz in bm_results["sizes"]], align="r")
+    colnames = [c['id'] for c in commits]
+    # baseline column
+    cr = commit_results[0][bm]
+    table.add_column(colnames[0], [f"{v:.1f}" for v in cr['vals']], align="r")
+    # first improv column
+    cr = commit_results[1][bm]
+    table.add_column(colnames[1], [
+        f"{val:.1f}{table_style.BREAK}{_improvpc(from_base, table_style)}"
+        for val, from_base
+        in zip(cr['vals'], cr['from_base'])
+    ])
+    # subsequent improv column
+    for i in range(2, len(colnames)):
+        cr = commit_results[i][bm]
+        table.add_column(colnames[i], [
+            f"{val:.1f}{table_style.BREAK}{_improvpc(from_prev, table_style)} → {_improvpc(from_base, table_style)}"
+            for (val, from_prev, from_base)
+            in zip(cr['vals'], cr['from_prev'], cr['from_base'])
+        ])
+    return table
+
+
+def _compare_commits__mk_table_all_benchmarks(table_style,
+                                              base_name: str, curr_name: str,
+                                              base, curr,
+                                              bms, filenames):
+    table = prettytable.PrettyTable()
+    table.title = f"{base_name} → {curr_name}\nchanges in throughput, MB/s"
+    table.add_column("file", filenames, align="l")
+    for bm in bms:
+        name = bm.replace("bm_", "")
+        table.add_column(name, [
+            f"{baseval:.1f} → {currval:.1f}{table_style.BREAK}{_improvpc(currimprov, table_style)}"
+            for baseval, currval, currimprov
+            in zip(base[bm]['vals'], curr[bm]['vals'], curr[bm]['from_base'])
+        ])
+    return table
+
+
+def _improvpc(percentage, table_style, zero_window=5.0):
+    if percentage > zero_window:
+        return f"{table_style.GREEN}{percentage:+.1f}%{table_style.NONE}"
+    elif percentage < -zero_window:
+        return f"{table_style.RED}{percentage:+.1f}%{table_style.NONE}"
+    else:
+        return f"{percentage:+.1f}%"
+
+
+def _mk_table_and_save_formats(mktable_fn, save_fn):
+    def get_markdown(t):
+        t.set_style(prettytable.TableStyle.MARKDOWN)
+        return t.get_string()
+    first = False
+    for ext, sty, getstr in (
+        # leave colored text table in first place
+        ('colors.txt'  , TableStyleTerm , lambda t: table.get_string()),
+        ('nocolors.txt', TableStylePlain, lambda t: table.get_string()),
+        ('colors.md'   , TableStyleGFM  , get_markdown),
+        ('nocolors.md' , TableStylePlain, get_markdown),
+        ('html'        , TableStyleHtml , lambda t: t.get_html_string(escape_header=False, escape_data=False)),
+    ):
+        table = mktable_fn(sty)
+        if not first:
+            print(table)
+            first = True
+        save_fn(getstr(table), ext)
+
+
+class TableStyleTerm:
+    RED = "\033[0;31;40m"
+    GREEN = "\033[0;32;40m"
+    BLUE = "\033[0;34;40m"
+    NONE = "\033[0m"
+    BREAK = "\n"
+class TableStyleHtml:
+    RED = "<span style=\"color:red\">"
+    GREEN = "<span style=\"color:green\">"
+    BLUE = "<span style=\"color:blue\">"
+    NONE = "</span>"
+    BREAK = "<br>"
+class TableStyleGFM: # for pasting table in github. <span> or <font> don't work!
+    RED = "$\\color{red}{\\text{"
+    GREEN = "$\\color{green}{\\text{"
+    BLUE = "$\\color{blue}{\\text{"
+    NONE = "}}$"
+    BREAK = "<br>"
+class TableStylePlain:
+    RED = ""
+    GREEN = ""
+    BLUE = ""
+    NONE = ""
+    BREAK = "\n"
+
+
+def compare_commits_from_yaml_specs(specs_filename: str, action: str, compiler: str):
+    with open(specs_filename) as filein:
+        specs = yaml.load(filein, Loader=Loader)
+    cwd = os.path.dirname(os.path.dirname(__file__))
+    benchmarks = set() # list later
+    for _, v in rymlbmname.items():
+        print(v)
+        if action in v.keys():
+            bm = v[action]
+            benchmarks.add(bm)
+            if action == "emit":
+                if "tree" in bm:
+                    benchmarks.add(bm.replace("tree", "tree_nosty"))
+                elif "ievt" in bm:
+                    benchmarks.add(bm.replace("ievt", "ievt_nosty"))
+                benchmarks.add("yamlcpp")
+    benchmarks = list(sorted(benchmarks))
+    bmfilter = "|".join(benchmarks)
+    benchmarks = ["bm_" + bm for bm in benchmarks]
+    commits = specs['commits']
+    #
+    # build and run as needed
+    #
+    commit_scatter_files = _compare_commits__run_all_maybe_(
+        action=action,
+        commits=commits,
+        compiler=compiler,
+        steps=specs['steps'],
+        bmfilter=bmfilter)
+    # not all benchmarks have the same input file set. So we need to
+    # gather a list of all the input files.
+    benchmarked_files = _compare_commits__gather_filelist_(commit_scatter_files)
+    # gather the incremental results, containing the incremental
+    # and cumulative changes across commits:
+    commit_results = _compare_commits__gather_incremental_results(
+        commit_scatter_files=commit_scatter_files,
+        commits=commits,
+        benchmarks=benchmarks,
+        all_files=benchmarked_files)
+    # create one results table per benchmark, with each commit as a column
+    for bm in benchmarks:
+        print(bm)
+        tablename = f'ryml-bm-{action}-improvtable-{bm}-all_commits'
+        # function to create the table
+        mktable = lambda style: _compare_commits__mk_table_incremental(
+                table_style=style,
+                commits=commits,
+                commit_results=commit_results,
+                bm=bm,
+                filenames=benchmarked_files.index)
+        # function to save the table in each build dir
+        def savetable_allbuilds(tablestr, ext):
+            for i in range(len(commits)):
+                savedir = os.path.dirname(commit_scatter_files[i])
+                filename = f"{savedir}/{tablename}.{ext}"
+                print("saving", filename)
+                with open(filename, "w", encoding="utf-8") as file:
+                    file.write(tablestr)
+        # save the table
+        _mk_table_and_save_formats(mktable, savetable_allbuilds)
+    # create one overall table per improv commit, with each benchmark
+    # as a column
+    for i in range(1, len(commits)):
+        commit = commits[i]
+        results = commit_results[i]
+        print(commit['id'])
+        # function to create the table
+        mktable = lambda style: _compare_commits__mk_table_all_benchmarks(
+            table_style=style,
+            base_name=commits[0]['id'],
+            curr_name=commit['id'],
+            base=commit_results[0],
+            curr=results,
+            bms=benchmarks,
+            filenames=benchmarked_files.index)
+        # function to save the table in each build dir
+        tablename = f'ryml-bm-{action}-improvtable-all_benchmarks-{commit["id"]}'
+        def savetable(tablestr, ext):
+            savedir = os.path.dirname(commit_scatter_files[i])
+            filename = f"{savedir}/{tablename}.{ext}"
+            print("saving", filename)
+            with open(filename, "w", encoding="utf-8") as file:
+                file.write(tablestr)
+        # save the table
+        _mk_table_and_save_formats(mktable, savetable)
+
+
+# -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+
 if __name__ == '__main__':
     args = sys.argv[1:]
     if len(args) < 1:
@@ -464,10 +825,22 @@ if __name__ == '__main__':
     cmd = args[0]
     print("command:", cmd)
     if cmd == "scatter":
-        if len(args) < 2:
-            raise Exception(f"usage: {sys.executable} <resultdir>")
+        if len(args) < 3:
+            raise Exception(f"usage: {sys.executable} scatter <resultdir>")
         dir_ = args[1]
-        plot_scatter(dir_)
+        name_ = args[2]
+        plot_scatter(dir_, name_)
+        exit()
+    elif cmd == "compare":
+        if len(args) < 4:
+            raise Exception(f"usage: {sys.executable} compare <cmp_specs.yml> <cmd> <compiler>")
+        specs = args[1]
+        action = args[2]
+        compiler = args[3]
+        compare_commits_from_yaml_specs(
+            specs_filename=specs,
+            action=action,
+            compiler=compiler)
         exit()
     if len(args) < 3:
         raise Exception(f"usage: {sys.executable} {sys.argv[0]} <filename> <filepath> <jsonfile>")

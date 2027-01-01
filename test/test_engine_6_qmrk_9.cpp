@@ -530,7 +530,8 @@ ENGINE_TEST(QmrkIndent05_0, NO_COMPARE_EMITTED_INTS,
 ENGINE_TEST(QmrkIndent05_1,
             "?\n --- a"
             ,
-            "  --- a: \n"
+            "? --- a\n"
+            ": \n"
             ,
             "+STR\n"
             "+DOC\n"
@@ -587,7 +588,8 @@ ENGINE_TEST(QmrkIndent06_0, NO_COMPARE_EMITTED_INTS,
 ENGINE_TEST(QmrkIndent06_1,
             "?\n ... a"
             ,
-            "  ... a: \n"
+            "? ... a\n"
+            ": \n"
             ,
             "+STR\n"
             "+DOC\n"

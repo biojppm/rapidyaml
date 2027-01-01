@@ -47,16 +47,6 @@ C4_ALWAYS_INLINE bool query_blck_cont_or_(evt_bits evt, evt_bits flowstyle) noex
 {
     return (evt & flowstyle) || /*blck*/!(evt & ievt::FLOW);
 }
-inline bool scalar_key_requires_qmark_block(evt_bits evt, csubstr key) noexcept
-{
-    if(evt & (ievt::LITL|ievt::FOLD))
-        return true;
-    // an implicit key must fit in one line, so a key taking several
-    // lines needs the '?'. Double-quoted keys have their newlines escaped.
-    if((evt & ievt::DQUO) || key.first_of('\n') == npos)
-        return false;
-    return (evt & styles_ievt_sclr) || !(scalar_style_choose_block_ievt(key) & ievt::DQUO);
-}
 C4_ALWAYS_INLINE bool key_requires_qmark_flow(evt_bits const* C4_RESTRICT evts, evt_size evts_size, evt_size pos) RYML_NOEXCEPT
 {
     return get_all_bits_key_or_val_(evts, evts_size, pos) & (detail::mask_seqmap);
@@ -74,6 +64,48 @@ inline bool isempty(evt_bits const* C4_RESTRICT evts, evt_size pos)
         pos = nextpos(evts, pos);
     }
 }
+// SEE ALSO THE EQUIVALENT TREE IMPL.
+struct keyspecs
+{
+    using type = uint32_t;
+    enum : type { // NOLINT
+        qmrk_use = 1,
+        newl_none = 2,
+        newl_some = 4,
+    };
+    type flags;
+    C4_ALWAYS_INLINE keyspecs() RYML_NOEXCEPT : flags() {}
+    C4_ALWAYS_INLINE keyspecs(csubstr scalar, evt_bits ty, evt_size ilevel) RYML_NOEXCEPT { reset(scalar, ty, ilevel); }
+    C4_ALWAYS_INLINE void reset(csubstr scalar, evt_bits ty, evt_size ilevel) RYML_NOEXCEPT
+    {
+        flags = 0u;
+        // folded and literal scalars require ? qmrk
+        if(ty & (ievt::FOLD|ievt::LITL))
+        {
+            flags |= keyspecs::qmrk_use;
+        }
+        // an implicit key must fit in one line, so a key taking
+        // several lines needs the qmrk. Further, dquo keys have their
+        // newlines escaped, so are never emitted multiline.
+        else if(!(ty & ievt::DQUO)) // NOLINT
+        {
+            // as for the rest:
+            const bool plain = !(ty & ievt::SQUO); // may not be set
+            if C4_UNLIKELY (plain && !ilevel && yml::detail::emit_scalar_plain_is_docsimilar_(scalar))
+            {
+                flags |= keyspecs::qmrk_use;
+            }
+            else if C4_LIKELY ( ! yml::detail::scalar_is_multiline_(scalar))
+            {
+                flags |= keyspecs::newl_none; // flag that no newl exists
+            }
+            else
+            {
+                flags |= keyspecs::newl_some | keyspecs::qmrk_use;
+            }
+        }
+    }
+};
 } // namespace detail
 
 
@@ -235,44 +267,27 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
 {
     RYML_ASSERT_BASIC_(pos < m_evts_size);
     evt_bits evt = m_evts[keypos];
-    if(evt & (ievt::SCLR|ievt::ALIA))
+    if(evt & ievt::SCLR)
     {
         csubstr key = getstr_(keypos);
-        const bool qmrk = (evt & ievt::SCLR) && detail::scalar_key_requires_qmark_block(evt, key);
-        if(qmrk)
+        if(!(evt & detail::styles_ievt_sclr))
+            evt |= detail::scalar_style_choose_block_ievt(key);
+        const detail::keyspecs kspecs(key, evt, m_ilevel);
+        if(kspecs.flags & detail::keyspecs::qmrk_use)
         {
             write_('?');
             pend_space_();
         }
         pos = write_tag_or_anchor(pos, keypos);
-        if(evt & ievt::SCLR)
-        {
-            if(!(evt & detail::styles_ievt_sclr))
-                evt |= detail::scalar_style_choose_block_ievt(key);
-            write_pws_and_pend_(PWS_NONE_);
-            // a document marker followed by ':' is a valid key at 0-indentation,
-            // and indenting it would break the map
-            const bool is_marker = m_ilevel == 0
-                && (key.begins_with("---") || key.begins_with("..."))
-                && (key.len == 3 || (key.str[3] != ' ' && key.str[3] != '\t' && key.str[3] != '\n'));
-            m_ilevel += is_marker;
-            blck_write_scalar_(key, evt);
-            m_ilevel -= is_marker;
-        }
-        else
-        {
-            write_pws_and_pend_(PWS_SPACE_); // pend the space after the alias
-            write_ref_(key);
-        }
-        if(qmrk)
+        write_pws_and_pend_(PWS_NONE_);
+        blck_write_scalar_key_(key, evt, kspecs);
+        if(kspecs.flags & detail::keyspecs::qmrk_use)
             pend_newl_();
         write_pws_and_pend_(PWS_SPACE_);
         write_(':');
-        ++m_ilevel;
     }
-    else
+    else if(detail::seqormap(evt))
     {
-        RYML_ASSERT_BASIC_(detail::seqormap(evt));
         evt_bits keystyle = (evt & detail::styles_ievt_cont);
         write_('?');
         pend_space_();
@@ -285,8 +300,16 @@ evt_size IevtEmitter<Writer>::kickoff_key(evt_size pos, evt_size keypos)
         pend_newl_();
         write_pws_and_pend_(PWS_SPACE_);
         write_(':');
-        ++m_ilevel;
     }
+    else
+    {
+        RYML_ASSERT_BASIC_(evt & ievt::ALIA);
+        write_pws_and_pend_(PWS_SPACE_); // pend the space after the alias
+        write_ref_(getstr_(keypos));
+        write_pws_and_pend_(PWS_SPACE_);
+        write_(':');
+    }
+    ++m_ilevel;
     return pos;
 }
 
@@ -377,7 +400,7 @@ evt_size IevtEmitter<Writer>::visit_doc_val_(evt_size pos)
             pend_none_();
         }
         write_pws_and_pend_(PWS_NONE_);
-        blck_write_scalar_(val, valstyle);
+        blck_write_scalar_val_(val, valstyle);
         if(is_ambiguous)
             --m_ilevel;
     }
@@ -613,7 +636,7 @@ evt_size IevtEmitter<Writer>::visit_blck_seq_(evt_size pos)
             const csubstr val = getstr_(pos);
             if(!(evt & detail::styles_ievt_sclr))
                 evt |= detail::scalar_style_choose_block_ievt(val);
-            blck_write_scalar_(val, evt);
+            blck_write_scalar_val_(val, evt);
             pos += 3;
             goto nextval;
         }
@@ -681,16 +704,22 @@ evt_size IevtEmitter<Writer>::visit_blck_seq_(evt_size pos)
 
 
 template<class Writer>
-C4_NODISCARD bool IevtEmitter<Writer>::key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT
+C4_NODISCARD detail::keyspecs IevtEmitter<Writer>::key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT
 {
+    detail::keyspecs ks{};
     const evt_bits bits = detail::get_all_bits_key_or_val_(m_evts, m_evts_size, pos);
     if(bits & detail::mask_seqmap)
-        return true;
-    if(!(bits & ievt::SCLR))
-        return false;
-    while(!(m_evts[pos] & ievt::SCLR)) // skip the anchor and the tag
-        pos = ievt::nextpos(m_evts, pos);
-    return detail::scalar_key_requires_qmark_block(m_evts[pos], getstr_(pos));
+    {
+        ks.flags |= detail::keyspecs::qmrk_use;
+    }
+    else if(detail::hasall(bits, ievt::KEY_|ievt::SCLR))
+    {
+        // skip the anchor and the tag to get to the scalar position
+        while(!(m_evts[pos] & ievt::SCLR))
+            pos = ievt::nextpos(m_evts, pos);
+        ks.reset(getstr_(pos), m_evts[pos], m_ilevel);
+    }
+    return ks;
 }
 
 template<class Writer>
@@ -700,7 +729,7 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
     RYML_ASSERT_BASIC_(detail::hasall(m_evts[pos], ievt::BMAP));
     bool statenew = true;
     bool statekey = true;
-    bool qmrk = false;
+    detail::keyspecs kspecs;
     ++pos;
     evt_bits evt = {};
     while(pos < m_evts_size)
@@ -720,8 +749,8 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
         {
             if(statekey)
             {
-                qmrk = key_requires_qmark_block_(pos);
-                if(!qmrk)
+                kspecs = key_requires_qmark_block_(pos);
+                if(!(kspecs.flags & detail::keyspecs::qmrk_use))
                 {
                     write_pws_and_pend_(PWS_NONE_);
                 }
@@ -741,20 +770,22 @@ evt_size IevtEmitter<Writer>::visit_blck_map_(evt_size pos)
         if(evt & ievt::SCLR)
         {
             write_pws_and_pend_(statekey ? PWS_NONE_ : PWS_NEWL_);
-            const csubstr val = getstr_(pos);
+            const csubstr sclr = getstr_(pos);
             if(!(evt & detail::styles_ievt_sclr))
             {
-                evt |= detail::scalar_style_choose_block_ievt(val);
+                evt |= detail::scalar_style_choose_block_ievt(sclr);
                 RYML_ASSERT_BASIC_(!(evt & (ievt::LITL|ievt::FOLD))); // litl/fold scalars require qmark
             }
-            const bool is_marker = statekey && m_ilevel == 0
-                && (val.begins_with("---") || val.begins_with("..."))
-                && (val.len == 3 || (val.str[3] != ' ' && val.str[3] != '\t' && val.str[3] != '\n'));
-            m_ilevel += is_marker;
-            blck_write_scalar_(val, evt);
-            m_ilevel -= is_marker;
+            if(statekey)
+            {
+                blck_write_scalar_key_(sclr, evt, kspecs);
+            }
+            else
+            {
+                blck_write_scalar_val_(sclr, evt);
+            }
             pos += 3;
-            if((evt & (ievt::LITL|ievt::FOLD)) || (statekey && qmrk))
+            if((evt & (ievt::LITL|ievt::FOLD)) || (statekey && (kspecs.flags & detail::keyspecs::qmrk_use)))
                 pend_newl_();
             goto statenext; // NOLINT
         }
@@ -1359,7 +1390,8 @@ evt_size IevtEmitter<Writer>::visit_flow_ml_map_(evt_size pos)
 template<class Writer>
 void IevtEmitter<Writer>::flow_write_scalar_(csubstr str, evt_bits evt)
 {
-    if((evt & ievt::PLAI) || !(evt & detail::styles_ievt_sclr))
+    RYML_ASSERT_BASIC_(evt & detail::styles_ievt_sclr);
+    if(evt & ievt::PLAI)
     {
         yml::detail::emit_scalar_plain_(this, str, m_ilevel);
     }
@@ -1374,9 +1406,42 @@ void IevtEmitter<Writer>::flow_write_scalar_(csubstr str, evt_bits evt)
 }
 
 template<class Writer>
-void IevtEmitter<Writer>::blck_write_scalar_(csubstr str, evt_bits evt)
+void IevtEmitter<Writer>::blck_write_scalar_key_(csubstr str, evt_bits evt, detail::keyspecs ks)
 {
-    if((evt & ievt::PLAI) || !(evt & detail::styles_ievt_sclr))
+    RYML_ASSERT_BASIC_(evt & detail::styles_ievt_sclr);
+    if(evt & ievt::PLAI)
+    {
+        if(ks.flags & detail::keyspecs::newl_none)
+            write_(str);
+        else
+            yml::detail::emit_scalar_plain_(this, str, m_ilevel);
+    }
+    else if(evt & ievt::SQUO)
+    {
+        if(ks.flags & detail::keyspecs::newl_none)
+            yml::detail::emit_scalar_squo_nonewl_(this, str);
+        else
+            yml::detail::emit_scalar_squo_(this, str, m_ilevel);
+    }
+    else if(evt & ievt::DQUO)
+    {
+        yml::detail::emit_scalar_dquo_(this, str);
+    }
+    else if(evt & ievt::LITL)
+    {
+        yml::detail::emit_scalar_literal_(this, str, m_ilevel);
+    }
+    else // if(ty & ievt::FOLD)
+    {
+        yml::detail::emit_scalar_folded_(this, str, m_ilevel);
+    }
+}
+
+template<class Writer>
+void IevtEmitter<Writer>::blck_write_scalar_val_(csubstr str, evt_bits evt)
+{
+    RYML_ASSERT_BASIC_(evt & detail::styles_ievt_sclr);
+    if(evt & ievt::PLAI)
     {
         yml::detail::emit_scalar_plain_(this, str, m_ilevel);
     }

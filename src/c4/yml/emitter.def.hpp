@@ -45,6 +45,46 @@ enum : type_bits { // NOLINT
     styles_literal_   = KEY_LITERAL|VAL_LITERAL,
     styles_folded_    = KEY_FOLDED|VAL_FOLDED,
 };
+
+struct keyspecs
+{
+    enum : uint32_t { // NOLINT
+        qmrk_use = 1,
+        newl_none = 2,
+        newl_some = 4,
+    };
+    uint32_t flags;
+    C4_ALWAYS_INLINE keyspecs(csubstr scalar, type_bits ty, size_t ilevel) RYML_NOEXCEPT
+        : flags()
+    {
+        // SEE ALSO THE EQUIVALENT IEVT IMPL.
+        // folded and literal scalars require ? qmrk
+        if(ty & detail::styles_block_key_)
+        {
+            flags |= qmrk_use;
+        }
+        // an implicit key must fit in one line, so a key taking
+        // several lines needs the qmrk. Further, dquo keys have their
+        // newlines escaped, so are never emitted multiline.
+        else if(!(ty & KEY_DQUO)) // NOLINT
+        {
+            // as for the rest:
+            const bool plain = !(ty & KEY_SQUO); // may not be set
+            if C4_UNLIKELY (plain && !ilevel && yml::detail::emit_scalar_plain_is_docsimilar_(scalar))
+            {
+                flags |= qmrk_use;
+            }
+            else if C4_LIKELY ( ! detail::scalar_is_multiline_(scalar))
+            {
+                flags |= newl_none; // flag that no newl exists
+            }
+            else
+            {
+                flags |= newl_some | qmrk_use;
+            }
+        }
+    }
+};
 } // namespace detail
 
 
@@ -281,7 +321,7 @@ void Emitter<Writer>::visit_doc_val_(id_type id)
     {
         if(!val_style)
             val_style = scalar_style_choose_block(val);
-        blck_write_scalar_(val, val_style);
+        blck_write_scalar_val_(val, val_style);
     }
     if(is_ambiguous)
     {
@@ -553,44 +593,37 @@ void Emitter<Writer>::blck_map_open_entry_(id_type node)
     if(!(ty.m_bits & (KEY_STYLE|KEYREF)))
         ty.m_bits |= (scalar_style_choose_block(key).m_bits & KEY_STYLE);
     write_pws_and_pend_(PWS_NONE_);
-    // an implicit key must fit in one line, so a key taking several
-    // lines needs the '?'. Double-quoted keys have their newlines escaped.
-    const bool use_qmrk = !(ty.m_bits & KEYREF)
-        && ((ty.m_bits & detail::styles_block_key_)
-            || (!(ty.m_bits & KEY_DQUO) && key.first_of('\n') != npos));
-    // the '?' must come before the anchor and the tag of the key
-    if(use_qmrk)
-        write_("? ");
-    if(ty.m_bits & KEYANCH)
+    if(!(ty.m_bits & KEYREF))
     {
-        write_pws_and_pend_(PWS_SPACE_);
-        write_('&');
-        write_(m_tree->key_anchor(node));
-    }
-    if(ty.m_bits & KEYTAG)
-    {
-        write_pws_and_pend_(PWS_SPACE_);
-        write_tag_(m_tree->key_tag(node));
-    }
-    if(ty.m_bits & KEYREF)
-    {
-        write_pws_and_pend_(PWS_SPACE_);
-        write_ref_(key);
+        const detail::keyspecs kspecs(key, ty.m_bits, m_ilevel);
+        // the '?' must come before the anchor and the tag of the key
+        if(kspecs.flags & detail::keyspecs::qmrk_use)
+            write_("? ");
+        if(ty.m_bits & KEYANCH)
+        {
+            write_pws_and_pend_(PWS_SPACE_);
+            write_('&');
+            write_(m_tree->key_anchor(node));
+        }
+        if(ty.m_bits & KEYTAG)
+        {
+            write_pws_and_pend_(PWS_SPACE_);
+            write_tag_(m_tree->key_tag(node));
+        }
+        write_pws_and_pend_(PWS_NONE_);
+        const bool bump_ind = m_ilevel == 0 && yml::detail::emit_scalar_plain_is_docsimilar_(key);
+        m_ilevel += bump_ind;
+        blck_write_scalar_key_(key, ty.m_bits & KEY_STYLE, kspecs);
+        m_ilevel -= bump_ind;
+        if(kspecs.flags & detail::keyspecs::qmrk_use)
+            pend_newl_();
     }
     else
     {
-        write_pws_and_pend_(PWS_NONE_);
-        // a document marker followed by ':' is a valid key at 0-indentation,
-        // and indenting it would break the map
-        const bool is_marker = m_ilevel == 0
-            && (key.begins_with("---") || key.begins_with("..."))
-            && (key.len == 3 || (key.str[3] != ' ' && key.str[3] != '\t' && key.str[3] != '\n'));
-        m_ilevel += is_marker;
-        blck_write_scalar_(key, ty.m_bits & KEY_STYLE);
-        m_ilevel -= is_marker;
+        RYML_ASSERT_VISIT_CB_(m_tree->callbacks(), !(ty & (KEYANCH|KEYTAG)), m_tree, node);
+        write_pws_and_pend_(PWS_SPACE_);
+        write_ref_(key);
     }
-    if(use_qmrk)
-        pend_newl_();
     write_pws_and_pend_(PWS_SPACE_); // pend the space after the colon
     write_(':');
     if(ty.m_bits & VALANCH)
@@ -645,7 +678,7 @@ void Emitter<Writer>::visit_blck_seq_(id_type node)
             {
                 if(!(ty.m_bits & VAL_STYLE))
                     ty.m_bits |= (scalar_style_choose_block(val).m_bits & VAL_STYLE);
-                blck_write_scalar_(val, ty.m_bits & VAL_STYLE);
+                blck_write_scalar_val_(val, ty.m_bits & VAL_STYLE);
             }
             else
             {
@@ -691,7 +724,7 @@ void Emitter<Writer>::visit_blck_map_(id_type node)
             {
                 if(!(ty.m_bits & VAL_STYLE))
                     ty |= (scalar_style_choose_block(val).m_bits & VAL_STYLE);
-                blck_write_scalar_(val, ty.m_bits & VAL_STYLE);
+                blck_write_scalar_val_(val, ty.m_bits & VAL_STYLE);
             }
             else
             {
@@ -979,9 +1012,42 @@ void Emitter<Writer>::flow_write_scalar_(csubstr str, type_bits ty)
 }
 
 template<class Writer>
-void Emitter<Writer>::blck_write_scalar_(csubstr str, type_bits ty)
+void Emitter<Writer>::blck_write_scalar_key_(csubstr str, type_bits ty, detail::keyspecs const& C4_RESTRICT ks)
 {
-    if((ty & detail::styles_plain_) || !(ty & SCALAR_STYLE))
+    RYML_ASSERT_BASIC_CB_(m_tree->callbacks(), ty & SCALAR_STYLE);
+    if(ty & detail::styles_plain_)
+    {
+        if(ks.flags & detail::keyspecs::newl_none)
+            write_(str);
+        else
+            detail::emit_scalar_plain_(this, str, m_ilevel);
+    }
+    else if(ty & detail::styles_squo_)
+    {
+        if(ks.flags & detail::keyspecs::newl_none)
+            detail::emit_scalar_squo_nonewl_(this, str);
+        else
+            detail::emit_scalar_squo_(this, str, m_ilevel);
+    }
+    else if(ty & detail::styles_dquo_)
+    {
+        detail::emit_scalar_dquo_(this, str);
+    }
+    else if(ty & detail::styles_literal_)
+    {
+        detail::emit_scalar_literal_(this, str, m_ilevel);
+    }
+    else // if(ty & detail::styles_folded_)
+    {
+        detail::emit_scalar_folded_(this, str, m_ilevel);
+    }
+}
+
+template<class Writer>
+void Emitter<Writer>::blck_write_scalar_val_(csubstr str, type_bits ty)
+{
+    RYML_ASSERT_BASIC_CB_(m_tree->callbacks(), ty & SCALAR_STYLE);
+    if(ty & detail::styles_plain_)
     {
         detail::emit_scalar_plain_(this, str, m_ilevel);
     }

@@ -811,7 +811,11 @@ TEST(emit, document_marker_key_at_root_is_not_indented)
         r["b"].set_val("3");
         std::string yaml = emitrs_yaml<std::string>(t);
         std::string key(marker.str, marker.len);
-        EXPECT_EQ(yaml, "a: 1\n" + key + ": 2\nb: 3\n");
+        std::string expected = detail::emit_scalar_plain_is_docsimilar_(marker) ?
+            "a: 1\n? " + key + "\n: 2\nb: 3\n"
+            :
+            "a: 1\n" + key + ": 2\nb: 3\n";
+        EXPECT_EQ(expected, yaml);
         test_emit_yaml_same_ints_(t, yaml);
     }
 }

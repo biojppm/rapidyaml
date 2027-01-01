@@ -19,6 +19,12 @@ namespace yml {
 namespace extra {
 namespace ievt {
 
+/** @cond dev */
+namespace detail {
+struct keyspecs;
+}
+/** @endcond */
+
 /** A YAML/JSON emitter, templated on a writer class such as @ref WriterBuf,
  * @ref WriterFile, or @ref WriterOStream
  * @ingroup doc_emit
@@ -151,10 +157,11 @@ private:
     C4_NODISCARD evt_size visit_blck_map_(evt_size pos);
 
     C4_NODISCARD evt_size kickoff_key(evt_size pos, evt_size keypos);
-    C4_NODISCARD bool key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT;
+    C4_NODISCARD detail::keyspecs key_requires_qmark_block_(evt_size pos) RYML_NOEXCEPT;
     C4_NODISCARD evt_size write_tag_or_anchor(evt_size pos, evt_size dst);
 
-    void blck_write_scalar_(csubstr str, evt_bits type);
+    void blck_write_scalar_key_(csubstr str, evt_bits type, detail::keyspecs ks);
+    void blck_write_scalar_val_(csubstr str, evt_bits type);
 
     C4_NODISCARD evt_size flow_close_entry_sl_(evt_size pos, Pws_e pend_after);
     C4_NODISCARD evt_size flow_close_entry_ml_(evt_size pos, Pws_e pend_after);

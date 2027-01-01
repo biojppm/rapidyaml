@@ -165,16 +165,21 @@ endfunction()
 ryml_add_bm_comparison_exe(emit bm_emit.cpp)
 ryml_add_bm_comparison_exe(parse bm_parse.cpp)
 
+set(RYML_CUSTOM_BM_FILTER_YAML "yaml" CACHE STR "")
+set(RYML_CUSTOM_BM_FILTER_JSON "" CACHE STR "")
 
 function(ryml_add_bm_comparison_case target name case_file)
     c4_dbg("adding benchmark case: ${case_file}")
     get_filename_component(case "${case_file}" NAME_WE) # case identifier
-    get_filename_component(ext "${case_file}" EXT) # prevent json readers from reading yml data
-    if(NOT ("${ext}" STREQUAL ".json"))
-        set(filter_json "ryml_yaml|yaml")
+    # prevent json readers from parsing yml data
+    get_filename_component(ext "${case_file}" EXT)
+    if("${ext}" STREQUAL ".json")
+        set(filter "${RYML_CUSTOM_BM_FILTER_JSON}")
+    else()
+        set(filter "${RYML_CUSTOM_BM_FILTER_YAML}")
     endif()
     c4_add_target_benchmark(${target} ${case}
-        FILTER "${filter_json}"
+        FILTER "${filter}"
         ARGS ${case_file}
         RESULTS_FILE results_file)
     add_dependencies(ryml-bm-${name}-all ryml-bm-${name}-${case})
@@ -187,17 +192,21 @@ function(ryml_add_bm_comparison_case target name case_file)
         COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bm_plot_rapidyaml.py ${name} ${case} ${case_file} ${results_file}
         )
     _c4_set_target_folder(ryml-bm-${name}-${case}-plot bm/plot)
-    add_dependencies(ryml-bm-plot ryml-bm-${name}-${case}-plot)
-    if(NOT TARGET ryml-bm-plot-scatter)
-        add_custom_target(ryml-bm-plot-scatter
+    if(NOT TARGET ryml-bm-${name}-plot)
+        add_custom_target(ryml-bm-${name}-plot)
+        add_dependencies(ryml-bm-plot ryml-bm-${name}-plot)
+    endif()
+    add_dependencies(ryml-bm-${name}-plot ryml-bm-${name}-${case}-plot)
+    if(NOT TARGET ryml-bm-plot-scatter-${name})
+        add_custom_target(ryml-bm-plot-scatter-${name}
             COMMAND cmake -E echo "${Python_EXECUTABLE}"
             COMMAND ${Python_EXECUTABLE} --version
-            COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bm_plot_rapidyaml.py scatter ${CMAKE_CURRENT_BINARY_DIR}/bm-results
+            COMMAND ${Python_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/bm_plot_rapidyaml.py scatter ${CMAKE_CURRENT_BINARY_DIR}/bm-results ${name}
         )
-        _c4_set_target_folder(ryml-bm-plot-scatter bm/run)
-        add_dependencies(ryml-bm-plot ryml-bm-plot-scatter)
+        _c4_set_target_folder(ryml-bm-plot-scatter-${name} bm/run)
+        add_dependencies(ryml-bm-${name}-plot ryml-bm-plot-scatter-${name})
     endif()
-    add_dependencies(ryml-bm-plot-scatter ryml-bm-${name}-${case}-plot)
+    add_dependencies(ryml-bm-plot-scatter-${name} ryml-bm-${name}-${case}-plot)
 endfunction()
 
 
