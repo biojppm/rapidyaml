@@ -75,6 +75,7 @@
 - [PR#755](https://github.com/biojppm/rapidyaml/pull/755): parser: reject multiline quoted scalars as implicit block map keys (fixes [#472](https://github.com/biojppm/rapidyaml/issues/472)), by @eps82-pitt.
 - Emit fix: quote scalars starting with a byte order mark.
 - Emit fix: do not indent a `---` or `...` key in a root block map.
+- Parser fix: accept a `---` or `...` document marker after an indented root block map (was an indentation error).
 
 
 ### Thanks
