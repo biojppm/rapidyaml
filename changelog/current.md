@@ -86,6 +86,7 @@
 - [PR#776](https://github.com/biojppm/rapidyaml/pull/776): emit json: fix numbers with a plus sign and other invalid JSON numbers, by @ScriptKittenss.
 - [PR#777](https://github.com/biojppm/rapidyaml/pull/777): parser: accept a `---` or `...` document marker after an indented root block map (was an indentation error), by @ScriptKittenss.
 - [PR#778](https://github.com/biojppm/rapidyaml/pull/778): test: expect quotes around JSON numbers with a plus sign, by @ScriptKittenss.
+- [PR#780](https://github.com/biojppm/rapidyaml/pull/780): parser: double-quoted scalars: keep the empty lines after an escaped line break as line feeds, eg `"a\<newline><newline>b"` is `"a\nb"` (was `"a b"`), by @ScriptKittenss.
 
 
 ### Thanks

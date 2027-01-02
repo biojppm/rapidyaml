@@ -2984,15 +2984,21 @@ void ParseEngine<EventHandler>::_filter_dquoted_backslash(FilterProcessor &C4_RE
     if(next == '\n')
     {
         size_t ii = proc.rpos + 2;
+        size_t numnl_following = 0;
         for( ; ii < proc.src.len; ++ii)
         {
-            // skip leading whitespace
-            if(proc.src.str[ii] == ' ' || proc.src.str[ii] == '\t')
-                ;
-            else
+            // skip leading whitespace, but count the empty lines
+            // after the escaped line break: they are not folded
+            // and each one is kept as a line feed
+            const char c = proc.src.str[ii];
+            if(c == '\n')
+                ++numnl_following;
+            else if(c != ' ' && c != '\t' && c != '\r')
                 break;
         }
         proc.skip(ii - proc.rpos);
+        if(numnl_following)
+            proc.set('\n', numnl_following);
     }
     else if(next == '"' || next == '/' || next == ' ' || next == '\t')
     {
