@@ -17,6 +17,14 @@ struct blockfolded_case
     size_t indentation;
     BlockChomp_e chomp;
     csubstr input, expected;
+    blockfolded_case(size_t ind, BlockChomp_e ch, csubstr i, csubstr e) noexcept
+    {
+        clear_padding(this);
+        indentation = ind; // NOLINT
+        chomp = ch; // NOLINT
+        input = i; // NOLINT
+        expected = e; // NOLINT
+    }
 };
 
 void test_filter_src_dst(blockfolded_case const& blcase)
@@ -257,7 +265,7 @@ TEST_P(BlockFoldedFilterTest, filter_inplace_larger_result_result_insufficient_s
 //-----------------------------------------------------------------------------
 
 blockfolded_case test_cases_filter[] = {
-#define bfc(indentation, chomp, input, output) blockfolded_case{indentation, chomp, csubstr(input), csubstr(output)}
+#define bfc(indentation, chomp, input, output) blockfolded_case(indentation, chomp, csubstr(input), csubstr(output))
     // 0
     bfc(2, CHOMP_STRIP,
         "Several lines of text,\n  with some \"quotes\" of various 'types',\n  and also a blank line:\n\n  plus another line at the end.\n\n",

@@ -3,6 +3,9 @@
 #endif
 
 #include "./test_lib/test_utils.hpp"
+#if defined(__FTLC__)
+C4_SUPPRESS_WARNING_GCC("-Wpadding")
+#endif
 
 RYML_DEFINE_TEST_MAIN()
 
@@ -11,11 +14,18 @@ namespace yml {
 
 struct EscapeScalarCase
 {
-    const char* file;
     int line;
     csubstr scalar;
     csubstr escaped;
     bool keep_newlines;
+    EscapeScalarCase(int l, csubstr s, csubstr e, bool k) noexcept
+    {
+        clear_padding(this);
+        line = l; // NOLINT
+        scalar = s; // NOLINT
+        escaped = e; // NOLINT
+        keep_newlines = k; // NOLINT
+    }
 };
 
 class EscapeScalarTest : public testing::TestWithParam<EscapeScalarCase> {};
@@ -24,7 +34,7 @@ class EscapeScalarTest : public testing::TestWithParam<EscapeScalarCase> {};
 TEST_P(EscapeScalarTest, escape_scalar)
 {
     EscapeScalarCase const& ec = GetParam();
-    RYML_TRACE_FMT("defined in:\n{}:{}: \"{}\"", ec.file, ec.line, ec.escaped);
+    RYML_TRACE_FMT("defined in:\n{}:{}: \"{}\"", __FILE__, ec.line, ec.escaped);
     std::string buf_;
     // empty
     substr buf = to_substr(buf_);
@@ -65,7 +75,7 @@ TEST_P(EscapeScalarTest, escape_scalar)
 TEST_P(EscapeScalarTest, adjust_pos_with_escapes)
 {
     EscapeScalarCase const& ec = GetParam();
-    RYML_TRACE_FMT("defined in:\n{}:{}: \"{}\"", ec.file, ec.line, ec.escaped);
+    RYML_TRACE_FMT("defined in:\n{}:{}: \"{}\"", __FILE__, ec.line, ec.escaped);
     // beginning of scalar
     EXPECT_EQ(adjust_pos_with_escapes(ec.scalar, 0), 0);
     // end of scalar, without added newlines
@@ -91,8 +101,8 @@ TEST_P(EscapeScalarTest, adjust_pos_with_escapes)
 }
 
 
-#define ec_(scalar, escaped) EscapeScalarCase{__FILE__, __LINE__, csubstr(scalar), csubstr(escaped), false}
-#define ecn(scalar, escaped) EscapeScalarCase{__FILE__, __LINE__, csubstr(scalar), csubstr(escaped), true}
+#define ec_(scalar, escaped) EscapeScalarCase(__LINE__, csubstr(scalar), csubstr(escaped), false)
+#define ecn(scalar, escaped) EscapeScalarCase(__LINE__, csubstr(scalar), csubstr(escaped), true)
 const EscapeScalarCase escape_cases[] = {
     ec_("", ""),
     ec_(" ", " "),

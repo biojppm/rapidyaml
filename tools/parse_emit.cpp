@@ -224,6 +224,7 @@ void dump2stderr(csubstr s)
 struct withfile_ // NOLINT
 {
     FILE *file;
+    withfile_(withfile_ const&) = delete;
     withfile_(const char* filename) : file(fopen(filename, "wb")) {} // NOLINT
     ~withfile_() noexcept { if(file) (void)fclose(file); }
 };

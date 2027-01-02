@@ -71,6 +71,32 @@ inline void PrintTo(Callbacks const& cb, ::std::ostream* os)
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 
+template<class T>
+std::string namefor(testing::TestParamInfo<T> const& pinfo)
+{
+    return namefor_param(pinfo.param);
+}
+
+
+// workaround for uninitialized alignment-padding bytes of
+// parameterized test structs
+template<class T>
+void clear_padding(T *obj)
+{
+    C4_SUPPRESS_WARNING_PUSH
+    #if defined(__GNUC__) && (__GNUC__ >= 8)
+    C4_SUPPRESS_WARNING_GCC("-Wclass-memaccess")
+    #endif
+    memset(obj, 0, sizeof(T));
+    C4_SUPPRESS_WARNING_POP
+}
+
+
+
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+//-----------------------------------------------------------------------------
+
 struct txtbuf : std::string
 {
     using std::string::string;
@@ -226,7 +252,7 @@ struct bomspec
 };
 extern const cspan<bomspec> bomspecs;
 
-inline std::string namefor(bomspec const& param)
+inline std::string namefor_param(bomspec const& param)
 {
     std::string s(param.name.str, param.name.len);
     substr ss = to_substr(s);

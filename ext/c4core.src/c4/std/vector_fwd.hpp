@@ -24,7 +24,7 @@ template<typename> class allocator; // NOLINT
 template<typename T, typename Alloc> class vector; // NOLINT
 } // namespace __1
 } // namespace std
-#elif defined(__GLIBCXX__) || defined(__GLIBCPP__) || defined(_MSC_VER)
+#elif defined(__GLIBCXX__) || defined(__GLIBCPP__) || defined(_MSC_VER) || defined(__FTLC__)
 #if defined(_MSC_VER)
 __pragma(warning(push))
 __pragma(warning(disable : 4643))

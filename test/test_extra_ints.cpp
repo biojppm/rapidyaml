@@ -2140,7 +2140,7 @@ struct IntEventsCase
     const int line;
     ParseOptions opts;
     csubstr yaml;
-    const std::vector<extra::ievt::IntEventWithScalar> evt;
+    std::vector<extra::ievt::IntEventWithScalar> evt;
 
     void testeq(csubstr parsed_source, csubstr arena, ievt::evt_bits const* actual, size_t actual_size) const
     {
@@ -2182,7 +2182,7 @@ DECLARE_CSUBSTR_FROM_CHAR_ARR(dqesc_P6,
 
 using namespace ievt;
 const bool needs_filter = true;
-const IntEventsCase test_cases[] = {
+IntEventsCase test_cases[] = {
     // make the declarations shorter
     #define e(...) IntEventWithScalar{__VA_ARGS__}
     #define tc_(opts, ys, ...) IntEventsCase{__FILE__, __LINE__, opts.resolve_tags(true), ys, std::initializer_list<IntEventWithScalar>(__VA_ARGS__)}

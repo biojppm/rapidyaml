@@ -893,6 +893,13 @@ struct SpecialScalarError
     int line;
     csubstr json;
     Location errloc;
+    SpecialScalarError(int l, csubstr j, Location e) noexcept
+    {
+        clear_padding(this);
+        line = l; // NOLINT
+        json = j; // NOLINT
+        errloc = e; // NOLINT
+    }
 };
 struct TestSpecialScalarErrorF : public ::testing::TestWithParam<SpecialScalarError>
 {
@@ -902,23 +909,18 @@ TEST_P(TestSpecialScalarErrorF, parse_json)
 {
     SpecialScalarError const& p = GetParam();
     RYML_TRACE_FMT("here:\n{}:{}: (case)", __FILE__, p.line);
+    auto fn = [&]{
+        Tree t = parse_json_in_arena(p.json);
+    };
     if(p.errloc)
-    {
-        ExpectError::check_error_parse([&]{
-            Tree t = parse_json_in_arena(p.json);
-        }, p.errloc);
-    }
+        RYML_EXPECT_ERROR(check_error_parse(fn, p.errloc));
     else
-    {
-        ExpectError::check_success([&]{
-            Tree t = parse_json_in_arena(p.json);
-        });
-    }
+        RYML_EXPECT_ERROR(check_success(fn));
 }
 
 const SpecialScalarError test_cases_special_scalar[] = {
-    #define err(json, errloc) SpecialScalarError{__LINE__, csubstr(json), errloc}
-    #define suc(json) SpecialScalarError{__LINE__, csubstr(json), {}}
+    #define err(json, errloc) SpecialScalarError(__LINE__, csubstr(json), errloc)
+    #define suc(json) SpecialScalarError(__LINE__, csubstr(json), Location{})
     suc("{\n\"a\": null,\n\"b\": null}"),
     suc("{\n\"a\": null,\n\"b\": null }"),
     suc("{\n\"a\": null,\n\"b\": null\t}"),
@@ -987,6 +989,12 @@ const SpecialScalarError test_cases_special_scalar[] = {
     #undef err
     #undef suc
 };
+std::string namefor(testing::TestParamInfo<SpecialScalarError> const& pinfo)
+{
+    return c4::formatrs<std::string>("elm{}_line{}",
+                                     c4::fmt::zpad(pinfo.index, 3),
+                                     c4::fmt::zpad(pinfo.param.line, 3));
+}
 INSTANTIATE_TEST_SUITE_P(special_scalars,
                          TestSpecialScalarErrorF,
                          testing::ValuesIn(test_cases_special_scalar));

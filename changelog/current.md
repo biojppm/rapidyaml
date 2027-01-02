@@ -55,12 +55,14 @@
   - [PR#730](https://github.com/biojppm/rapidyaml/pull/730): mostly parser (container keys, BOMs), resolve (ievt and tree)
   - [PR#734](https://github.com/biojppm/rapidyaml/pull/734): mostly ievt resolve
 - Test and CI improvements: [PR#721](https://github.com/biojppm/rapidyaml/pull/721), [PR#723](https://github.com/biojppm/rapidyaml/pull/723), [PR#731](https://github.com/biojppm/rapidyaml/pull/731), [PR#733](https://github.com/biojppm/rapidyaml/pull/733)
+- [PR#727](https://github.com/biojppm/rapidyaml/pull/727): docs: clarify parse_in_place buffer mutation, by @NginxL (fixes [#346](https://github.com/biojppm/rapidyaml/issues/346)).
 - [PR#729](https://github.com/biojppm/rapidyaml/pull/729): parser (fixes [#728](https://github.com/biojppm/rapidyaml/issues/728)):
    - ensure plain scalars cannot start with any of @]} (or backtick)
    - ensures `%YAML` versions have non-empty major/minor
 - [PR#732](https://github.com/biojppm/rapidyaml/pull/732): emit fix: escape all C0 control characters in JSON, by @czrocklee. **~20% emit time improv on emit benchmarks, kudos!**.
 - [PR#735](https://github.com/biojppm/rapidyaml/pull/735): emit fix: double-quote scalars containing a carriage return, by @czrocklee.
 - [PR#736](https://github.com/biojppm/rapidyaml/pull/736): emit improv: find ':' and '#' in long plain scalars with memchr(), by @czrocklee. **~10-20% emit time improv on emit benchmarks, kudos!**.
+- [PR#737](https://github.com/biojppm/rapidyaml/pull/737): emit: escape non-printable characters in YAML scalars, by @czrocklee.
 - [PR#738](https://github.com/biojppm/rapidyaml/pull/738): ievt parse: improve resize-buffer performance by writing only the sentinel value and avoiding unnecessary page faults from a full memset. Follow-up to #676 .
 - [PR#741](https://github.com/biojppm/rapidyaml/pull/741): parser: fix parsing of comments before comma on next line in flow mode (fixes [#739](https://github.com/biojppm/rapidyaml/issues/739)).
 - [PR#742](https://github.com/biojppm/rapidyaml/pull/742): internal: do not use std::forward multiple times for callables (fixes [#725](https://github.com/biojppm/rapidyaml/issues/725)).
@@ -70,7 +72,6 @@
 - [PR#747](https://github.com/biojppm/rapidyaml/pull/744): tools: add ievt resolve/emit to ryml-parse-emit. ensure resolvers can be reused by clearing keymaps.
 - [PR#748](https://github.com/biojppm/rapidyaml/pull/748): emit fix: folded block scalar indentation around indented lines, by @sevenv1.
 - [PR#749](https://github.com/biojppm/rapidyaml/pull/749): emit fix: quote plain scalars starting with '-', ':' or '?' before a newline, by @sevenv1.
-- [PR#727](https://github.com/biojppm/rapidyaml/pull/727): docs: clarify parse_in_place buffer mutation - #727#727, by @NginxL (fixes [#346](https://github.com/biojppm/rapidyaml/issues/346)).
 - [PR#754](https://github.com/biojppm/rapidyaml/pull/754): Tree: fix reuse of moved-from trees after move construction or assignment, by @eps82-pitt.
 - [PR#755](https://github.com/biojppm/rapidyaml/pull/755): parser: reject multiline quoted scalars as implicit block map keys (fixes [#472](https://github.com/biojppm/rapidyaml/issues/472)), by @eps82-pitt.
 - [PR#762](https://github.com/biojppm/rapidyaml/pull/762): emit fix: quote scalars starting with a byte order mark, by @manualmapped
@@ -78,9 +79,11 @@
 - [PR#764](https://github.com/biojppm/rapidyaml/pull/764): ievt resolve: fix several errors with references after resolve, by @czrocklee.
 - [PR#766](https://github.com/biojppm/rapidyaml/pull/766): parser: fix indentless seq item with nothing after the dash, by @ScriptKittenss.
 - [PR#767](https://github.com/biojppm/rapidyaml/pull/767): parser: fix key starting with a token character after ? a without a value, by @ScriptKittenss.
-- [PR#769](https://github.com/biojppm/rapidyaml/pull/769): emit: large performance improvements, mostly 10-60%, and up to 400%-500% in long scalars.
+- [PR#768](https://github.com/biojppm/rapidyaml/pull/768): ievt resolve: fix false positives in the size limit check, by @czrocklee.
+- [PR#769](https://github.com/biojppm/rapidyaml/pull/769): emit: large performance improvements, mostly 10-60%, and up to 400%-500% in long scalars, with some neutral/slightly down.
 - [PR#771](https://github.com/biojppm/rapidyaml/pull/771): emit json: keep 0e0 numeric and quote redundant leading zeros in JSON, by @FilipNowakowicz.
 - [PR#772](https://github.com/biojppm/rapidyaml/pull/772): emit: fix missing newline after an empty block container in a stream, by @ScriptKittenss.
+- [PR#773](https://github.com/biojppm/rapidyaml/pull/773): ievt resolve: fix the size limit check with RREFs, by @czrocklee.
 - [PR#774](https://github.com/biojppm/rapidyaml/pull/774): tree: merge_with(): keep the destination key when the source has no key, by @fakstos.
 - [PR#775](https://github.com/biojppm/rapidyaml/pull/775): tree: resolve_tags(): respect all=false below the top-level node, by @fakstos.
 - [PR#776](https://github.com/biojppm/rapidyaml/pull/776): emit json: fix numbers with a plus sign and other invalid JSON numbers, by @ScriptKittenss.

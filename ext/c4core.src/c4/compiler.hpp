@@ -98,14 +98,18 @@
 #           define C4_CLANG_VERSION __apple_build_version__
 #       endif
 #   elif defined(__GNUC__)
-#       ifdef __MINGW32__
-#           define C4_MINGW
-#       endif
 #       define C4_GCC
 #       if defined(__GNUC_PATCHLEVEL__)
 #           define C4_GCC_VERSION C4_VERSION_ENCODED(__GNUC__, __GNUC_MINOR__, __GNUC_PATCHLEVEL__)
 #       else
 #           define C4_GCC_VERSION C4_VERSION_ENCODED(__GNUC__, __GNUC_MINOR__, 0)
+#       endif
+#       ifdef __MINGW32__
+#           define C4_MINGW
+#       endif
+#       if defined(__FTLC__)
+#           define C4_FTLC
+#           define C4_FTLC_VERSION C4_VERSION_ENCODED(__FTLC_MAJOR__, __FTLC_MINOR__, __FTLC_PATCHLEVEL__)
 #       endif
 #       if __GNUC__ < 5
 #           if __GNUC__ == 4 && __GNUC_MINOR__ >= 8

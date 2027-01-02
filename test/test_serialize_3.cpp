@@ -566,7 +566,11 @@ template<class K, class V=K>
 C4_NO_INLINE static void test_map_int()
 {
     using Map = std::map<K, V>;
-    Map expected{{{K(0), V(10)}, {K(1), V(11)}, {K(2), V(12)}}};
+    Map expected({
+            std::make_pair(K(0), V(10)),
+            std::make_pair(K(1), V(11)),
+            std::make_pair(K(2), V(12)),
+        });
     test_container_map<Map>(expected, [](Map const& lhs, Map const& rhs){
         return lhs == rhs;
     });
@@ -574,8 +578,12 @@ C4_NO_INLINE static void test_map_int()
 template<class K, class V=K>
 C4_NO_INLINE static void test_map_str()
 {
-    using Map = std::map<K, K>;
-    Map expected{{{K("0"), V("10")}, {K("1"), V("11")}, {K("2"), V("12")}}};
+    using Map = std::map<K, V>;
+    Map expected({
+            std::make_pair(K("0"), V("10")),
+            std::make_pair(K("1"), V("11")),
+            std::make_pair(K("2"), V("12")),
+        });
     test_container_map<Map>(expected, [](Map const& lhs, Map const& rhs){
         return lhs == rhs;
     });
@@ -584,7 +592,11 @@ template<class K, class V=K>
 C4_NO_INLINE static void test_map_float()
 {
     using Map = std::map<K, V>;
-    Map expected{{{K(0), V(10)}, {K(1), V(11)}, {K(2), V(12)}}};
+    Map expected({
+            std::make_pair(K(0), V(10)),
+            std::make_pair(K(1), V(11)),
+            std::make_pair(K(2), V(12)),
+        });
     test_container_map<Map>(expected, [](Map const& lhs, Map const& rhs){
         if(lhs.size() == rhs.size())
         {

@@ -85,7 +85,7 @@ C4_SUPPRESS_WARNING_GCC("-Wduplicated-branches")
 namespace c4 {
 namespace yml {
 
-namespace { // NOLINT
+namespace detail { // NOLINT
 
 C4_HOT C4_ALWAYS_INLINE void _set_first(substr &C4_RESTRICT subject, size_t pos) noexcept
 {
@@ -268,7 +268,7 @@ inline size_t _count_following_newlines(csubstr r, size_t *C4_RESTRICT i, size_t
     return numnl_following;
 }
 
-} // anon namespace
+} // detail namespace
 
 
 //-----------------------------------------------------------------------------
@@ -787,7 +787,7 @@ csubstr ParseEngine<EventHandler>::_scan_ref_seq()
 {
     csubstr s = m_evt_handler->m_curr->line_contents.rem;
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.begins_with('*'), m_evt_handler->m_curr->pos);
-    _set_first(s, s.first_of(" ,]\t"));
+    detail::_set_first(s, s.first_of(" ,]\t"));
     _line_progressed(s.len);
     return s;
 }
@@ -797,7 +797,7 @@ csubstr ParseEngine<EventHandler>::_scan_ref_map()
 {
     csubstr s = m_evt_handler->m_curr->line_contents.rem;
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.begins_with('*'), m_evt_handler->m_curr->pos);
-    _set_first(s, s.first_of(" ,}\t"));
+    detail::_set_first(s, s.first_of(" ,}\t"));
     _line_progressed(s.len);
     return s;
 }
@@ -810,7 +810,7 @@ csubstr ParseEngine<EventHandler>::_scan_tag()
     if(!t.begins_with("!<"))
     {
         _c4dbgp("begins with '!'");
-        _set_first(t, t.first_of(" ,]}\t"));
+        detail::_set_first(t, t.first_of(" ,]}\t"));
         if C4_UNLIKELY(t.first_of("[{") != npos)
             _c4err("invalid tag");
         _line_progressed(t.len);
@@ -823,7 +823,7 @@ csubstr ParseEngine<EventHandler>::_scan_tag()
         size_t pos = t.find('>');
         if C4_UNLIKELY(pos == npos)
             _c4err("invalid tag");
-        _set_first_strict(t, pos+1);
+        detail::_set_first_strict(t, pos+1);
         _line_progressed(t.len);
         t = t.sub(1);
     }
@@ -839,7 +839,7 @@ csubstr ParseEngine<EventHandler>::_scan_tag(csubstr *orig)
     if(!t.begins_with("!<"))
     {
         _c4dbgp("begins with '!'");
-        _set_first(t, t.first_of(" ,\t"));
+        detail::_set_first(t, t.first_of(" ,\t"));
         if C4_UNLIKELY(t.first_of("[{") != npos)
             _c4err("invalid tag");
         _line_progressed(t.len);
@@ -853,7 +853,7 @@ csubstr ParseEngine<EventHandler>::_scan_tag(csubstr *orig)
         size_t pos = t.find('>');
         if C4_UNLIKELY(pos == npos)
             _c4err("invalid tag");
-        _set_first_strict(t, pos+1);
+        detail::_set_first_strict(t, pos+1);
         _line_progressed(t.len);
         *orig = t;
         t = t.sub(1);
@@ -1023,7 +1023,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_handle_newline(csubstr s, siz
                         return false;
                     case ':': // cannot be succeeded by whitespace
                         _c4dbgp("newl[PLAIN]: found :");
-                        if(fno + 1 == next_line.len || _is_blck_token(next_line.sub(fno)))
+                        if(fno + 1 == next_line.len || detail::_is_blck_token(next_line.sub(fno)))
                         {
                             _c4dbgpf("newl[PLAIN]: found terminating character beginning next line: '{}'", next_line.str[fno]);
                             return false;
@@ -1152,7 +1152,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_seq_flow(ScannedScalar *C4_RE
 ended_scalar:
 
     _line_progressed(col);
-    _set_first(s, offs);
+    detail::_set_first(s, offs);
     sc->scalar = s.trimr(RYML_WITH_OR_WITHOUT_TAB_TOKENS_(" \t", ' '));
     sc->needs_filter = needs_filter;
 
@@ -1279,7 +1279,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_seq_json(ScannedScalar *C4_RESTRICT
     }
 
     {
-        const size_t len = _begins_with_special_json_scalar(s);
+        const size_t len = detail::_begins_with_special_json_scalar(s);
         if(len)
         {
             char c = s.len > len ? s.str[len] : ',';
@@ -1342,7 +1342,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_map_json(ScannedScalar *C4_RESTRICT
     _c4dbgp("scanning scalar...");
 
     {
-        const size_t len = _begins_with_special_json_scalar(s);
+        const size_t len = detail::_begins_with_special_json_scalar(s);
         if(len)
         {
             char c = s.len > len ? s.str[len] : ',';
@@ -1398,14 +1398,16 @@ template<class EventHandler>
 bool ParseEngine<EventHandler>::_is_doc_begin(csubstr s)
 {
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s[0] == '-', m_evt_handler->m_curr->pos);
-    return (m_evt_handler->m_curr->line_contents.indentation == 0u && m_evt_handler->m_curr->at_line_beginning() && _is_doc_begin_token(s));
+    return (m_evt_handler->m_curr->line_contents.indentation == 0u && m_evt_handler->m_curr->at_line_beginning()
+            && detail::_is_doc_begin_token(s));
 }
 
 template<class EventHandler>
 bool ParseEngine<EventHandler>::_is_doc_end(csubstr s)
 {
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s[0] == '.', m_evt_handler->m_curr->pos);
-    return (m_evt_handler->m_curr->line_contents.indentation == 0u && m_evt_handler->m_curr->at_line_beginning() && _is_doc_end_token(s));
+    return (m_evt_handler->m_curr->line_contents.indentation == 0u && m_evt_handler->m_curr->at_line_beginning()
+            && detail::_is_doc_end_token(s));
 }
 
 template<class EventHandler>
@@ -1422,7 +1424,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
     switch(s.str[0])
     {
     case '-':
-        if(_is_blck_token(s))
+        if(detail::_is_blck_token(s))
         {
             return false;
         }
@@ -1434,7 +1436,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
         break;
     case ':':
     case '?':
-        if(_is_blck_token(s))
+        if(detail::_is_blck_token(s))
             return false;
         break;
     case '[':
@@ -1536,7 +1538,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
             {
             case '-':
                 _c4dbgpf("doc begin? peeked={}", prs_(next_peeked, size_t(3)));
-                if(_is_doc_begin_token(next_peeked))
+                if(detail::_is_doc_begin_token(next_peeked))
                 {
                     _c4dbgp("doc begin! scalar ended");
                     goto ended_scalar;
@@ -1544,7 +1546,7 @@ bool ParseEngine<EventHandler>::_scan_scalar_plain_blck(ScannedScalar *C4_RESTRI
                 break;
             case '.':
                 _c4dbgpf("doc end? peeked={}", prs_(next_peeked, size_t(3)));
-                if(_is_doc_end_token(next_peeked))
+                if(detail::_is_doc_end_token(next_peeked))
                 {
                     _c4dbgp("doc end! scalar ended");
                     goto ended_scalar;
@@ -1622,14 +1624,14 @@ substr ParseEngine<EventHandler>::_peek_next_line(size_t pos) const
         goto next_is_empty;
 
     // look for the next newline chars, and jump to the right of those
-    rem = _from_next_line(_buf().sub(pos));
+    rem = detail::_from_next_line(_buf().sub(pos));
     if(rem.empty())
         goto next_is_empty;
 
     // now get everything up to and including the following newline chars
     nlpos = rem.first_of("\r\n");
     if((nlpos != csubstr::npos) && (nlpos + 1 < rem.len))
-        nlpos += _extend_from_combined_newline(rem[nlpos], rem[nlpos+1]);
+        nlpos += detail::_extend_from_combined_newline(rem[nlpos], rem[nlpos+1]);
     rem = rem.left_of(nlpos, /*include_pos*/true);
 
     _c4dbgpf("peek next line @ {}: (len={})'{}'", pos, rem.len, rem.trimr("\r\n"));
@@ -2110,7 +2112,7 @@ void ParseEngine<EventHandler>::_handle_indentation_pop_from_block_seq()
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, has_all(RSEQ|RBLCK|INDL, s), m_evt_handler->m_curr->pos);
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, has_all(RMAP|RBLCK, s-1), m_evt_handler->m_curr->pos);
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, line.len > 0, m_evt_handler->m_curr->pos);
-                int is_still_seq = line.begins_with('-') && _is_blck_token(line);
+                int is_still_seq = line.begins_with('-') && detail::_is_blck_token(line);
                 popto = s - !is_still_seq;
                 _c4dbgpf("gotit - indentless!!! still_seq={} level={} node={}", is_still_seq, popto->level, popto->node_id);
             }
@@ -2160,7 +2162,7 @@ void ParseEngine<EventHandler>::_handle_indentation_pop_from_block_map()
                 RYML_ASSERT_PARSE_CB_(stack.m_callbacks, first == ind || first == npos, m_evt_handler->m_curr->pos);
                 rem = rem.right_of(first, true);
                 _c4dbgpf("indentless? rem='{}' first={}", rem, first);
-                if(rem.begins_with('-') && _is_blck_token(rem))
+                if(rem.begins_with('-') && detail::_is_blck_token(rem))
                 {
                     _c4dbgp("parent was indentless seq");
                     break;
@@ -2168,7 +2170,7 @@ void ParseEngine<EventHandler>::_handle_indentation_pop_from_block_map()
             }
         }
     }
-    if(!popto && ind == 0 && _is_doc_token(m_evt_handler->m_curr->line_contents.rem))
+    if(!popto && ind == 0 && detail::_is_doc_token(m_evt_handler->m_curr->line_contents.rem))
     {
         _c4dbgp("doc token after indented root map: pop to the root");
         popto = stack.begin();
@@ -2229,7 +2231,7 @@ ScannedScalar ParseEngine<EventHandler>::_scan_scalar_squot()
     {
         const csubstr line = m_evt_handler->m_curr->line_contents.rem;
         _c4dbgpf("scanning single quoted scalar @ line[{}]: {}", m_evt_handler->m_curr->pos.line, prs_(line));
-        if C4_UNLIKELY(m_evt_handler->m_curr->at_line_beginning() && _is_doc_token(line))
+        if C4_UNLIKELY(m_evt_handler->m_curr->at_line_beginning() && detail::_is_doc_token(line))
             _c4err("token can not appear at line begin");
         for(size_t i = 0; i < line.len; ++i)
         {
@@ -2267,7 +2269,7 @@ found_close:
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, pos >= 0, m_evt_handler->m_curr->pos);
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.end() >= _buf().begin() && s.end() <= _buf().end(), m_evt_handler->m_curr->pos);
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.end() == _buf().end() || *s.end() == '\'', m_evt_handler->m_curr->pos);
-    _set_first_strict(s, pos);
+    detail::_set_first_strict(s, pos);
 
     _c4prscalar("scanned squoted scalar", s, /*keep_newlines*/true);
 
@@ -2298,7 +2300,7 @@ ScannedScalar ParseEngine<EventHandler>::_scan_scalar_dquot()
         #endif
         csubstr rem = m_evt_handler->m_curr->line_contents.rem;
         _c4dbgpf("scanning double quoted scalar @ line[{}]:  line='{}'", m_evt_handler->m_curr->pos.line, rem);
-        if C4_UNLIKELY(m_evt_handler->m_curr->at_line_beginning() && _is_doc_token(rem))
+        if C4_UNLIKELY(m_evt_handler->m_curr->at_line_beginning() && detail::_is_doc_token(rem))
             _c4err("token can not appear at line begin");
         for(size_t i = 0; i < rem.len; ++i)
         {
@@ -2336,7 +2338,7 @@ found_close:
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, pos >= 0, m_evt_handler->m_curr->pos);
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.end() >= _buf().begin() && s.end() <= _buf().end(), m_evt_handler->m_curr->pos);
     RYML_ASSERT_PARSE_CB_(m_evt_handler->m_stack.m_callbacks, s.end() == _buf().end() || *s.end() == '"', m_evt_handler->m_curr->pos);
-    _set_first_strict(s, pos);
+    detail::_set_first_strict(s, pos);
 
     _c4prscalar("scanned dquoted scalar", s, /*keep_newlines*/true);
 
@@ -2500,7 +2502,7 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                 _c4dbgsb("indentation decreased len={} ref={} thisline={}", raw_block.len, indentation, lc.indentation);
                 break;
             }
-            else if(indentation == 0 && _is_doc_token(lc.rem))
+            else if(indentation == 0 && detail::_is_doc_token(lc.rem))
             {
                 _c4dbgp("stop. indentation=0 and doc ended");
                 break;
@@ -2515,7 +2517,7 @@ void ParseEngine<EventHandler>::_scan_block(ScannedBlock *C4_RESTRICT sb, size_t
                 _c4dbgsb("line not empty. indref={} indprov={} indentation={}", indref, provisional_indentation, lc.indentation);
                 if C4_UNLIKELY(lc.full.begins_with('\t'))
                     _c4err("parse error");
-                if(lc.indentation == 0 && _is_doc_token(lc.rem))
+                if(lc.indentation == 0 && detail::_is_doc_token(lc.rem))
                 {
                     _c4dbgp("stop. doc token before any content");
                     break;
@@ -2702,7 +2704,7 @@ void ParseEngine<EventHandler>::_filter_nl_plain(FilterProcessor &C4_RESTRICT pr
 
     _c4dbgfps("found newline. sofar={}", prs_(proc.sofar()));
     size_t ii = proc.rpos;
-    const size_t numnl_following = _count_following_newlines(proc.src, &ii, indentation);
+    const size_t numnl_following = detail::_count_following_newlines(proc.src, &ii, indentation);
     if(numnl_following)
     {
         proc.set('\n', numnl_following);
@@ -2800,7 +2802,7 @@ void ParseEngine<EventHandler>::_filter_nl_squoted(FilterProcessor &C4_RESTRICT 
 
     _c4dbgfsq("found newline. sofar={}", prs_(proc.sofar()));
     size_t ii = proc.rpos;
-    const size_t numnl_following = _count_following_newlines(proc.src, &ii);
+    const size_t numnl_following = detail::_count_following_newlines(proc.src, &ii);
     if(numnl_following)
     {
         proc.set('\n', numnl_following);
@@ -2911,7 +2913,7 @@ void ParseEngine<EventHandler>::_filter_nl_dquoted(FilterProcessor &C4_RESTRICT 
 
     _c4dbgfdq("found newline. sofar={}", prs_(proc.sofar()));
     size_t ii = proc.rpos;
-    const size_t numnl_following = _count_following_newlines(proc.src, &ii);
+    const size_t numnl_following = detail::_count_following_newlines(proc.src, &ii);
     if(numnl_following)
     {
         proc.set('\n', numnl_following);
@@ -4906,7 +4908,7 @@ bool ParseEngine<EventHandler>::_validate_directive_yaml(csubstr *C4_RESTRICT di
                 minor_end = directive->len;
             if(minor_end > major_end + 1)
             {
-                _set_first_strict(*directive, minor_end);
+                detail::_set_first_strict(*directive, minor_end);
                 *version = directive->range(version_start, minor_end);
                 _c4dbgpf("%YAML: version={} full={}", *version, prs_(*directive, true));
                 return true;
@@ -4933,7 +4935,7 @@ bool ParseEngine<EventHandler>::_validate_directive_tag(csubstr *C4_RESTRICT dir
                 size_t prefix_end = directive->first_of(whitespace, prefix_start);
                 if(prefix_end == npos)
                     prefix_end = directive->len;
-                _set_first_strict(*directive, prefix_end);
+                detail::_set_first_strict(*directive, prefix_end);
                 *handle = directive->range(handle_start, handle_end);
                 *prefix = directive->range(prefix_start, prefix_end);
                 _c4dbgpf("%TAG: handle={} prefix={} full={}", *handle, *prefix, prs_(*directive, true));
@@ -6685,7 +6687,7 @@ seqblck_start:
         const csubstr payload = m_evt_handler->m_curr->line_contents.rem.sub(m_evt_handler->m_curr->indref);
         _c4assert(payload.len);
         _c4dbgpf("seqblck[RNXT]: '{}' at col={} node_id={}", _c4prc(payload[0]), m_evt_handler->m_curr->indref, m_evt_handler->m_curr->node_id);
-        if C4_LIKELY (_is_blck_seq_token_maybe(payload)) // this is what we expect
+        if C4_LIKELY (detail::_is_blck_seq_token_maybe(payload)) // this is what we expect
         {
             _c4dbgp("seqblck[RNXT]: expect next val");
             _c4addrem_flags(RVAL, RNXT);
@@ -6694,7 +6696,7 @@ seqblck_start:
             _line_progressed(m_evt_handler->m_curr->indref + 1);
             goto seqblck_again;
         }
-        else if(m_evt_handler->m_curr->indref == 0 && _is_doc_token(payload))
+        else if(m_evt_handler->m_curr->indref == 0 && detail::_is_doc_token(payload))
         {
             _c4dbgp("seqblck[RNXT]: doc token!");
             if(payload[0] == '-')
@@ -6936,7 +6938,7 @@ mapblck_start:
             _kcl_check();
             _line_progressed(1);
             _maybe_skipchars(' ');
-            if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+            if(detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("mapblck[RKEY]: seqblck starts after ?");
                 _c4addrem_flags(RKCL, QMRK);
@@ -7011,7 +7013,7 @@ mapblck_start:
         else if(first == '-')
         {
             _c4dbgp("mapblck[RKEY]: maybe doc?");
-            if(m_evt_handler->m_curr->line_contents.indentation == 0 && _is_doc_begin_token(m_evt_handler->m_curr->line_contents.rem))
+            if(m_evt_handler->m_curr->line_contents.indentation == 0 && detail::_is_doc_begin_token(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("mapblck[RKEY]: end+start doc");
                 _start_doc_suddenly();
@@ -7027,7 +7029,7 @@ mapblck_start:
         else if(first == '.')
         {
             _c4dbgp("mapblck[RKEY]: maybe end doc?");
-            if(m_evt_handler->m_curr->line_contents.indentation == 0 && _is_doc_end_token(m_evt_handler->m_curr->line_contents.rem))
+            if(m_evt_handler->m_curr->line_contents.indentation == 0 && detail::_is_doc_end_token(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("mapblck[RKEY]: end doc");
                 _end_doc_suddenly();
@@ -7084,7 +7086,7 @@ mapblck_start:
                 {
                     _c4dbgp("mapblck[RVAL]: smaller indentation than RVAL!");
                     // watchout for indentless seqs
-                    if(!_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem.sub(m_evt_handler->m_curr->line_contents.indentation)))
+                    if(!detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem.sub(m_evt_handler->m_curr->line_contents.indentation)))
                     {
                         _c4dbgp("mapblck[RVAL]: smaller indentation than RVAL!");
                         _handle_annotations_before_blck_val_scalar();
@@ -7214,7 +7216,7 @@ mapblck_start:
                 m_evt_handler->set_key_scalar_plain(maybe_filtered);
             }
         }
-        else if(first == '-' && _is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+        else if(first == '-' && detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
         {
             if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token())
                 _c4err("parse error");
@@ -7305,7 +7307,7 @@ mapblck_start:
             _set_indentation(startindent);
             _line_progressed(1);
             _maybe_skipchars(' ');
-            if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+            if(detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("mapblck[RVAL]: seqblck starts after ?");
                 _c4addrem_flags(RKCL, QMRK);
@@ -7495,7 +7497,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
             if(m_evt_handler->m_curr->indentation_eq()
                // defend against docs or indentless seqs
                && (m_evt_handler->m_curr->line_contents.rem.str[0] != '-' ||
-                   !_is_blck_token(m_evt_handler->m_curr->line_contents.rem)))
+                   !detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem)))
             {
                 _c4dbgp("mapblck[QMRK]: QMRK finished!");
                 _handle_annotations_before_flow_key_scalar();
@@ -7655,7 +7657,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_qmrk()
     else if(first == '-')
     {
         _c4dbgp("mapblck[QMRK]: start child seqblck (!)");
-        _c4assert(_is_blck_token(m_evt_handler->m_curr->line_contents.rem));
+        _c4assert(detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem));
         _c4addrem_flags(RKCL, QMRK);
         _handle_annotations_before_flow_key_scalar();
         m_evt_handler->begin_seq_key_block();
@@ -7754,7 +7756,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
         C4_DONT_OPTIMIZE(m_evt_handler->m_curr->line_contents.rem);
         #endif
         // sequence is valid after the RKCL ':'
-        if(!_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+        if(!detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
         {
             _c4addrem_flags(RVAL, RKCL);
             return true; // continue in mapblck
@@ -7774,7 +7776,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
     else if(first == '?' && is_token)
     {
         _c4dbgp("mapblck[RKCL]: got '?'");
-        if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token() || !_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
+        if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token() || !detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
             _c4err("parse error");
         _c4dbgp("mapblck[RKCL]: got '?'. val was empty");
         m_evt_handler->set_val_scalar_plain_empty();
@@ -7782,7 +7784,7 @@ bool ParseEngine<EventHandler>::_handle_map_block_rkcl()
         _c4addrem_flags(QMRK, RKCL);
         _line_progressed(1);
         _maybe_skipchars(' ');
-        if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+        if(detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
         {
             _c4dbgp("mapblck[RKCL]: seqblck starts after ?");
             _c4addrem_flags(RKCL, QMRK);
@@ -7975,7 +7977,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         if(first == '-')
         {
             _c4dbgp("runk: rtop: suspecting doc");
-            if(_is_doc_begin_token(m_evt_handler->m_curr->line_contents.rem))
+            if(detail::_is_doc_begin_token(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("runk: rtop: begin doc");
                 _maybe_end_doc();
@@ -7990,7 +7992,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         else if(first == '.')
         {
             _c4dbgp("runk: rtop: suspecting doc end");
-            if(_is_doc_end_token(m_evt_handler->m_curr->line_contents.rem))
+            if(detail::_is_doc_end_token(m_evt_handler->m_curr->line_contents.rem))
             {
                 _c4dbgp("runk: rtop: end doc");
                 if(has_any(RDOC))
@@ -8090,7 +8092,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         }
         _line_progressed(1);
     }
-    else if(first == '-' && _is_blck_token(m_evt_handler->m_curr->line_contents.rem))
+    else if(first == '-' && detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
     {
         _c4dbgp("runk: it's a seq, block");
         if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token())
@@ -8103,7 +8105,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         _line_progressed(1);
         _maybe_skipchars(' ');
     }
-    else if(first == '?' && _is_blck_token(m_evt_handler->m_curr->line_contents.rem))
+    else if(first == '?' && detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
     {
         _c4dbgp("runk: it's a map + this key is complex");
         if C4_UNLIKELY(!m_evt_handler->m_curr->at_first_token())
@@ -8116,7 +8118,7 @@ void ParseEngine<EventHandler>::_handle_unk()
         _set_indentation(startindent);
         _line_progressed(1);
         _maybe_skipchars(' ');
-        if(_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
+        if(detail::_is_blck_seq_token_maybe(m_evt_handler->m_curr->line_contents.rem))
         {
             _c4dbgp("runk: seqblck key starts after ?");
             _c4addrem_flags(RKCL, QMRK);
@@ -8127,7 +8129,7 @@ void ParseEngine<EventHandler>::_handle_unk()
             _maybe_skipchars(' ');
         }
     }
-    else if(first == ':' && _is_blck_token(m_evt_handler->m_curr->line_contents.rem))
+    else if(first == ':' && detail::_is_blck_token(m_evt_handler->m_curr->line_contents.rem))
     {
         if(m_doc_empty || (m_pending_anchors.num_entries | m_pending_tags.num_entries))
         {
@@ -8588,7 +8590,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == '-' && _is_blck_token(rem))
+        else if(first == '-' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[RSEQ]: it's a block seq. merging it");
             _c4add_flags(RNXT);
@@ -8618,7 +8620,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == '?' && _is_blck_token(rem))
+        else if(first == '?' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[RMAP]: it's a block map + this key is complex");
             _c4add_flags(RNXT);
@@ -8629,7 +8631,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == ':' && _is_blck_token(rem))
+        else if(first == ':' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[RMAP]: it's a map with an empty key");
             _c4add_flags(RNXT);
@@ -8681,7 +8683,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             const size_t line = m_evt_handler->m_curr->pos.line;
             _add_annotation(&m_pending_tags, tag, indentation, line);
         }
-        else if(first == '[' || (first == '-' && _is_blck_token(rem)))
+        else if(first == '[' || (first == '-' && detail::_is_blck_token(rem)))
         {
             _c4err("cannot parse a seq into an existing map");
         }
@@ -8790,7 +8792,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == '-' && _is_blck_token(rem))
+        else if(first == '-' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[UNK]: it's a block seq");
             _c4add_flags(RNXT);
@@ -8812,7 +8814,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == '?' && _is_blck_token(rem))
+        else if(first == '?' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[UNK]: it's a map + this key is complex");
             _c4add_flags(RNXT);
@@ -8823,7 +8825,7 @@ C4_COLD void ParseEngine<EventHandler>::_handle_usty()
             _line_progressed(1);
             _maybe_skip_whitespace_tokens();
         }
-        else if(first == ':' && _is_blck_token(rem))
+        else if(first == ':' && detail::_is_blck_token(rem))
         {
             _c4dbgp("usty[UNK]: it's a map with an empty key");
             _c4add_flags(RNXT);
