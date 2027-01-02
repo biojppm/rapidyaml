@@ -150,15 +150,17 @@ void test_bom2(bom2spec const& spec, CreateFn &&createfn, TestFn &&testfn, bom2_
     }
 }
 
-std::string namefor(bom2spec const& param)
+std::string namefor_param(bom2spec const& param)
 {
-    return c4::catrs<std::string>(namefor(std::get<0>(param)), "__vs__", namefor(std::get<1>(param)));
+    return c4::catrs<std::string>(namefor_param(std::get<0>(param)),
+                                  "__vs__",
+                                  namefor_param(std::get<1>(param)));
 }
-template<class T>
-std::string namefor(testing::TestParamInfo<T> const& pinfo)
+std::string namefor_bom2spec(testing::TestParamInfo<bom2spec> const& pinfo)
 {
-    return namefor(pinfo.param);
+    return namefor_param(pinfo.param);
 }
+
 
 template<class... Args>
 std::string mkstr(Args&& ...args)
@@ -182,7 +184,7 @@ INSTANTIATE_TEST_SUITE_P(byte_order_mark, TestBOM2,
                          testing::Combine(
                              testing::ValuesIn(bomspecs.begin(), bomspecs.end()),
                              testing::ValuesIn(bomspecs.begin(), bomspecs.end())),
-                         namefor<bom2spec>);
+                         namefor_bom2spec);
 
 
 

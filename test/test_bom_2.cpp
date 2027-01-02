@@ -19,11 +19,6 @@ namespace yml {
                              namefor<bomspec>)
 
 
-template<class T>
-static std::string namefor(testing::TestParamInfo<T> const& pinfo) // NOLINT
-{
-    return namefor(pinfo.param);
-}
 
 static void test_bom_formatted_error_(bomspec spec, Location loc, csubstr fmt, bool mistaken_as_scalar=false)
 {

@@ -54,10 +54,9 @@ struct scalar_style_spec
         RYML_CHECK_BASIC_(len < sizeof(namebuf));
     }
 };
-template<class T>
-std::string namefor(testing::TestParamInfo<T> const& pinfo)
+std::string namefor_param(scalar_style_spec const& p)
 {
-    return std::string(pinfo.param.namebuf);
+    return std::string(p.namebuf);
 }
 
 

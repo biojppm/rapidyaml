@@ -1080,11 +1080,6 @@ ENGINE_TEST(SeqBlckBomUTF8_11_1, HAS_CONTAINER_KEYS,
 
 struct TestNonFirstDashBOM : public testing::TestWithParam<bomspec> {};
 
-template<class T>
-static std::string namefor(testing::TestParamInfo<T> const& pinfo) // NOLINT
-{
-    return namefor(pinfo.param);
-}
 INSTANTIATE_TEST_SUITE_P(_, TestNonFirstDashBOM,
                          testing::ValuesIn(bomspecs.begin(), bomspecs.end()),
                          namefor<bomspec>);

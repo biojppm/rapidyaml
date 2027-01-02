@@ -20,6 +20,14 @@ struct blocklit_case
     BlockChomp_e chomp;
     csubstr input;
     csubstr expected;
+    blocklit_case(size_t ind, BlockChomp_e ch, csubstr i, csubstr e) noexcept
+    {
+        clear_padding(this);
+        indentation = ind; // NOLINT
+        chomp = ch; // NOLINT
+        input = i; // NOLINT
+        expected = e; // NOLINT
+    }
 };
 
 void test_filter_src_dst(blocklit_case const& blcase)
@@ -271,7 +279,7 @@ TEST_P(BlockLitFilterTest, filter_inplace_larger_result_result_insufficient_size
 //-----------------------------------------------------------------------------
 
 blocklit_case test_cases_filter[] = {
-#define blc(indentation, chomp, input, output) blocklit_case{indentation, chomp, csubstr(input), csubstr(output)}
+#define blc(indentation, chomp, input, output) blocklit_case(indentation, chomp, csubstr(input), csubstr(output))
     // 0
     blc(2, CHOMP_STRIP,
         "Several lines of text,\n  with some \"quotes\" of various 'types',\n  and also a blank line:\n\n  plus another line at the end.\n\n",
